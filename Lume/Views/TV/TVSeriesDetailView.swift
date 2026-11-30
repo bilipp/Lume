@@ -28,8 +28,7 @@
         /// re-sort every episode on each render (see `recomputeSeasons`).
         @State private var availableSeasons: [Int] = []
         @State private var episodesBySeason: [Int: [Episode]] = [:]
-        /// The series row whose episodes are being fetched.
-        @State private var loadingSeriesID: String?
+        @State var episodeLoader = SeriesEpisodeLoader()
         @State var playingMedia: PlayableMedia?
         /// A pick made in the source picker, played once the picker has gone.
         @State var pendingPick: VODSourceOption?
@@ -56,6 +55,7 @@
             case play
             case source
             case season(Int)
+            case refreshEpisodes
             case episode(String)
         }
 
@@ -109,8 +109,10 @@
             }
             // Separate task so a stale-cache refresh runs alongside the
             // enrichment chain above instead of delaying the first paint, and
-            // still gets cancelled when the screen goes away.
-            .task(id: activeSeries?.id) { await refreshEpisodesIfStale() }
+            // runs again when a sync lands while the screen is open.
+            .task(id: EpisodeRefreshKey(series: activeSeries, playlists: playlists)) {
+                await refreshEpisodesIfStale()
+            }
             .onChange(of: series.similarTMDBIds) { resolveSimilar() }
             .onChange(of: refreshToken) { resolveSimilar() }
             .onChange(of: shown.episodes.count) { recomputeSeasons() }
@@ -202,8 +204,12 @@
                 TVSectionHeader(title: "Episodes")
                     .padding(.horizontal, TVDetailMetrics.horizontalInset)
 
-                if availableSeasons.count > 1 {
+                if availableSeasons.count > 1 || canRefreshEpisodes {
                     seasonSelector
+                }
+
+                if episodeLoader.refreshFailed(for: shown) {
+                    episodeRefreshFailedNote
                 }
 
                 if shown.episodes.isEmpty {
@@ -246,12 +252,17 @@
         private var seasonSelector: some View {
             ScrollView(.horizontal) {
                 HStack(spacing: 18) {
-                    ForEach(availableSeasons, id: \.self) { season in
-                        Button("Season \(season)") {
-                            withAnimation(.easeInOut(duration: 0.2)) { selectedSeason = season }
+                    if availableSeasons.count > 1 {
+                        ForEach(availableSeasons, id: \.self) { season in
+                            Button("Season \(season)") {
+                                withAnimation(.easeInOut(duration: 0.2)) { selectedSeason = season }
+                            }
+                            .buttonStyle(TVChipButtonStyle(isSelected: season == selectedSeason))
+                            .focused($focus, equals: .season(season))
                         }
-                        .buttonStyle(TVChipButtonStyle(isSelected: season == selectedSeason))
-                        .focused($focus, equals: .season(season))
+                    }
+                    if canRefreshEpisodes {
+                        refreshEpisodesChip
                     }
                 }
                 .padding(.horizontal, TVDetailMetrics.horizontalInset)
@@ -261,7 +272,11 @@
             .focusSection()
             // Entering the selector lands on the CURRENT season's chip, not
             // whichever chip the focus section's center-pick would choose.
-            .defaultFocus($focus, .season(selectedSeason), priority: .userInitiated)
+            .defaultFocus(
+                $focus,
+                availableSeasons.count > 1 ? .season(selectedSeason) : .refreshEpisodes,
+                priority: .userInitiated
+            )
         }
 
         @ViewBuilder
@@ -437,8 +452,8 @@
             (nextEpisode != nil && seriesPlaylist != nil) || !sourceOptions.isEmpty
         }
 
-        private var isLoadingEpisodes: Bool {
-            loadingSeriesID == shown.id
+        var isLoadingEpisodes: Bool {
+            episodeLoader.isLoading(shown)
         }
 
         // MARK: - Loading & enrichment
@@ -449,53 +464,6 @@
             }
             recomputeSeasons()
             selectedSeason = determineDefaultSeason()
-        }
-
-        /// Re-pulls a cached episode list once the playlist has synced past it. The
-        /// cached episodes stay on screen while it runs and new ones merge in, so
-        /// this is silent unless something actually changed. The empty case is the
-        /// blocking `loadEpisodesIfNeeded` path's job.
-        ///
-        /// m3u and WebDAV are skipped: they import and prune episodes alongside the
-        /// rest of the catalog on every sync, so there is nothing to pull
-        /// per-series there.
-        private func refreshEpisodesIfStale() async {
-            guard let active = activeSeries,
-                  !active.episodes.isEmpty,
-                  let playlist = playlists.owner(ofContentID: active.id),
-                  playlist.supportsPerSeriesEpisodeFetch,
-                  active.episodesAreStale(lastSyncedAt: playlist.lastSyncDate)
-            else { return }
-            await loadEpisodes(resetsSeason: false)
-        }
-
-        /// - Parameter resetsSeason: whether to re-pick the season to open on.
-        ///   False for a background refresh, which must not yank the selector
-        ///   out from under someone browsing a season.
-        private func loadEpisodes(resetsSeason: Bool = true) async {
-            let target = shown
-            guard let playlist = playlists.owner(ofContentID: target.id), loadingSeriesID != target.id else { return }
-            loadingSeriesID = target.id
-            defer {
-                if loadingSeriesID == target.id { loadingSeriesID = nil }
-            }
-            let manager = ContentSyncManager(modelContainer: modelContext.container)
-            // A failed fetch must not reach `insertEpisodes`: it stamps the episode
-            // cache, which would call the list fresh until the staleness window
-            // reopens — the exact thing keeping a device an episode behind.
-            guard let parsed = try? await manager.fetchEpisodes(
-                seriesId: target.seriesId,
-                seriesElementId: target.id,
-                playlist: playlist
-            ) else { return }
-            // Insert through the view's own context, attaching to `target`, so its
-            // episodes relationship — and this view — update synchronously. Writing
-            // through a background context left the relationship stale until a later
-            // cross-context merge, so episodes only appeared after navigating back.
-            await MainActor.run { target.insertEpisodes(parsed, into: modelContext) }
-            if resetsSeason, shown.id == target.id {
-                selectedSeason = determineDefaultSeason()
-            }
         }
 
         private func enrichIfNeeded(freshSibling: Series?) async {

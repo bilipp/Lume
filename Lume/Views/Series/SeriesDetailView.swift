@@ -41,8 +41,7 @@ struct SeriesDetailView: View {
     /// doesn't re-filter and re-sort the whole episodes relationship on every
     /// render (it's read by the episode list, the play button and `playTitle`).
     @State var episodesBySeason: [Int: [Episode]] = [:]
-    /// The series row whose episodes are being fetched.
-    @State private var loadingSeriesID: String?
+    @State var episodeLoader = SeriesEpisodeLoader()
     @State var playingMedia: PlayableMedia?
     /// A pick made in the source sheet, played once the sheet has gone.
     @State var pendingPick: VODSourceOption?
@@ -113,8 +112,10 @@ struct SeriesDetailView: View {
                 }
                 // Separate task so a stale-cache refresh runs alongside the
                 // enrichment chain above instead of delaying the first paint,
-                // and still gets cancelled when the screen goes away.
-                .task(id: activeSeries?.id) { await refreshEpisodesIfStale() }
+                // and runs again when a sync lands while the screen is open.
+                .task(id: EpisodeRefreshKey(series: activeSeries, playlists: playlists)) {
+                    await refreshEpisodesIfStale()
+                }
                 .onChange(of: series.similarTMDBIds) { resolveSimilar() }
                 .onChange(of: refreshToken) { resolveSimilar() }
                 .onChange(of: shown.episodes.count) { recomputeSeasons() }
@@ -211,6 +212,11 @@ struct SeriesDetailView: View {
             }
             .scrollIndicators(.hidden)
             .ignoresSafeArea(edges: .top)
+            #if os(iOS)
+                .episodeRefreshable(seriesPlaylist?.supportsPerSeriesEpisodeFetch == true) {
+                    await refreshEpisodes()
+                }
+            #endif
         }
     }
 
@@ -229,11 +235,20 @@ struct SeriesDetailView: View {
             HStack {
                 DetailSectionHeader(title: "Episodes")
                 Spacer()
+                #if os(macOS) || os(visionOS)
+                    if canRefreshEpisodes {
+                        refreshEpisodesButton
+                    }
+                #endif
                 if availableSeasons.count > 1 {
                     seasonMenu
                 }
             }
             .padding(.horizontal, DetailMetrics.contentPadding)
+
+            if episodeLoader.refreshFailed(for: shown) {
+                episodeRefreshFailedNote
+            }
 
             if shown.episodes.isEmpty {
                 episodesPlaceholder
@@ -296,7 +311,7 @@ struct SeriesDetailView: View {
 
     @ViewBuilder
     private var episodesPlaceholder: some View {
-        if loadingSeriesID == shown.id {
+        if episodeLoader.isLoading(shown) {
             VStack(spacing: 12) {
                 ProgressView()
                 Text("Loading episodes…").foregroundStyle(.secondary)
@@ -445,45 +460,6 @@ struct SeriesDetailView: View {
         }
         recomputeSeasons()
         selectedSeason = determineDefaultSeason()
-    }
-
-    /// Re-pulls a cached episode list once the playlist has synced past it. The
-    /// cached episodes stay on screen while it runs and new ones merge in, so
-    /// this is silent unless something actually changed. The empty case is the
-    /// blocking `loadEpisodesIfNeeded` path's job.
-    ///
-    /// m3u and WebDAV are skipped: they import and prune episodes alongside the
-    /// rest of the catalog on every sync, so there is nothing to pull
-    /// per-series there.
-    private func refreshEpisodesIfStale() async {
-        guard let active = activeSeries,
-              !active.episodes.isEmpty,
-              let playlist = playlists.owner(ofContentID: active.id),
-              playlist.supportsPerSeriesEpisodeFetch,
-              active.episodesAreStale(lastSyncedAt: playlist.lastSyncDate)
-        else { return }
-        await loadEpisodes()
-    }
-
-    private func loadEpisodes() async {
-        let target = shown
-        guard let playlist = playlists.owner(ofContentID: target.id), loadingSeriesID != target.id else { return }
-        loadingSeriesID = target.id
-        defer {
-            if loadingSeriesID == target.id { loadingSeriesID = nil }
-        }
-        let manager = ContentSyncManager(modelContainer: modelContext.container)
-        // A failed fetch must not reach `insertEpisodes`: it stamps the episode
-        // cache, which would call the list fresh until the staleness window
-        // reopens — the exact thing keeping a device an episode behind.
-        guard let parsed = try? await manager.fetchEpisodes(
-            seriesId: target.seriesId,
-            seriesElementId: target.id,
-            playlist: playlist
-        ) else { return }
-        // Insert through the view's own context, attaching to `target`, so its
-        // episodes relationship — and this view — update synchronously.
-        await MainActor.run { target.insertEpisodes(parsed, into: modelContext) }
     }
 
     private func enrichIfNeeded() async {
