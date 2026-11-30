@@ -200,6 +200,37 @@ nonisolated enum M3UIdentity {
     static func episodeId(seriesId: String, url: String) -> String {
         "\(seriesId)-episode-\(key(for: url))"
     }
+
+    /// A live channel's row id: one row per (stream URL, group, name).
+    ///
+    /// Curated playlists list the same stream in several groups — a channel
+    /// under a country guide and again under a genre group — and point many
+    /// differently named entries at one feed inside a group (separator rows,
+    /// or an event and its backup). A row holds one `categoryId` and one
+    /// name, so keying on the URL alone let every later occurrence take the
+    /// row over, and a group whose channels all reappear further down the
+    /// file came out empty.
+    ///
+    /// The first occurrence of a URL keeps the URL-only id every earlier build
+    /// wrote, so favorites, history and custom order stay on that row; each
+    /// other (group, name) gets its own row, suffixed with their key. An exact
+    /// repeat — same URL, group and name — still collapses to one row.
+    ///
+    /// `firstOccurrences` maps the URL hash to the hash of its first (group,
+    /// name), and must live for the whole file (`M3UImportState`): the batches
+    /// split a file at arbitrary points.
+    static func liveId(playlistId: UUID, entry: M3UEntry, firstOccurrences: inout [UInt64: UInt64]) -> String {
+        let base = "\(playlistId.uuidString)-live-\(key(for: entry.url))"
+        // U+001F can't appear in either field, so ("a", "bc") and ("ab", "c")
+        // never hash alike.
+        let occurrence = hash64("\(entry.group ?? "")\u{1F}\(entry.name)")
+        let urlHash = hash64(entry.url)
+        guard let first = firstOccurrences[urlHash] else {
+            firstOccurrences[urlHash] = occurrence
+            return base
+        }
+        return first == occurrence ? base : "\(base)-o\(String(occurrence, radix: 36))"
+    }
 }
 
 // MARK: - Sync pipeline
@@ -351,7 +382,9 @@ extension ContentSyncManager {
 
     private func importLive(_ entries: [M3UEntry], playlistId: UUID, state: M3UImportState, context: ModelContext) {
         guard !entries.isEmpty else { return }
-        let ids = entries.map { "\(playlistId.uuidString)-live-\(M3UIdentity.key(for: $0.url))" }
+        let ids = entries.map {
+            M3UIdentity.liveId(playlistId: playlistId, entry: $0, firstOccurrences: &state.liveFirstOccurrences)
+        }
         state.seenLiveIds.formUnion(ids.lazy.map(M3UIdentity.hash64))
         var existing: [String: LiveStream] = [:]
         let fetched = (try? context.fetch(
