@@ -3,8 +3,8 @@
 //  Lume
 //
 //  Keeping a cached episode list current on tvOS: the silent refresh once the
-//  playlist has synced past it, and the Check for New Episodes chip next to the
-//  season selector.
+//  playlist has synced past it, and the Check for New Episodes button at the end
+//  of the season selector.
 //
 
 #if os(tvOS)
@@ -32,16 +32,14 @@
                 guard !isLoadingEpisodes else { return }
                 Task { await refreshEpisodes() }
             } label: {
-                HStack(spacing: 10) {
-                    if isLoadingEpisodes {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise")
-                    }
-                    Text("Check for New Episodes")
+                if isLoadingEpisodes {
+                    ProgressView().scaleEffect(0.6)
+                } else {
+                    Image(systemName: "arrow.clockwise")
                 }
             }
-            .buttonStyle(TVChipButtonStyle(isSelected: false))
+            .buttonStyle(TVQuietIconButtonStyle())
+            .accessibilityLabel("Check for New Episodes")
             .focused($focus, equals: .refreshEpisodes)
         }
 
@@ -75,7 +73,7 @@
             }
         }
 
-        /// The Check for New Episodes chip.
+        /// The Check for New Episodes button.
         func refreshEpisodes() async {
             let target = shown
             guard let playlist = playlists.owner(ofContentID: target.id) else { return }
