@@ -106755,27 +106755,9 @@
       "comment" : "Accessibility label of the player button that skips back. The argument is the number of seconds.",
       "localizations" : {
         "ar" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "الرجوع %lld ثوانٍ"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "الرجوع %lld ثانية"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "الرجوع %lld ثانية"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الرجوع %lld ثانية"
           }
         },
         "de" : {
@@ -106856,27 +106838,9 @@
       "comment" : "Accessibility label of the player button that skips forward. The argument is the number of seconds.",
       "localizations" : {
         "ar" : {
-          "variations" : {
-            "plural" : {
-              "few" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "التقدم %lld ثوانٍ"
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "التقدم %lld ثانية"
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "التقدم %lld ثانية"
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "التقدم %lld ثانية"
           }
         },
         "de" : {
