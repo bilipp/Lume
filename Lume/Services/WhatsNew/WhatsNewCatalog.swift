@@ -34,6 +34,15 @@ nonisolated enum WhatsNewCatalog {
                         "whatsNew.3_5.tabOrder.summary",
                         "Put the tabs in the order you like and hide the ones you don’t use, Home included. Find it in Settings › Library."
                     )
+                ),
+                WhatsNewItem(
+                    id: "3.5.subtitle-languages",
+                    symbol: "captions.bubble",
+                    title: text("whatsNew.3_5.subtitleLanguages.title", "Subtitles in Your Language"),
+                    summary: text(
+                        "whatsNew.3_5.subtitleLanguages.summary",
+                        "Lume can turn on subtitles in the languages you choose when a stream has them. Find it in Settings › Player."
+                    )
                 )
             ]
         ),

@@ -2,7 +2,7 @@
 //  AVPlayerCoordinator+Languages.swift
 //  Lume
 //
-//  The viewer's preferred audio languages, applied to an AVPlayer item once
+//  The viewer's preferred audio and subtitle languages, applied to an AVPlayer item once
 //  its media-selection groups load. Split out of AVPlayerCoordinator to keep
 //  that file within the project's size limit.
 //
@@ -11,19 +11,16 @@ import AVFoundation
 import Foundation
 
 extension AVPlayerCoordinator {
-    /// Apply the viewer's ordered audio-language preference to a freshly loaded
-    /// item, once its media-selection groups are known.
+    /// Apply the viewer's ordered audio and subtitle language preferences to a
+    /// freshly loaded item, once its media-selection groups are known.
     ///
-    /// The list is empty by default, and that path returns before anything is
-    /// selected — playback then is exactly what AVFoundation would have chosen
-    /// on its own. Not `private`: called from `loadTracks` in
-    /// AVPlayerCoordinator.swift.
+    /// Both lists are empty by default, and that path selects nothing —
+    /// playback then is exactly what AVFoundation would have chosen on its
+    /// own. Not `private`: called from `loadTracks` in AVPlayerCoordinator.swift.
     func applyPreferredLanguages(to item: AVPlayerItem) {
         guard !hasManualTrackSelection else { return }
         let audioLanguages = languageOptions.preferredAudioLanguages
-        guard !audioLanguages.isEmpty else { return }
-
-        let audio = selectPreferredAudio(in: item, preferring: audioLanguages)
+        let audio = audioLanguages.isEmpty ? nil : selectPreferredAudio(in: item, preferring: audioLanguages)
 
         // Subtitles already on (the system's caption preferences, or a stream
         // that forces them) are left exactly as they are: this feature never
@@ -31,11 +28,37 @@ extension AVPlayerCoordinator {
         guard let legibleGroup,
               item.currentMediaSelection.selectedMediaOption(in: legibleGroup) == nil
         else { return }
+        if selectPreferredSubtitle(in: item, group: legibleGroup) { return }
+        guard !audioLanguages.isEmpty else { return }
         enableForcedSubtitles(
             in: item,
             group: legibleGroup,
             under: audio,
             audioLanguages: audioLanguages
+        )
+    }
+
+    /// Turn on a subtitle in the viewer's Subtitle Languages, when the stream
+    /// has one. `false` leaves the legible selection untouched.
+    private func selectPreferredSubtitle(in item: AVPlayerItem, group: AVMediaSelectionGroup) -> Bool {
+        guard let index = SubtitleAutoSelect.index(
+            in: legibleOptions.map(Self.subtitleCandidate),
+            options: languageOptions,
+            isEmbedded: isEmbedded,
+            isLive: isLive
+        ) else { return false }
+        item.select(legibleOptions[index], in: group)
+        return true
+    }
+
+    /// AVFoundation marks no commentary characteristic on legible options, so
+    /// that rank is left to the matcher's label check.
+    private nonisolated static func subtitleCandidate(_ option: AVMediaSelectionOption) -> SubtitleAutoSelect.Candidate {
+        SubtitleAutoSelect.Candidate(
+            track: matcherTrack(option),
+            isForced: option.hasMediaCharacteristic(.containsOnlyForcedSubtitles),
+            isHearingImpaired: option.hasMediaCharacteristic(.describesMusicAndSoundForAccessibility)
+                || option.hasMediaCharacteristic(.transcribesSpokenDialogForAccessibility)
         )
     }
 

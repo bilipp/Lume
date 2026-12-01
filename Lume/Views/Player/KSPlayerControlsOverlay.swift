@@ -312,14 +312,14 @@ import SwiftUI
             Menu {
                 Group {
                     Button {
-                        coordinator.subtitleModel.selectedSubtitleInfo = nil
+                        coordinator.selectSubtitle(nil)
                         onResetHideTimer()
                     } label: {
                         playerCheckmarkLabel("Off", checked: !hasSelection)
                     }
                     ForEach(subtitleTracks, id: \.subtitleID) { track in
                         Button {
-                            coordinator.subtitleModel.selectedSubtitleInfo = track
+                            coordinator.selectSubtitle(track)
                             onResetHideTimer()
                         } label: {
                             playerCheckmarkLabel(verbatim: track.name, checked: selectedSubtitle?.subtitleID == track.subtitleID)

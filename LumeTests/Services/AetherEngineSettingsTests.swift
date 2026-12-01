@@ -10,6 +10,7 @@ struct AetherEngineSettingsTests {
         isHLSSource: false,
         httpHeaders: nil,
         preferredAudioLanguages: [],
+        preferredSubtitleLanguages: [],
         isEmbedded: false,
         honorsMatchContentToggle: true
     )
@@ -104,6 +105,7 @@ struct AetherEngineSettingsTests {
             #expect(plan.isLive)
             #expect(plan.httpHeaders == ["X-Test": "1"])
             #expect(plan.preferredAudioLanguages == ["de", "en"])
+            #expect(plan.preferredSubtitleLanguages.isEmpty)
             #expect(plan.forwardBufferSegments == 20)
             #expect(plan.probesize == Int64(10 * 1_048_576))
             #expect(plan.maxAnalyzeDuration == Int64(5_000_000))
@@ -191,6 +193,15 @@ struct AetherEngineSettingsTests {
             #expect(AetherEngineOptions.load(from: defaults).untaggedVideoColor == .standard)
             defaults.set("hlg", forKey: Keys.untaggedVideoColorKey)
             #expect(AetherEngineOptions.load(from: defaults).untaggedVideoColor == .hlg)
+        }
+    }
+
+    @Test func `a movie or episode carries the preferred subtitle languages`() {
+        withIsolatedDefaults { defaults in
+            var context = Self.fullScreen
+            context.preferredSubtitleLanguages = ["de", "en"]
+            let plan = AetherLoadPlan.make(options: .load(from: defaults), context: context)
+            #expect(plan.preferredSubtitleLanguages == ["de", "en"])
         }
     }
 

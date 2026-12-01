@@ -198,11 +198,14 @@ struct KSPlayerEngineView: View {
     let stallTimeout: TimeInterval = 30
 
     var body: some View {
-        #if os(tvOS)
-            tvBody
-        #else
-            standardBody
-        #endif
+        Group {
+            #if os(tvOS)
+                tvBody
+            #else
+                standardBody
+            #endif
+        }
+        .preferredSubtitleSelection(coordinator)
     }
 
     // MARK: - tvOS body (shared overlay)

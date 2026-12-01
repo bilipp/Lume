@@ -49,7 +49,7 @@ extension KSVideoPlayer.Coordinator: ExternalSubtitleLoading {
     func loadExternalSubtitle(_ subtitle: ExternalSubtitle) {
         let info = URLSubtitleInfo(subtitleID: subtitle.id, name: subtitle.label, url: subtitle.fileURL)
         subtitleModel.addSubtitle(info: info)
-        subtitleModel.selectedSubtitleInfo = info
+        selectSubtitle(info)
     }
 }
 

@@ -77,7 +77,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     let mediaPlayer = VLCMediaPlayer()
 
     private weak var hostView: VLCHostView?
-    private var isLive = false
+    private(set) var isLive = false
     private var startTime: TimeInterval = 0
     private var didConfigure = false
 
@@ -96,6 +96,10 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     /// driven from the state change, which fires on every transition. Reset
     /// wherever the media is rebuilt, which hands libvlc fresh tracks.
     var didApplyPreferredLanguages = false
+
+    /// The subtitle-language pass's own latch: text tracks can arrive after
+    /// the audio tracks, so it cannot share `didApplyPreferredLanguages`.
+    var didApplyPreferredSubtitle = false
 
     /// A manual audio / subtitle pick outranks the preference for the rest of
     /// this stream. Kept across a same-URL rebuild (reconnect, Try Again) and
@@ -466,6 +470,7 @@ extension VLCPlayerCoordinator: VLCMediaPlayerDelegate {
             pipController?.invalidatePlaybackState()
             refreshVideoInfo()
             applyPreferredLanguagesIfNeeded()
+            applyPreferredSubtitleIfNeeded()
         }
     }
 
