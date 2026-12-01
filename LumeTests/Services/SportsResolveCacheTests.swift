@@ -14,6 +14,10 @@ import Testing
 @MainActor
 struct SportsResolveCacheTests {
     private let leagueId = "espn:soccer/ger.1"
+    /// Each test gets its own cache (a fresh suite instance per test). The
+    /// shared one holds a single generation, so any Sports resolve running in
+    /// parallel replaced it between a test's first and second call.
+    private let cache = SportsChannelResolver.ResolveCache()
 
     private func makeContainer() throws -> ModelContainer {
         let url = FileManager.default.temporaryDirectory
@@ -53,19 +57,19 @@ struct SportsResolveCacheTests {
         try context.save()
         let game = fixture(kickoff: kickoff)
 
-        let first = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff)
+        let first = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff, cache: cache)
         #expect(first[game.id]?.count == 1)
 
         // The guide changes in place: same row count, no sync recorded.
         listing.subtitle = "Something Else"
         try context.save()
-        let cached = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff)
+        let cached = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff, cache: cache)
         #expect(cached[game.id]?.count == 1)
 
         // A finished sync moves the generation, so the answer is recomputed.
         playlist.lastSyncDate = Date()
         try context.save()
-        let recomputed = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff)
+        let recomputed = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff, cache: cache)
         #expect(recomputed[game.id]?.isEmpty == true)
     }
 
@@ -82,13 +86,13 @@ struct SportsResolveCacheTests {
         try context.save()
         let game = fixture(kickoff: kickoff)
 
-        #expect(await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff)[game.id]?.count == 1)
+        #expect(await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff, cache: cache)[game.id]?.count == 1)
 
         stream.isHidden = true
         try context.save()
 
         // With no visible channel left, the resolver has no entry for the game.
-        let afterHiding = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff)
+        let afterHiding = await SportsChannelResolver.resolve(container: container, fixtures: [game], now: kickoff, cache: cache)
         #expect((afterHiding[game.id] ?? []).isEmpty)
     }
 }
