@@ -190,11 +190,9 @@ nonisolated class M3UClient {
     private func gunzipIfNeeded(_ fileURL: URL, deleteOriginal: Bool) throws -> URL {
         guard GzipFile.isGzip(fileURL) else { return fileURL }
         Logger.network.info("EPG file is gzipped, decompressing")
-        let decompressed = try GzipFile.decompress(fileURL)
-        if deleteOriginal {
-            try? FileManager.default.removeItem(at: fileURL)
-        }
-        return decompressed
+        // Also when decompressing throws: the download is ours either way.
+        defer { if deleteOriginal { try? FileManager.default.removeItem(at: fileURL) } }
+        return try GzipFile.decompress(fileURL)
     }
 
     private func download(_ url: URL, suffix: String) async throws -> URL {
@@ -214,9 +212,7 @@ nonisolated class M3UClient {
         }
 
         // Move to a stable location before the system cleans it up.
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + suffix)
-        try? FileManager.default.removeItem(at: destination)
+        let destination = SyncTempFiles.makeURL(suffix: suffix)
         try FileManager.default.moveItem(at: tempURL, to: destination)
         return destination
     }

@@ -486,9 +486,7 @@ final nonisolated class XtreamClient: Sendable {
         }
 
         // Move to a stable location before the system cleans it up
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".xmltv")
-        try? FileManager.default.removeItem(at: destination)
+        let destination = SyncTempFiles.makeURL(suffix: ".xmltv")
         try FileManager.default.moveItem(at: tempURL, to: destination)
         return destination
     }

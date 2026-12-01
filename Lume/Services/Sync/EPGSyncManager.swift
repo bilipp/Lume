@@ -158,7 +158,10 @@ actor EPGSyncManager {
         do {
             let isRemote = !(URL(string: source.url)?.isFileURL ?? false)
             let fileURL = try await client.downloadEPG(from: source.url)
-            return Download(source: source, payload: .file(fileURL, isRemote: isRemote))
+            // An imported `.xml.gz` is parsed from a gunzipped temp copy, which
+            // is ours to delete even though the source is local.
+            let isTemporary = isRemote || SyncTempFiles.owns(fileURL)
+            return Download(source: source, payload: .file(fileURL, isRemote: isTemporary))
         } catch {
             // Credential-free detail (never a URL) so it can be public in
             // user-exported diagnostic logs.
