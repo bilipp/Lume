@@ -198,13 +198,17 @@ final class ICloudBackend: SyncBackend {
     /// the reconciler so they reach the catalog models and the UI. Gated on an
     /// actual import (`.remoteChange`): this fires for our own export acks too,
     /// and reconciling on those is the redundant pass we want to avoid.
+    ///
+    /// No `queue: .main`: Core Data posts this on the store's queue, and an
+    /// operation-queue observer makes the post wait for main while main may be
+    /// waiting on that store — a deadlock. Hop to main asynchronously instead.
     private func observeRemoteChanges() {
         let observer = NotificationCenter.default.addObserver(
             forName: .NSPersistentStoreRemoteChange,
             object: nil,
-            queue: .main
+            queue: nil
         ) { [weak self] _ in
-            MainActor.assumeIsolated {
+            Task { @MainActor in
                 self?.host?.reconcile(reason: .remoteChange, debounced: true)
             }
         }
