@@ -55,7 +55,6 @@
             case play
             case source
             case season(Int)
-            case refreshEpisodes
             case episode(String)
         }
 
@@ -204,12 +203,8 @@
                 TVSectionHeader(title: "Episodes")
                     .padding(.horizontal, TVDetailMetrics.horizontalInset)
 
-                if availableSeasons.count > 1 || canRefreshEpisodes {
+                if availableSeasons.count > 1 {
                     seasonSelector
-                }
-
-                if episodeLoader.refreshFailed(for: shown) {
-                    episodeRefreshFailedNote
                 }
 
                 if shown.episodes.isEmpty {
@@ -252,17 +247,12 @@
         private var seasonSelector: some View {
             ScrollView(.horizontal) {
                 HStack(spacing: 18) {
-                    if availableSeasons.count > 1 {
-                        ForEach(availableSeasons, id: \.self) { season in
-                            Button("Season \(season)") {
-                                withAnimation(.easeInOut(duration: 0.2)) { selectedSeason = season }
-                            }
-                            .buttonStyle(TVChipButtonStyle(isSelected: season == selectedSeason))
-                            .focused($focus, equals: .season(season))
+                    ForEach(availableSeasons, id: \.self) { season in
+                        Button("Season \(season)") {
+                            withAnimation(.easeInOut(duration: 0.2)) { selectedSeason = season }
                         }
-                    }
-                    if canRefreshEpisodes {
-                        refreshEpisodesChip
+                        .buttonStyle(TVChipButtonStyle(isSelected: season == selectedSeason))
+                        .focused($focus, equals: .season(season))
                     }
                 }
                 .padding(.horizontal, TVDetailMetrics.horizontalInset)
@@ -272,11 +262,7 @@
             .focusSection()
             // Entering the selector lands on the CURRENT season's chip, not
             // whichever chip the focus section's center-pick would choose.
-            .defaultFocus(
-                $focus,
-                availableSeasons.count > 1 ? .season(selectedSeason) : .refreshEpisodes,
-                priority: .userInitiated
-            )
+            .defaultFocus($focus, .season(selectedSeason), priority: .userInitiated)
         }
 
         @ViewBuilder
