@@ -208,22 +208,62 @@ func expectTranslatedEverywhere(
 /// creates. The ids are fresh UUIDs, so a leftover can never make a *later*
 /// test skip — but they accumulate in the host for the life of the simulator,
 /// and a suite that wants the real import path has to start from a known-clean
-/// slate. Call it from a suite's `init()`, which Swift Testing runs before
-/// every test in the suite.
+/// slate. Call it from a suite's `init()`.
+///
+/// The sweep runs **once per test process**, not per call. Swift Testing runs
+/// tests (and suites) in parallel, so a per-test wipe deleted the digest a
+/// concurrently running test had just written and was about to skip on —
+/// `M3UDigestSkipTests` then re-imported and failed. Leftovers from earlier
+/// runs can't make a test skip (fresh UUIDs), so one sweep before the first
+/// digest-driven test is all the clean slate needs.
 func clearM3UDigests() {
-    let defaults = UserDefaults.standard
-    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("sync.m3uDigest.") {
-        defaults.removeObject(forKey: key)
-    }
+    _ = staleM3UDigestSweep
 }
 
 /// Clears every `sync.webdavDigest.*` key from the test host's defaults, for
 /// the same reason `clearM3UDigests()` exists: the WebDAV listing fingerprint
 /// is device-local `UserDefaults` state that outlives a test, and a suite that
-/// wants the real import path has to start from a known-clean slate.
+/// wants the real import path has to start from a known-clean slate. Once per
+/// test process, for the same parallel-test reason.
 func clearWebDAVDigests() {
+    _ = staleWebDAVDigestSweep
+}
+
+/// Global `let`s initialize lazily and exactly once, thread-safely: the first
+/// caller sweeps, concurrent callers wait for it, later ones return at once.
+private let staleM3UDigestSweep: Void = removeDefaults(withPrefix: "sync.m3uDigest.")
+private let staleWebDAVDigestSweep: Void = removeDefaults(withPrefix: "sync.webdavDigest.")
+
+private func removeDefaults(withPrefix prefix: String) {
     let defaults = UserDefaults.standard
-    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix("sync.webdavDigest.") {
+    for key in defaults.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
         defaults.removeObject(forKey: key)
+    }
+}
+
+/// Gives every test of a suite its own active profile (`ActiveProfileStore.Scope`),
+/// starting unset, instead of the process-wide `UserDefaults` key.
+///
+/// Suites run in parallel: one that switches the profile moved it under every
+/// other suite reading it, and a Lume Cloud reconcile then scoped this device's
+/// favourites to someone else's profile. Apply it to any suite that writes the
+/// active profile or depends on it staying put.
+nonisolated struct IsolatedActiveProfile: SuiteTrait, TestTrait, TestScoping {
+    var isRecursive: Bool {
+        true
+    }
+
+    func provideScope(
+        for _: Test,
+        testCase _: Test.Case?,
+        performing function: @concurrent @Sendable () async throws -> Void
+    ) async throws {
+        try await ActiveProfileStore.$scope.withValue(ActiveProfileStore.Scope(), operation: function)
+    }
+}
+
+extension Trait where Self == IsolatedActiveProfile {
+    static var isolatedActiveProfile: Self {
+        Self()
     }
 }
