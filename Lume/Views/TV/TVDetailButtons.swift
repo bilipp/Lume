@@ -178,28 +178,4 @@
         }
     }
 
-    /// A quiet round icon button for a minor action that sits in a chip row
-    /// (Check for New Episodes): no fill until focused, so it doesn't compete
-    /// with the chips next to it.
-    struct TVQuietIconButtonStyle: ButtonStyle {
-        func makeBody(configuration: Configuration) -> some View {
-            StyleBody(configuration: configuration)
-        }
-
-        struct StyleBody: View {
-            let configuration: ButtonStyleConfiguration
-            @Environment(\.isFocused) private var isFocused
-
-            var body: some View {
-                configuration.label
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundStyle(isFocused ? .black : .white.opacity(0.55))
-                    .frame(width: 60, height: 60)
-                    .background(Circle().fill(isFocused ? AnyShapeStyle(.white) : AnyShapeStyle(.clear)))
-                    .scaleEffect(isFocused ? 1.06 : 1.0)
-                    .animation(.easeOut(duration: 0.18), value: isFocused)
-            }
-        }
-    }
-
 #endif

@@ -2,9 +2,8 @@
 //  TVSeriesDetailView+Episodes.swift
 //  Lume
 //
-//  Keeping a cached episode list current on tvOS: the silent refresh once the
-//  playlist has synced past it, and the Check for New Episodes button at the end
-//  of the season selector.
+//  Keeping a cached episode list current on tvOS: the silent refresh every time
+//  the series opens.
 //
 
 #if os(tvOS)
@@ -12,41 +11,11 @@
     import SwiftUI
 
     extension TVSeriesDetailView {
-        /// A manual re-check is offered once episodes are cached; before that the
-        /// empty state's Retry covers it.
-        var canRefreshEpisodes: Bool {
-            !shown.episodes.isEmpty && seriesPlaylist?.supportsPerSeriesEpisodeFetch == true
-        }
-
-        var episodeRefreshFailedNote: some View {
-            Label("Couldn't check for new episodes.", systemImage: "exclamationmark.triangle")
-                .font(.system(size: 24))
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.horizontal, TVDetailMetrics.horizontalInset)
-        }
-
-        /// Stays enabled while a check runs: disabling a focused button on tvOS
-        /// throws focus somewhere else on the screen.
-        var refreshEpisodesChip: some View {
-            Button {
-                guard !isLoadingEpisodes else { return }
-                Task { await refreshEpisodes() }
-            } label: {
-                if isLoadingEpisodes {
-                    ProgressView().scaleEffect(0.6)
-                } else {
-                    Image(systemName: "arrow.clockwise")
-                }
-            }
-            .buttonStyle(TVQuietIconButtonStyle())
-            .accessibilityLabel("Check for New Episodes")
-            .focused($focus, equals: .refreshEpisodes)
-        }
-
-        /// Re-pulls a cached episode list once the playlist has synced past it. The
-        /// cached episodes stay on screen while it runs and new ones merge in, so
-        /// this is silent unless something actually changed. The empty case is the
-        /// blocking `loadEpisodesIfNeeded` path's job.
+        /// Re-pulls a cached episode list when the series opens, unless it was
+        /// pulled moments ago (`Series.episodesAreStale`). The cached episodes stay
+        /// on screen while it runs and new ones merge in, so this is silent unless
+        /// something actually changed, and a failed pull just leaves the cache. The
+        /// empty case is the blocking `loadEpisodesIfNeeded` path's job.
         ///
         /// m3u and WebDAV are skipped: they import and prune episodes alongside the
         /// rest of the catalog on every sync, so there is nothing to pull
@@ -71,13 +40,6 @@
             if loaded, resetsSeason, shown.id == target.id {
                 selectedSeason = determineDefaultSeason()
             }
-        }
-
-        /// The Check for New Episodes button.
-        func refreshEpisodes() async {
-            let target = shown
-            guard let playlist = playlists.owner(ofContentID: target.id) else { return }
-            await episodeLoader.refresh(target, playlist: playlist, context: modelContext)
         }
     }
 

@@ -6,8 +6,9 @@
 //  Stalker episodes are fetched lazily per series and are never swept by
 //  playlist sync, so a cached season used to stick forever — a device that had
 //  opened a show before the provider added an episode kept showing the short
-//  list no matter how often the playlist synced. Sync is now what reopens the
-//  question: a bumped `lastModified`, or a playlist that synced past the fetch.
+//  list no matter how often the playlist synced. The list is now trusted only
+//  for a short lifetime, and inside it sync reopens the question: a bumped
+//  `lastModified`, or a playlist that synced past the fetch.
 //
 
 import Foundation
@@ -107,6 +108,34 @@ struct SeriesEpisodeCacheTests {
         series.insertEpisodes([parsed(season: 1, number: 1)], into: context)
 
         #expect(!series.episodesAreStale(lastSyncedAt: nil))
+    }
+
+    @Test func `a list fetched longer ago than the cache lifetime is stale`() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        let series = Series(id: "p-series-1", seriesId: 1, name: "Show")
+        context.insert(series)
+        series.insertEpisodes([parsed(season: 1, number: 1)], into: context)
+        let fetchedAt = try #require(series.episodesFetchedAt)
+
+        // No sync and no `lastModified` change: age alone reopens the question,
+        // so opening the series later asks the provider again.
+        let justInside = fetchedAt.addingTimeInterval(Series.episodeCacheLifetime - 1)
+        let atLimit = fetchedAt.addingTimeInterval(Series.episodeCacheLifetime)
+        #expect(!series.episodesAreStale(lastSyncedAt: nil, now: justInside))
+        #expect(series.episodesAreStale(lastSyncedAt: nil, now: atLimit))
+    }
+
+    @Test func `a fetch stamp from the future is stale`() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        let series = Series(id: "p-series-1", seriesId: 1, name: "Show")
+        context.insert(series)
+        series.insertEpisodes([parsed(season: 1, number: 1)], into: context)
+        let fetchedAt = try #require(series.episodesFetchedAt)
+
+        // A clock set back must not pin the cache until it catches up.
+        #expect(series.episodesAreStale(lastSyncedAt: nil, now: fetchedAt.addingTimeInterval(-3600)))
     }
 
     @Test func `a refresh merges in the newly added episode`() throws {

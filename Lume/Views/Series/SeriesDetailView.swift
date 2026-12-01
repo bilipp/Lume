@@ -212,11 +212,6 @@ struct SeriesDetailView: View {
             }
             .scrollIndicators(.hidden)
             .ignoresSafeArea(edges: .top)
-            #if os(iOS)
-                .episodeRefreshable(seriesPlaylist?.supportsPerSeriesEpisodeFetch == true) {
-                    await refreshEpisodes()
-                }
-            #endif
         }
     }
 
@@ -235,20 +230,11 @@ struct SeriesDetailView: View {
             HStack {
                 DetailSectionHeader(title: "Episodes")
                 Spacer()
-                #if os(macOS) || os(visionOS)
-                    if canRefreshEpisodes {
-                        refreshEpisodesButton
-                    }
-                #endif
                 if availableSeasons.count > 1 {
                     seasonMenu
                 }
             }
             .padding(.horizontal, DetailMetrics.contentPadding)
-
-            if episodeLoader.refreshFailed(for: shown) {
-                episodeRefreshFailedNote
-            }
 
             if shown.episodes.isEmpty {
                 episodesPlaceholder
