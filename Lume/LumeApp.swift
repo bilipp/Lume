@@ -433,6 +433,10 @@ struct LumeApp: App {
                     // A Mac rarely reaches `.background`, so also trim at launch.
                     ImageDiskCache.shared.trimInBackground()
 
+                    // Playlist and guide downloads a sync left in `tmp/` when
+                    // the process died under it.
+                    Task { await SyncTempFiles.removeAbandoned() }
+
                     // Segment caches a killed process left in `tmp/`, up to
                     // 2 GiB each on builds before the budget in `AetherLoadPlan`.
                     #if !os(visionOS)
