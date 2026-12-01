@@ -114,7 +114,8 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
     private weak var playerLayer: AVPlayerLayer?
     private(set) var item: AVPlayerItem?
 
-    private var isLive = false
+    /// Not `private`: read by the AVPlayerCoordinator+Languages extension.
+    private(set) var isLive = false
     private var startTime: TimeInterval = 0
     private var needsResume = false
     private var didSeekResume = false

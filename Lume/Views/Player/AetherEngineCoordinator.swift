@@ -403,6 +403,9 @@
                 isHLSSource: AetherLoadContext.isHLS(media.url),
                 httpHeaders: media.httpHeaders,
                 preferredAudioLanguages: trackCarry.audioLanguages(over: languageOptions.preferredAudioLanguages),
+                preferredSubtitleLanguages: trackCarry.subtitle == nil
+                    ? SubtitleAutoSelect.preferredLanguages(for: languageOptions, isEmbedded: isEmbedded, isLive: media.isLive)
+                    : [],
                 isEmbedded: isEmbedded
             )
         }

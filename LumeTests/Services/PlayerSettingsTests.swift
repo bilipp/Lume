@@ -272,6 +272,51 @@ struct PreferredLanguageStorageTests {
             #expect(PlayerLanguageOptions.load(from: defaults).preferredAudioLanguages.isEmpty)
         }
     }
+
+    @Test func `subtitle storage keys`() {
+        #expect(PlayerSettings.Language.autoSelectSubtitlesKey == "player.autoSelectSubtitles")
+        #expect(PlayerSettings.Language.preferredSubtitleLanguagesKey == "player.preferredSubtitleLanguages")
+    }
+
+    @Test func `subtitle auto-select ships off with an empty list`() {
+        #expect(PlayerSettings.Language.autoSelectSubtitlesDefault == false)
+        #expect(PlayerSettings.Language.preferredSubtitleLanguagesDefault == "")
+    }
+
+    @Test func `load leaves subtitles alone for untouched keys`() {
+        withSuite { defaults in
+            let options = PlayerLanguageOptions.load(from: defaults)
+            #expect(options.preferredSubtitleLanguages.isEmpty)
+        }
+    }
+
+    @Test func `load ignores the subtitle list while the toggle is off`() {
+        withSuite { defaults in
+            defaults.set(false, forKey: PlayerSettings.Language.autoSelectSubtitlesKey)
+            defaults.set("de,en", forKey: PlayerSettings.Language.preferredSubtitleLanguagesKey)
+            let options = PlayerLanguageOptions.load(from: defaults)
+            #expect(options.preferredSubtitleLanguages.isEmpty)
+        }
+    }
+
+    @Test func `load reads the subtitle list in order while the toggle is on`() {
+        withSuite { defaults in
+            defaults.set(true, forKey: PlayerSettings.Language.autoSelectSubtitlesKey)
+            defaults.set("fr,DE,de", forKey: PlayerSettings.Language.preferredSubtitleLanguagesKey)
+            defaults.set("en", forKey: PlayerSettings.Language.preferredAudioLanguagesKey)
+            let options = PlayerLanguageOptions.load(from: defaults)
+            #expect(options.preferredSubtitleLanguages == ["fr", "de"])
+            #expect(options.preferredAudioLanguages == ["en"])
+        }
+    }
+
+    @Test func `the toggle on with an empty list prefers nothing`() {
+        withSuite { defaults in
+            defaults.set(true, forKey: PlayerSettings.Language.autoSelectSubtitlesKey)
+            let options = PlayerLanguageOptions.load(from: defaults)
+            #expect(options.preferredSubtitleLanguages.isEmpty)
+        }
+    }
 }
 
 struct PreferredLanguageListTests {

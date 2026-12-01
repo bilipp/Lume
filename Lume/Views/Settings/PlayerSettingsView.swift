@@ -38,7 +38,6 @@
         #endif
         @State private var premium = PremiumManager.shared
         @State private var showPaywall = false
-        @State private var openSubtitles = OpenSubtitlesService.shared
 
         /// The stored detail level, resolved through the same fallback the player
         /// uses so a stale or unknown raw value reads as the platform default.
@@ -127,35 +126,12 @@
                 }
 
                 Section {
-                    NavigationLink("Audio Languages") { PreferredLanguageListView() }
+                    NavigationLink("Audio Languages") { PreferredLanguageListView(kind: .audio) }
                 } header: {
                     Text("Languages")
                 }
 
-                Section {
-                    NavigationLink("Subtitle Style") { SubtitleStyleSettingsView() }
-
-                    if openSubtitles.isConfigured {
-                        NavigationLink {
-                            OpenSubtitlesIntegrationView()
-                        } label: {
-                            HStack {
-                                Text(verbatim: "OpenSubtitles")
-                                Spacer()
-                                if let username = openSubtitles.username {
-                                    Text(verbatim: username)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Subtitles")
-                } footer: {
-                    if openSubtitles.isConfigured {
-                        Text("Download subtitles for anything that ships without them.")
-                    }
-                }
+                PlayerSubtitlesSection()
 
                 Section {
                     Toggle("Show Quality Switch", isOn: $liveQualitySwitch)

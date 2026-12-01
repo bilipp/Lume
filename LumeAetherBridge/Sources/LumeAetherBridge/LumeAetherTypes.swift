@@ -13,6 +13,9 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
     public var httpHeaders: [String: String]
     public var isLive: Bool
     public var preferredAudioLanguages: [String]
+    /// Subtitle languages the engine turns on after the load, first match
+    /// wins; empty leaves subtitles off.
+    public var preferredSubtitleLanguages: [String]
     public var preferredDecodePath: String
     public var escalatesToSoftwarePath: Bool
     public var deinterlaceMode: String
@@ -64,6 +67,7 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
         httpHeaders: [String: String],
         isLive: Bool,
         preferredAudioLanguages: [String],
+        preferredSubtitleLanguages: [String],
         preferredDecodePath: String,
         escalatesToSoftwarePath: Bool,
         deinterlaceMode: String,
@@ -93,6 +97,7 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
         self.httpHeaders = httpHeaders
         self.isLive = isLive
         self.preferredAudioLanguages = preferredAudioLanguages
+        self.preferredSubtitleLanguages = preferredSubtitleLanguages
         self.preferredDecodePath = preferredDecodePath
         self.escalatesToSoftwarePath = escalatesToSoftwarePath
         self.deinterlaceMode = deinterlaceMode

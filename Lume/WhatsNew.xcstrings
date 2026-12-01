@@ -16810,6 +16810,186 @@
         }
       }
     },
+    "whatsNew.3_5.subtitleLanguages.summary" : {
+      "comment" : "What’s New 3.5 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لـ Lume تشغيل الترجمات باللغات التي تختارها عندما يتوفر البث عليها. تجد ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume kann Untertitel in den Sprachen deiner Wahl einschalten, wenn ein Stream sie hat. Zu finden unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume can turn on subtitles in the languages you choose when a stream has them. Find it in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume puede activar subtítulos en los idiomas que elijas cuando una emisión los tiene. Está en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume peut activer les sous-titres dans les langues de votre choix quand un flux en propose. Rendez-vous dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume può attivare i sottotitoli nelle lingue che scegli quando uno stream li offre. Trovi tutto in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリームに字幕があれば、選んだ言語の字幕をLumeが自動でオンにします。設定 › プレーヤーから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스트림에 자막이 있으면 Lume이 선택한 언어의 자막을 켜 줍니다. 설정 › 플레이어에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume kan ondertiteling aanzetten in de talen die je kiest als een stream die heeft. Je vindt het in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume może włączać napisy w wybranych przez Ciebie językach, gdy strumień je zawiera. Znajdziesz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Lume pode ativar legendas nos idiomas que escolher quando uma transmissão as tiver. Encontra isto em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume может включать субтитры на выбранных вами языках, если они есть в потоке. Ищите в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume, bir yayında varsa seçtiğiniz dillerde altyazıları açabilir. Ayarlar › Oynatıcı’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当串流提供字幕时，Lume 可以自动打开你所选语言的字幕。可在“设置 › 播放器”中找到。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_5.subtitleLanguages.title" : {
+      "comment" : "What’s New 3.5 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترجمات بلغتك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel in deiner Sprache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtitles in Your Language"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos en tu idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des sous-titres dans votre langue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottotitoli nella tua lingua"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの言語で字幕"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 언어로 자막"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ondertiteling in jouw taal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy w Twoim języku"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legendas no seu idioma"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Субтитры на вашем языке"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi Dilinizde Altyazılar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的语言的字幕"
+          }
+        }
+      }
+    },
     "whatsNew.3_5.tabOrder.summary" : {
       "comment" : "What’s New 3.5 highlight summary.",
       "extractionState" : "manual",

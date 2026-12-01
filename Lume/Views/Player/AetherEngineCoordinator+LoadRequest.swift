@@ -14,6 +14,7 @@
                 httpHeaders: plan.httpHeaders,
                 isLive: plan.isLive,
                 preferredAudioLanguages: audioStreamIndex == nil ? plan.preferredAudioLanguages : [],
+                preferredSubtitleLanguages: plan.preferredSubtitleLanguages,
                 preferredDecodePath: plan.preferredDecodePath.rawValue,
                 escalatesToSoftwarePath: plan.escalatesToSoftwarePath,
                 deinterlaceMode: plan.deinterlaceMode.rawValue,

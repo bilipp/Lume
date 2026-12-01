@@ -378,6 +378,19 @@ enum PlayerSettings {
 
         /// Empty: no preferred language.
         static let preferredAudioLanguagesDefault = ""
+
+        /// Turns on a subtitle track in one of the preferred subtitle
+        /// languages for movies, episodes and recordings. Off: every engine
+        /// keeps its own subtitle choice.
+        static let autoSelectSubtitlesKey = "player.autoSelectSubtitles"
+
+        static let autoSelectSubtitlesDefault = false
+
+        /// Ordered preferred subtitle languages, encoded like the audio list.
+        static let preferredSubtitleLanguagesKey = "player.preferredSubtitleLanguages"
+
+        /// Empty: no preferred language.
+        static let preferredSubtitleLanguagesDefault = ""
     }
 
     /// Legacy top-level key for VLC's deinterlace toggle, kept stable so the
@@ -471,7 +484,6 @@ enum PlayerSettings {
         static let noBufferKey = "player.ks.noBuffer"
         static let codecLowDelayKey = "player.ks.codecLowDelay"
         static let autoPipKey = "player.ks.autoPip"
-        static let autoSelectSubtitleKey = "player.ks.autoSelectSubtitle"
         static let liveBufferKey = "player.ks.liveBuffer"
         static let vodBufferKey = "player.ks.vodBuffer"
         static let maxBufferKey = "player.ks.maxBuffer"
@@ -489,7 +501,6 @@ enum PlayerSettings {
         static let noBufferDefault = false
         static let codecLowDelayDefault = false
         static let autoPipDefault = true
-        static let autoSelectSubtitleDefault = false
         /// Minimum forward buffer for live streams, in seconds.
         static let liveBufferDefault = 4
         /// Minimum forward buffer for on-demand streams, in seconds.
@@ -504,7 +515,7 @@ enum PlayerSettings {
                 hardwareDecodeKey, asyncDecompressionKey, secondOpenKey, accurateSeekKey,
                 loopPlayKey, systemProxyKey, autoDeinterlaceKey, autoRotateKey,
                 adaptiveKey, noBufferKey, codecLowDelayKey, autoPipKey,
-                autoSelectSubtitleKey, liveBufferKey, vodBufferKey, maxBufferKey,
+                liveBufferKey, vodBufferKey, maxBufferKey,
                 primaryEngineKey
             ]
         }

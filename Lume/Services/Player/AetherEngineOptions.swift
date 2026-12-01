@@ -355,6 +355,10 @@ nonisolated struct AetherLoadContext {
     var httpHeaders: [String: String]?
     /// Normalized preferred audio languages (`PlayerLanguageOptions`).
     var preferredAudioLanguages: [String]
+    /// Normalized Subtitle Languages, already empty with the toggle off, for
+    /// live and embedded loads, and after a carried subtitle pick (the carry
+    /// outranks the preference).
+    var preferredSubtitleLanguages: [String] = []
     /// A Multiview tile or guide preview: secondary output, no display
     /// criteria.
     var isEmbedded: Bool
@@ -381,6 +385,8 @@ nonisolated struct AetherLoadPlan: Equatable {
     var httpHeaders: [String: String]
     var isLive: Bool
     var preferredAudioLanguages: [String]
+    /// Empty for live channels and embedded loads.
+    var preferredSubtitleLanguages: [String]
     var preferredDecodePath: AetherDecodePath
     var escalatesToSoftwarePath: Bool
     var deinterlaceMode: AetherDeinterlaceMode
@@ -449,6 +455,7 @@ nonisolated struct AetherLoadPlan: Equatable {
             httpHeaders: context.httpHeaders ?? [:],
             isLive: context.isLive,
             preferredAudioLanguages: context.preferredAudioLanguages,
+            preferredSubtitleLanguages: context.preferredSubtitleLanguages,
             preferredDecodePath: options.decodePath,
             escalatesToSoftwarePath: options.escalateToSoftware,
             deinterlaceMode: options.deinterlaceMode,
