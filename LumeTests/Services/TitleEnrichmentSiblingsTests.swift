@@ -292,7 +292,7 @@ struct TitleEnrichmentSiblingsTests {
 
     // MARK: - TMDB fan-out
 
-    @Test func `fetched movie details reach every sibling, cast only on the requested row in the background`() throws {
+    @Test func `fetched movie details reach every sibling in the background, cast on none`() throws {
         let container = try makeTestContainer()
         let context = ModelContext(container)
         let target = movie("p1-movie-1", tmdbId: tmdbId, in: context)
@@ -301,11 +301,12 @@ struct TitleEnrichmentSiblingsTests {
         try context.save()
 
         applyDetailsToSiblings(
-            details(), to: target, tmdbId: tmdbId, context: context, siblingsIncludeCast: false
+            details(), to: target, tmdbId: tmdbId, context: context, includeCast: false
         )
 
-        #expect(target.castMembers.count == 2)
-        #expect(target.tmdbEnrichedAt != nil)
+        #expect(target.logoPath == "/logo.png")
+        #expect(target.castMembers.isEmpty)
+        #expect(target.tmdbEnrichedAt == nil)
         #expect(sibling.logoPath == "/logo.png")
         #expect(sibling.genre == "Action, Sci-Fi")
         #expect(sibling.castMembers.isEmpty)
@@ -321,7 +322,7 @@ struct TitleEnrichmentSiblingsTests {
         try context.save()
 
         applyDetailsToSiblings(
-            details(), to: target, tmdbId: tmdbId, context: context, siblingsIncludeCast: true
+            details(), to: target, tmdbId: tmdbId, context: context, includeCast: true
         )
 
         #expect(target.castMembers.count == 2)
@@ -329,6 +330,29 @@ struct TitleEnrichmentSiblingsTests {
         #expect(Set(sibling.castMembers.map(\.id)).isDisjoint(with: target.castMembers.map(\.id)))
         #expect(sibling.tmdbEnrichedAt != nil)
         #expect(sibling.logoPath == "/logo.png")
+    }
+
+    /// A background re-enrichment must never replace a cast the view context
+    /// holds. The tvOS detail screens did, once a title's 14-day freshness ran
+    /// out, and trapped on the deleted rows at the next render
+    /// (`_InvalidFutureBackingData` in `CastMember.order`, 3.5.0 on tvOS).
+    @Test func `background re-enrichment of a stale title leaves the shown cast readable`() async throws {
+        let container = try makeTestContainer()
+        let writer = ModelContext(container)
+        let seeded = series("p1-series-7010", tmdbId: 7010, in: writer)
+        applySeriesDetails(details(), to: seeded, context: writer)
+        seeded.tmdbEnrichedAt = Date().addingTimeInterval(-(TitleEnrichmentSiblings.freshness + 3600))
+        try writer.save()
+
+        // What a detail screen holds: the row on the view context, its cast
+        // not yet read, so each member is an unfired fault.
+        let target = try #require(Series.row(id: "p1-series-7010", in: container.mainContext))
+        #expect(target.castMembers.count == 2)
+
+        await manager(container).enrichSeries(id: target.id, tmdbId: 7010)
+
+        #expect(TMDBRequestCounter.count(pathPrefix: "/3/tv/7010") == 1)
+        #expect(target.orderedCast.map(\.order) == [0, 1])
     }
 
     // MARK: - MDBList ratings
