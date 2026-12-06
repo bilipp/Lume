@@ -30,10 +30,11 @@ extension ContentSyncManager {
     /// on-screen `@Model` (and its `@Query`s) update without the caller blocking.
     ///
     /// A row whose sibling (same TMDB id) is freshly enriched copies it without
-    /// a request. The copy carries no cast and leaves `tmdbEnrichedAt` unset:
-    /// only the main context writes a copied cast, so the main-context detail
-    /// enrichment still completes the row. A fetched result is written to every
-    /// sibling without cast, which only the requested row gets. A row that
+    /// a request. Nothing written here carries cast, and so nothing stamps
+    /// `tmdbEnrichedAt`: replacing a cast deletes `CastMember` rows a detail
+    /// screen's main context may still hold, and its next render traps on them.
+    /// Only the main-context detail enrichment writes cast and completes the
+    /// row. A fetched result is written to every sibling. A row that
     /// already holds fresh details (``EnrichedTitleRow/hasFreshTMDBDetails(now:)``) is left
     /// alone.
     func enrichMovie(id: String, tmdbId: Int) async {
@@ -48,7 +49,7 @@ extension ContentSyncManager {
         }
         guard let details = try? await fetchTMDBMovieDetails(tmdbId: tmdbId) else { return }
         applyDetailsToSiblings(
-            details, to: movie, tmdbId: tmdbId, context: context, siblingsIncludeCast: false
+            details, to: movie, tmdbId: tmdbId, context: context, includeCast: false
         )
         try? context.save()
     }
@@ -66,7 +67,7 @@ extension ContentSyncManager {
         }
         guard let details = try? await fetchTMDBTVDetails(tmdbId: tmdbId) else { return }
         applyDetailsToSiblings(
-            details, to: series, tmdbId: tmdbId, context: context, siblingsIncludeCast: false
+            details, to: series, tmdbId: tmdbId, context: context, includeCast: false
         )
         try? context.save()
     }
@@ -93,7 +94,7 @@ func enrichMovieDetails(_ movie: Movie, tmdbId: Int, context: ModelContext) asyn
     let manager = ContentSyncManager(modelContainer: context.container)
     guard let details = try? await manager.fetchTMDBMovieDetails(tmdbId: tmdbId) else { return false }
     applyDetailsToSiblings(
-        details, to: movie, tmdbId: tmdbId, context: context, siblingsIncludeCast: true
+        details, to: movie, tmdbId: tmdbId, context: context, includeCast: true
     )
     try? context.save()
     return true
@@ -109,7 +110,7 @@ func enrichSeriesDetails(_ series: Series, tmdbId: Int, context: ModelContext) a
     let manager = ContentSyncManager(modelContainer: context.container)
     guard let details = try? await manager.fetchTMDBTVDetails(tmdbId: tmdbId) else { return false }
     applyDetailsToSiblings(
-        details, to: series, tmdbId: tmdbId, context: context, siblingsIncludeCast: true
+        details, to: series, tmdbId: tmdbId, context: context, includeCast: true
     )
     try? context.save()
     return true
