@@ -332,7 +332,10 @@ struct PlexSyncTests {
             PlexServerStubProtocol.remove(host: host)
             PlexServerStubProtocol.remove(host: accountHost)
         }
-        installFullServer(host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [], episodes: [], requiresToken: true)
+        installFullServer(
+            host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [], episodes: [],
+            acceptedToken: "acct-token"
+        )
         PlexServerStubProtocol.install(host: accountHost, replies: [
             "/api/v2/users/signin": .init(status: 201, body: #"{"authToken": "acct-token"}"#)
         ])
@@ -350,7 +353,64 @@ struct PlexSyncTests {
         let context = ModelContext(container)
         let stored = try #require(try context.fetch(FetchDescriptor<Playlist>()).first)
         #expect(stored.plexAccessToken == "acct-token")
+        #expect(stored.password == "acct-token")
         #expect(try context.fetchCount(FetchDescriptor<Movie>()) == 1)
+    }
+
+    /// A sibling device receives the playlist through iCloud or Lume Cloud
+    /// with the token in its password and no device-local token. plex.tv
+    /// refuses the token as a password; the sync must then use it as a token
+    /// instead of reporting the server rejected it.
+    @Test func `a synced token in the password authenticates a sibling device`() async throws {
+        let host = uniqueHost()
+        let accountHost = "account-\(host)"
+        defer {
+            PlexServerStubProtocol.remove(host: host)
+            PlexServerStubProtocol.remove(host: accountHost)
+        }
+        installFullServer(
+            host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [], episodes: [],
+            acceptedToken: "synced-token"
+        )
+        PlexServerStubProtocol.install(host: accountHost, replies: [
+            "/api/v2/users/signin": .init(status: 401, body: "")
+        ])
+
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [PlexServerStubProtocol.self]
+        let client = try PlexClient(
+            urlSession: URLSession(configuration: config),
+            accountBaseURL: #require(URL(string: "http://\(accountHost)"))
+        )
+        let container = try makeTestContainer()
+        let playlist = try makePlaylist(container: container, host: host, username: "bilipp", password: "synced-token")
+        try await ContentSyncManager(modelContainer: container, plexClient: client).syncPlaylist(playlist)
+
+        let context = ModelContext(container)
+        let stored = try #require(try context.fetch(FetchDescriptor<Playlist>()).first)
+        #expect(stored.plexAccessToken == "synced-token")
+        #expect(stored.password == "synced-token")
+        #expect(try context.fetchCount(FetchDescriptor<Movie>()) == 1)
+    }
+
+    /// A playlist added before the fix kept an empty password, so no other
+    /// device could authenticate. The next sync on the device holding the
+    /// token copies it into the mirrored password.
+    @Test func `a sync copies the device-local token into the synced password`() async throws {
+        let host = uniqueHost()
+        defer { PlexServerStubProtocol.remove(host: host) }
+        installFullServer(
+            host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [], episodes: [],
+            acceptedToken: "tok"
+        )
+
+        let container = try makeTestContainer()
+        let playlist = try makePlaylist(container: container, host: host, token: "tok", username: "bilipp")
+        try await makeManager(container: container).syncPlaylist(playlist)
+
+        let context = ModelContext(container)
+        let stored = try #require(try context.fetch(FetchDescriptor<Playlist>()).first)
+        #expect(stored.password == "tok")
     }
 
     /// A token the server has since revoked must not wedge the playlist: the
@@ -418,6 +478,11 @@ struct PlexSyncTests {
         let media = try #require(PlayableMedia.from(movie: movie, playlist: playlist))
         #expect(media.url.absoluteString == "http://plex.test:32400/library/parts/1/17/file.mp4")
         #expect(media.httpHeaders?["X-Plex-Token"] == "tok")
+    }
+
+    @Test func `a new Plex playlist keeps its token in the synced password`() {
+        #expect(Playlist(name: "Plex", plexURL: "http://plex.test:32400", username: "bilipp", accessToken: "tok").password == "tok")
+        #expect(Playlist(name: "Plex", plexURL: "http://plex.test:32400", accessToken: nil).password.isEmpty)
     }
 
     @Test func `a token-free Plex playlist carries no playback header`() throws {

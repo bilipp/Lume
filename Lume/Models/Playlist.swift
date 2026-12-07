@@ -48,7 +48,8 @@ final class Playlist {
     /// the Jellyfin pair this can legitimately stay `nil`: a server with
     /// "allow unauthenticated access on the local network" answers every
     /// request without one. Device-local for the same reason, so it is not
-    /// mirrored to CloudKit. `nil` for every other source type.
+    /// mirrored to CloudKit; the sync copies it into `password`, which is,
+    /// so sibling devices can authenticate. `nil` for every other source type.
     var plexAccessToken: String?
 
     /// Whether this Jellyfin/Emby/Silo server picks a playable source per item
@@ -145,9 +146,11 @@ final class Playlist {
     /// Creates a Plex server playlist. `serverURL` holds the server base URL
     /// (e.g. `http://192.168.1.10:32400`); `accessToken` is the `X-Plex-Token`
     /// the login handshake resolved, or `nil` for a server that allows
-    /// unauthenticated access on the local network.
+    /// unauthenticated access on the local network. The token doubles as the
+    /// password, the only credential field that syncs to the user's other
+    /// devices; the account password itself is never stored.
     convenience init(name: String, plexURL: String, username: String = "", accessToken: String?) {
-        self.init(name: name, serverURL: plexURL, username: username, password: "")
+        self.init(name: name, serverURL: plexURL, username: username, password: accessToken ?? "")
         sourceTypeRaw = PlaylistSourceType.plex.rawValue
         plexAccessToken = accessToken
     }
