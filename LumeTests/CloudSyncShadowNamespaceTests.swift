@@ -34,7 +34,6 @@ struct CloudSyncShadowNamespaceTests {
             == ParentalPINValues(hash: "icloud-hash"))
         #expect(CloudSyncShadow(defaults: defaults, namespace: .lumecloud).parentalPINShadow()
             == ParentalPINValues(hash: "lumecloud-hash"))
-        #expect(defaults.data(forKey: "cloudsync.lumecloud.shadow.parentalpin.v1") != nil)
     }
 
     @Test func `the legacy keys are the iCloud namespace`() throws {
@@ -48,14 +47,49 @@ struct CloudSyncShadowNamespaceTests {
         #expect(CloudSyncShadow(defaults: defaults, namespace: .lumecloud).parentalPINShadow() == nil)
     }
 
-    @Test func `the default namespace writes the legacy keys`() {
+    @Test func `a legacy baseline moves into the file and leaves the defaults`() throws {
+        let defaults = LumeCloudBackendFixture.makeDefaults()
+        let content = ["item": ContentStateValues(
+            watchProgress: 0.5, isWatched: false, lastWatchedDate: nil,
+            isFavorite: true, addedToWatchlistDate: nil, favoriteOrder: nil
+        )]
+        try defaults.set(JSONEncoder().encode(content), forKey: "cloudsync.shadow.content.v1")
+        try defaults.set(
+            JSONEncoder().encode(ParentalPINValues(hash: "legacy-hash")), forKey: "cloudsync.shadow.parentalpin.v1"
+        )
+
+        // Loading is enough: no reconcile has to dirty the baseline first.
+        _ = CloudSyncShadow(defaults: defaults)
+
+        #expect(defaults.object(forKey: "cloudsync.shadow.content.v1") == nil)
+        #expect(defaults.object(forKey: "cloudsync.shadow.parentalpin.v1") == nil)
+        let reloaded = CloudSyncShadow(defaults: defaults)
+        #expect(reloaded.contentShadow("item") == content["item"])
+        #expect(reloaded.parentalPINShadow() == ParentalPINValues(hash: "legacy-hash"))
+    }
+
+    /// tvOS aborts an app that stores 1 MB or more in `UserDefaults`, which is
+    /// what a long-used library's content baseline grew to.
+    @Test func `a baseline past the tvOS defaults limit is stored outside the defaults`() throws {
         let defaults = LumeCloudBackendFixture.makeDefaults()
         let shadow = CloudSyncShadow(defaults: defaults)
-        shadow.setLiveTVPreferencesShadow(LiveTVPreferenceValues(showsFavorites: false, showsRecentlyWatched: true))
+        let playlist = UUID().uuidString
+        let values = ContentStateValues(
+            watchProgress: 1, isWatched: true, lastWatchedDate: Date(timeIntervalSince1970: 1_800_000_000),
+            isFavorite: false, addedToWatchlistDate: nil, favoriteOrder: nil
+        )
+        for index in 0 ..< 12000 {
+            shadow.setContentShadow("\(playlist)-episode-\(index)", values)
+        }
         shadow.persist()
 
-        #expect(defaults.data(forKey: "cloudsync.shadow.livetvpreferences.v1") != nil)
-        #expect(defaults.data(forKey: "cloudsync.lumecloud.shadow.livetvpreferences.v1") == nil)
+        let file = CloudSyncShadow.directory(for: defaults).appendingPathComponent("cloudsync.shadow.v1.json")
+        let size = try #require(try file.resourceValues(forKeys: [.fileSizeKey]).fileSize)
+        #expect(size > 1_048_576)
+        for key in defaults.dictionaryRepresentation().keys {
+            #expect(!key.hasPrefix("cloudsync.shadow.") || key == "cloudsync.shadow.directoryToken")
+        }
+        #expect(CloudSyncShadow(defaults: defaults).contentShadowIDs().count == 12000)
     }
 
     @Test func `resetAll drops the PIN and Live TV baselines from disk at once`() {

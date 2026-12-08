@@ -1,18 +1,26 @@
 import Foundation
+import OSLog
 
 /// The "last-synced agreed value" baseline that powers the three-way merge in
 /// `CloudSyncMerge`. For each playlist and each content item it remembers the
 /// value local and cloud last converged on, so the next reconcile can tell an
 /// *edit* from a *delete* on either side.
 ///
-/// Persisted to `UserDefaults` as JSON. It is metadata, not user content — if it
-/// is ever lost the reconciler degrades gracefully to a one-time union merge
+/// Persisted as one JSON file per backend. It is metadata, not user content — if
+/// it is ever lost the reconciler degrades gracefully to a one-time union merge
 /// (briefly treating both sides as "changed"), never data loss.
+///
+/// It used to live in `UserDefaults`, which tvOS caps at 1 MB: the content
+/// baseline holds one entry per watched, favourited or hidden item, and once it
+/// outgrew the cap the system aborted the app inside `persist()` on every
+/// reconcile. The file has no such limit. A baseline still stored under the old
+/// keys is moved into the file the first time it is loaded.
 ///
 /// Namespaced per backend: a baseline describes what local and *one* mirror
 /// agreed on, so reusing it against another backend's mirror reads every item
-/// missing there as a deletion. `.icloud` keeps the original
-/// `cloudsync.shadow.*.v1` keys; `.lumecloud` uses `cloudsync.lumecloud.shadow.*.v1`.
+/// missing there as a deletion. `.icloud` is `cloudsync.shadow.v1.json` (legacy
+/// keys `cloudsync.shadow.*.v1`); `.lumecloud` is
+/// `cloudsync.lumecloud.shadow.v1.json` (legacy `cloudsync.lumecloud.shadow.*.v1`).
 ///
 /// Owned exclusively by `CloudSyncEngine` (an actor), so it needs no internal
 /// locking; `nonisolated` only frees it from the project's default main-actor
@@ -20,12 +28,8 @@ import Foundation
 final nonisolated class CloudSyncShadow {
     let namespace: SyncBackendKind
     private let defaults: UserDefaults
-    private let playlistsKey: String
-    private let contentKey: String
-    private let epgSourcesKey: String
-    private let parentalPINKey: String
-    private let categoryRestrictionsKey: String
-    private let liveTVPreferencesKey: String
+    private let fileURL: URL
+    private let legacyKeys: LegacyKeys
 
     private var playlists: [String: PlaylistConfigValues]
     private var content: [String: ContentStateValues]
@@ -42,22 +46,38 @@ final nonisolated class CloudSyncShadow {
     /// `persist()` then skips re-encoding the entire baseline to JSON for no gain.
     private var isDirty = false
 
-    init(defaults: UserDefaults = .standard, namespace: SyncBackendKind = .icloud) {
+    /// - Parameter directory: where the baseline file lives. `nil` picks the
+    ///   directory that belongs to `defaults` (`directory(for:)`).
+    init(defaults: UserDefaults = .standard, namespace: SyncBackendKind = .icloud, directory: URL? = nil) {
         self.namespace = namespace
         self.defaults = defaults
         let prefix = Self.keyPrefix(for: namespace)
-        playlistsKey = "\(prefix).playlists.v1"
-        contentKey = "\(prefix).content.v1"
-        epgSourcesKey = "\(prefix).epgsources.v1"
-        parentalPINKey = "\(prefix).parentalpin.v1"
-        categoryRestrictionsKey = "\(prefix).categoryrestrictions.v1"
-        liveTVPreferencesKey = "\(prefix).livetvpreferences.v1"
-        playlists = Self.decode(defaults.data(forKey: playlistsKey)) ?? [:]
-        content = Self.decode(defaults.data(forKey: contentKey)) ?? [:]
-        epgSources = Self.decode(defaults.data(forKey: epgSourcesKey)) ?? [:]
-        parentalPIN = Self.decode(defaults.data(forKey: parentalPINKey))
-        categoryRestrictions = Self.decode(defaults.data(forKey: categoryRestrictionsKey)) ?? [:]
-        liveTVPreferences = Self.decode(defaults.data(forKey: liveTVPreferencesKey))
+        legacyKeys = LegacyKeys(prefix: prefix)
+        fileURL = (directory ?? Self.directory(for: defaults)).appendingPathComponent("\(prefix).v1.json")
+
+        if let snapshot: Snapshot = Self.decode(try? Data(contentsOf: fileURL)) {
+            playlists = snapshot.playlists
+            content = snapshot.content
+            epgSources = snapshot.epgSources
+            parentalPIN = snapshot.parentalPIN
+            categoryRestrictions = snapshot.categoryRestrictions
+            liveTVPreferences = snapshot.liveTVPreferences
+            // A process killed between writing the file and dropping the old
+            // keys leaves both; the file is the newer one.
+            removeLegacyKeys()
+        } else {
+            playlists = Self.decode(defaults.data(forKey: legacyKeys.playlists)) ?? [:]
+            content = Self.decode(defaults.data(forKey: legacyKeys.content)) ?? [:]
+            epgSources = Self.decode(defaults.data(forKey: legacyKeys.epgSources)) ?? [:]
+            parentalPIN = Self.decode(defaults.data(forKey: legacyKeys.parentalPIN))
+            categoryRestrictions = Self.decode(defaults.data(forKey: legacyKeys.categoryRestrictions)) ?? [:]
+            liveTVPreferences = Self.decode(defaults.data(forKey: legacyKeys.liveTVPreferences))
+            // Move it out of `UserDefaults` now rather than at the next dirty
+            // `persist()`, so the space is given back on the first launch.
+            if hasLegacyKeys, write() {
+                removeLegacyKeys()
+            }
+        }
     }
 
     // MARK: Playlists (keyed by UUID string)
@@ -205,12 +225,13 @@ final nonisolated class CloudSyncShadow {
         categoryRestrictions.removeAll()
         parentalPIN = nil
         liveTVPreferences = nil
-        for key in [
-            playlistsKey, contentKey, epgSourcesKey, parentalPINKey,
-            categoryRestrictionsKey, liveTVPreferencesKey
-        ] {
-            defaults.removeObject(forKey: key)
+        try? FileManager.default.removeItem(at: fileURL)
+        if FileManager.default.fileExists(atPath: fileURL.path) {
+            // Couldn't be removed: overwrite it, so the stale baseline is gone
+            // either way.
+            _ = write()
         }
+        removeLegacyKeys()
         isDirty = false
     }
 
@@ -219,27 +240,105 @@ final nonisolated class CloudSyncShadow {
     /// Flush the in-memory baseline to disk. Called once at the end of a
     /// reconcile pass; a no-op when nothing changed since the last flush, so a
     /// steady-state pass doesn't re-encode the whole baseline to JSON.
+    ///
+    /// A failed write leaves the baseline dirty, so the next pass tries again.
+    /// Until one succeeds the file on disk is the older baseline, which the
+    /// 3-way merge tolerates (it re-derives the same verdicts).
     func persist() {
-        guard isDirty else { return }
-        defaults.set(Self.encode(playlists), forKey: playlistsKey)
-        defaults.set(Self.encode(content), forKey: contentKey)
-        defaults.set(Self.encode(epgSources), forKey: epgSourcesKey)
-        defaults.set(Self.encode(categoryRestrictions), forKey: categoryRestrictionsKey)
-        // Stored bare rather than wrapped, so "no PIN" is the absence of the key
-        // rather than an encoded `null` — `JSONEncoder` rejects a top-level nil.
-        // Both read back as `nil`, and for this baseline "never synced" and "no
-        // PIN agreed" are the same state, so nothing is lost by collapsing them.
-        if let parentalPIN {
-            defaults.set(Self.encode(parentalPIN), forKey: parentalPINKey)
-        } else {
-            defaults.removeObject(forKey: parentalPINKey)
-        }
-        if let liveTVPreferences {
-            defaults.set(Self.encode(liveTVPreferences), forKey: liveTVPreferencesKey)
-        } else {
-            defaults.removeObject(forKey: liveTVPreferencesKey)
-        }
+        guard isDirty, write() else { return }
+        removeLegacyKeys()
         isDirty = false
+    }
+
+    private func write() -> Bool {
+        let snapshot = Snapshot(
+            playlists: playlists,
+            content: content,
+            epgSources: epgSources,
+            parentalPIN: parentalPIN,
+            categoryRestrictions: categoryRestrictions,
+            liveTVPreferences: liveTVPreferences
+        )
+        do {
+            try FileManager.default.createDirectory(
+                at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true
+            )
+            try JSONEncoder().encode(snapshot).write(to: fileURL, options: .atomic)
+            return true
+        } catch {
+            Logger.sync.error("Sync baseline not saved: \(error.localizedDescription)")
+            return false
+        }
+    }
+
+    private var hasLegacyKeys: Bool {
+        legacyKeys.all.contains { defaults.object(forKey: $0) != nil }
+    }
+
+    private func removeLegacyKeys() {
+        for key in legacyKeys.all where defaults.object(forKey: key) != nil {
+            defaults.removeObject(forKey: key)
+        }
+    }
+
+    /// The directory holding the baseline files that go with `defaults`.
+    ///
+    /// The app's own defaults map to `Application Support/CloudSyncShadow`. Any
+    /// other suite is a test's: it gets a directory of its own under `tmp`,
+    /// named by a token kept in that suite, so two suites stay as isolated in
+    /// their files as they are in their defaults.
+    static func directory(for defaults: UserDefaults) -> URL {
+        let fileManager = FileManager.default
+        guard defaults !== UserDefaults.standard else {
+            let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+                ?? fileManager.temporaryDirectory
+            return base.appendingPathComponent("CloudSyncShadow", isDirectory: true)
+        }
+        let tokenKey = "cloudsync.shadow.directoryToken"
+        let token: String
+        if let stored = defaults.string(forKey: tokenKey) {
+            token = stored
+        } else {
+            token = UUID().uuidString
+            defaults.set(token, forKey: tokenKey)
+        }
+        return fileManager.temporaryDirectory
+            .appendingPathComponent("CloudSyncShadow", isDirectory: true)
+            .appendingPathComponent(token, isDirectory: true)
+    }
+
+    /// The file's contents: every baseline of one backend.
+    private nonisolated struct Snapshot: Codable {
+        var playlists: [String: PlaylistConfigValues]
+        var content: [String: ContentStateValues]
+        var epgSources: [String: EPGSourceValues]
+        var parentalPIN: ParentalPINValues?
+        var categoryRestrictions: [String: CategoryRestrictionValues]
+        var liveTVPreferences: LiveTVPreferenceValues?
+    }
+
+    /// The `UserDefaults` keys the baseline was stored under before it moved to
+    /// a file. Only read to migrate, then removed.
+    private nonisolated struct LegacyKeys {
+        let playlists: String
+        let content: String
+        let epgSources: String
+        let parentalPIN: String
+        let categoryRestrictions: String
+        let liveTVPreferences: String
+
+        init(prefix: String) {
+            playlists = "\(prefix).playlists.v1"
+            content = "\(prefix).content.v1"
+            epgSources = "\(prefix).epgsources.v1"
+            parentalPIN = "\(prefix).parentalpin.v1"
+            categoryRestrictions = "\(prefix).categoryrestrictions.v1"
+            liveTVPreferences = "\(prefix).livetvpreferences.v1"
+        }
+
+        var all: [String] {
+            [playlists, content, epgSources, parentalPIN, categoryRestrictions, liveTVPreferences]
+        }
     }
 
     private static func keyPrefix(for namespace: SyncBackendKind) -> String {
@@ -247,10 +346,6 @@ final nonisolated class CloudSyncShadow {
         case .icloud: "cloudsync.shadow"
         case .lumecloud: "cloudsync.lumecloud.shadow"
         }
-    }
-
-    private static func encode(_ value: some Encodable) -> Data? {
-        try? JSONEncoder().encode(value)
     }
 
     private static func decode<T: Decodable>(_ data: Data?) -> T? {
