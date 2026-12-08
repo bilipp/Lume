@@ -92,7 +92,7 @@ struct EPGGrid: View, Equatable {
                 // Touch scrolling has no known target — the panes mirror the
                 // measured offset per frame. tvOS mirrors per programmatic
                 // move instead (see EPGGridScroller.requestScroll).
-                sync.mirror = clamped
+                sync.setMirror(clamped, timeline: timeline, metrics: metrics, now: now)
             #endif
             let window = EPGRealizeWindow.around(
                 offset: clamped.x,
@@ -130,9 +130,7 @@ struct EPGGrid: View, Equatable {
             )
             var transaction = Transaction()
             transaction.disablesAnimations = true
-            withTransaction(transaction) {
-                sync.mirror = CGPoint(x: nowTarget, y: 0)
-            }
+            sync.setMirror(CGPoint(x: nowTarget, y: 0), transaction: transaction, timeline: timeline, metrics: metrics, now: now)
             pendingInitialScroll = CGPoint(x: nowTarget, y: 0)
             position.scrollTo(point: CGPoint(x: nowTarget, y: 0))
         }

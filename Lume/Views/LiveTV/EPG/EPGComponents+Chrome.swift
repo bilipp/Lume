@@ -188,7 +188,7 @@ struct EPGTimeRuler: View {
         return HStack(spacing: 8) {
             Text(date, format: .dateTime.hour().minute())
             if isMidnight {
-                Text(date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))
+                Text(date, format: EPGDayLabel.shortDayFormat)
                     .foregroundStyle(.primary.opacity(0.45))
             }
         }
@@ -219,19 +219,39 @@ struct EPGNowPill: View {
     }
 }
 
-/// "Today · Fri 2 Oct" over the channel column.
+/// The day scrolled into view over the channel column: "Today · Fri 2 Oct",
+/// "Tomorrow · Sat 3 Oct", "Yesterday · Thu 1 Oct", or just the date further
+/// away.
 struct EPGRulerCorner: View {
-    let date: Date
     let metrics: EPGMetrics
+    let sync: EPGScrollSync
 
     var body: some View {
-        Text("Today · \(date, format: .dateTime.weekday(.abbreviated).day().month(.abbreviated))")
-            .font(metrics.cornerFont)
-            .foregroundStyle(.primary.opacity(0.7))
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .padding(.leading, metrics.channelCellPadding)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+        ViewThatFits(in: .horizontal) {
+            label(dayFormat: EPGDayLabel.shortDayFormat)
+            label(dayFormat: Self.dateOnlyFormat)
+        }
+        .font(metrics.cornerFont)
+        .foregroundStyle(.primary.opacity(0.7))
+        .lineLimit(1)
+        .minimumScaleFactor(0.8)
+        .padding(.leading, metrics.channelCellPadding)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    /// Drops the weekday where the full label doesn't fit, as in the compact
+    /// iPhone channel column in longer locales.
+    private static let dateOnlyFormat = Date.FormatStyle.dateTime.day().month(.abbreviated)
+
+    private func label(dayFormat: Date.FormatStyle) -> Text {
+        let dayLabel = sync.dayLabel
+        let day = dayLabel.day
+        return switch dayLabel {
+        case .today: Text("Today · \(day, format: dayFormat)")
+        case .tomorrow: Text("Tomorrow · \(day, format: dayFormat)")
+        case .yesterday: Text("Yesterday · \(day, format: dayFormat)")
+        case .older, .later: Text(day, format: dayFormat)
+        }
     }
 }
 

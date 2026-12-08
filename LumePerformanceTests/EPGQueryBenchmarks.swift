@@ -20,10 +20,11 @@ import XCTest
 final class EPGQueryBenchmarks: XCTestCase {
     private var store: (container: ModelContainer, directory: URL)!
 
-    /// 400 channels × 96 half-hour slots ≈ two days of guide for a mid-size
-    /// playlist.
+    /// 400 channels × 240 half-hour slots = five days of guide for a mid-size
+    /// playlist: wide enough that the longest Guide History window (72 h back +
+    /// 24 h ahead) is trimmed by the time bounds on both sides.
     private let channelCount = 400
-    private let slotsPerChannel = 96
+    private let slotsPerChannel = 240
     private let epoch = Date(timeIntervalSince1970: 1_800_000_000)
 
     override func setUpWithError() throws {
@@ -102,6 +103,35 @@ final class EPGQueryBenchmarks: XCTestCase {
                 windowEnd: windowEnd
             )
             XCTAssertEqual(result.count, channelCount)
+        }
+    }
+
+    /// The guide's full-window phase at the longest Guide History setting: every
+    /// channel of a large category over 72 h back + 24 h ahead, fetched and
+    /// tiled into cells as `EPGGuideView.loadListings` does off-main.
+    func testGuideWindowLoadForThreeDayHistory() {
+        let channelIds = (0 ..< channelCount).map { "ch\($0)" }
+        let now = epoch.addingTimeInterval(84 * 3600 + 600)
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC") ?? .gmt
+        let timeline = EPGTimeline.live(
+            now: now,
+            pointsPerMinute: 6,
+            hoursBehind: Double(GuideHistoryWindow.threeDays.rawValue),
+            calendar: utc
+        )
+        let expectedSlots = Int(timeline.end.timeIntervalSince(timeline.start) / 1800)
+
+        measure(metrics: [XCTClockMetric(), XCTMemoryMetric()]) {
+            let listings = EPGGuideLoader.load(
+                container: store.container,
+                channelIds: channelIds,
+                windowStart: timeline.start,
+                windowEnd: timeline.end
+            )
+            let cells = listings.mapValues { EPGGridBuilder.cells(for: $0, timeline: timeline) }
+            XCTAssertEqual(cells.count, channelCount)
+            XCTAssertEqual(listings["ch0"]?.count, expectedSlots)
         }
     }
 

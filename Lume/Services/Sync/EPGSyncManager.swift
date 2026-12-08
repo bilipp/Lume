@@ -117,7 +117,8 @@ actor EPGSyncManager {
         let allSourcesRead = downloads.count == sources.count
         deleteListings(
             notIn: seenListingIDs,
-            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs)
+            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs),
+            historyHours: LiveTVGuideSettings.historyHours()
         )
         return anySucceeded
     }
@@ -428,15 +429,26 @@ actor EPGSyncManager {
     /// Deletes the listings this refresh didn't see: programmes that left the
     /// schedule or moved, and channels no source guides any more. With
     /// `channelIDs`, only on those channels.
-    private func deleteListings(notIn seenListingIDs: Set<Int>, on channelIDs: Set<String>?) {
+    ///
+    /// A Guide History above the default keeps programmes that already aired
+    /// within it: feeds drop what has aired, and the guide reaches that far back.
+    func deleteListings(
+        notIn seenListingIDs: Set<Int>,
+        on channelIDs: Set<String>?,
+        now: Date = Date(),
+        historyHours: Int
+    ) {
         let context = Self.makeContext(modelContainer)
+        let retainsAired = historyHours > LiveTVGuideSettings.historyHoursDefault
+        let historyStart = now.addingTimeInterval(-Double(historyHours) * 3600)
         var descriptor = FetchDescriptor<EPGListing>()
-        descriptor.propertiesToFetch = [\.id, \.channelId]
+        descriptor.propertiesToFetch = [\.id, \.channelId, \.end]
         var outdated: [String] = []
         do {
             try context.enumerate(descriptor, batchSize: 5000) { listing in
                 guard !seenListingIDs.contains(listing.id.hashValue) else { return }
                 if let channelIDs, !channelIDs.contains(listing.channelId) { return }
+                if retainsAired, listing.end <= now, listing.end > historyStart { return }
                 outdated.append(listing.id)
             }
             guard !outdated.isEmpty else { return }

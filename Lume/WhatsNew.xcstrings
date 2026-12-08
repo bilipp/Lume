@@ -17169,6 +17169,186 @@
           }
         }
       }
+    },
+    "whatsNew.3_6.guideHistory.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على القنوات التي تدعم المشاهدة اللاحقة، يمكن لدليل البرامج الآن أن يعود حتى ثلاثة أيام إلى الوراء لتعيد مشاهدة ما فاتك. تجد ذلك في الإعدادات › دليل البرامج."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Sendern mit Catch-up reicht das TV-Programm jetzt bis zu drei Tage zurück, damit du Verpasstes nachholen kannst. Zu finden unter Einstellungen › TV-Programm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On channels with catch-up, the TV guide can now reach up to three days back so you can replay what you missed. Find it in Settings › TV Guide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En los canales con catch-up, la guía de TV puede llegar ahora hasta tres días atrás para que vuelvas a ver lo que te perdiste. Está en Ajustes › Guía de TV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur les chaînes avec replay, le guide TV peut désormais remonter jusqu’à trois jours pour revoir ce que vous avez manqué. Rendez-vous dans Réglages › Guide TV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sui canali con catch-up, la guida TV ora può risalire fino a tre giorni indietro per rivedere ciò che ti sei perso. Trovi tutto in Impostazioni › Guida TV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッチアップ対応のチャンネルでは、番組表を最大3日前までさかのぼって、見逃した番組を再生できるようになりました。設定 › 番組表から設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시보기를 지원하는 채널에서는 이제 편성표를 최대 3일 전까지 거슬러 올라가 놓친 방송을 다시 볼 수 있습니다. 설정 › TV 편성표에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op zenders met terugkijken gaat de tv-gids nu tot drie dagen terug, zodat je kunt terugkijken wat je hebt gemist. Je vindt het in Instellingen › Tv-gids."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na kanałach z funkcją catch-up program TV sięga teraz nawet trzy dni wstecz, więc możesz obejrzeć to, co Cię ominęło. Znajdziesz to w Ustawienia › Program TV."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nos canais com catch-up, o guia de TV pode agora recuar até três dias para que possa rever o que perdeu. Encontra-o em Ajustes › Guia de TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На каналах с архивом телегид теперь может показывать до трёх дней назад, чтобы вы могли посмотреть пропущенное. Это в разделе Настройки › Телегид."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catch-up destekli kanallarda TV rehberi artık üç güne kadar geriye gidebiliyor, böylece kaçırdıklarınızı yeniden izleyebilirsiniz. Ayarlar › TV Rehberi bölümünde bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在支持回看的频道上，电视指南现在最多可回溯三天，让你重播错过的节目。前往“设置 › 电视指南”即可设置。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.guideHistory.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاهد المزيد من الماضي في الدليل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Vergangenheit im TV-Programm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See More of the Past in the Guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más pasado en la guía"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remontez plus loin dans le guide"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più passato nella guida"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番組表でさらに過去までさかのぼる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편성표에서 더 지난 방송까지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verder terug in de gids"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej przeszłości w programie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja mais do passado no guia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше прошлого в телегиде"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehberde Daha Fazla Geçmiş"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在指南中查看更早的节目"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

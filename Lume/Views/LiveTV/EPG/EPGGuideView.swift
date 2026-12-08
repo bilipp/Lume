@@ -28,7 +28,62 @@ struct EPGGuidePreviewInputs {
     var hero: GuideHeroModel?
 }
 
+/// Reads Settings › TV Guide › Guide History and rebuilds the guide, timeline
+/// included, when it changes.
 struct EPGGuideView: View {
+    let scope: LiveChannelScope
+    let catalogScope: CatalogScope
+    let sort: ContentSortOption
+    let onPlay: (LiveStream) -> Void
+    let onPlayCatchup: (LiveStream, EPGProgramCell) -> Void
+    let onStartMultiView: (LiveStream) -> Void
+    let focusToken: Int
+    let onDidClaimFocus: () -> Void
+    let preview: EPGGuidePreviewInputs
+
+    @AppStorage(LiveTVGuideSettings.historyHoursKey) private var historyHoursRaw = LiveTVGuideSettings.historyHoursDefault
+
+    init(
+        scope: LiveChannelScope,
+        catalogScope: CatalogScope,
+        sort: ContentSortOption,
+        onPlay: @escaping (LiveStream) -> Void,
+        onPlayCatchup: @escaping (LiveStream, EPGProgramCell) -> Void = { _, _ in },
+        onStartMultiView: @escaping (LiveStream) -> Void = { _ in },
+        focusToken: Int = 0,
+        onDidClaimFocus: @escaping () -> Void = {},
+        preview: EPGGuidePreviewInputs = .init()
+    ) {
+        self.scope = scope
+        self.catalogScope = catalogScope
+        self.sort = sort
+        self.onPlay = onPlay
+        self.onPlayCatchup = onPlayCatchup
+        self.onStartMultiView = onStartMultiView
+        self.focusToken = focusToken
+        self.onDidClaimFocus = onDidClaimFocus
+        self.preview = preview
+    }
+
+    var body: some View {
+        let hoursBehind = LiveTVGuideSettings.historyHours(raw: historyHoursRaw)
+        EPGGuideContent(
+            scope: scope,
+            catalogScope: catalogScope,
+            sort: sort,
+            onPlay: onPlay,
+            onPlayCatchup: onPlayCatchup,
+            onStartMultiView: onStartMultiView,
+            focusToken: focusToken,
+            onDidClaimFocus: onDidClaimFocus,
+            preview: preview,
+            hoursBehind: hoursBehind
+        )
+        .id(hoursBehind)
+    }
+}
+
+private struct EPGGuideContent: View {
     let scope: LiveChannelScope
     let catalogScope: CatalogScope
     let onPlay: (LiveStream) -> Void
@@ -71,11 +126,12 @@ struct EPGGuideView: View {
         catalogScope: CatalogScope,
         sort: ContentSortOption,
         onPlay: @escaping (LiveStream) -> Void,
-        onPlayCatchup: @escaping (LiveStream, EPGProgramCell) -> Void = { _, _ in },
-        onStartMultiView: @escaping (LiveStream) -> Void = { _ in },
-        focusToken: Int = 0,
-        onDidClaimFocus: @escaping () -> Void = {},
-        preview: EPGGuidePreviewInputs = .init()
+        onPlayCatchup: @escaping (LiveStream, EPGProgramCell) -> Void,
+        onStartMultiView: @escaping (LiveStream) -> Void,
+        focusToken: Int,
+        onDidClaimFocus: @escaping () -> Void,
+        preview: EPGGuidePreviewInputs,
+        hoursBehind: Int
     ) {
         self.scope = scope
         self.catalogScope = catalogScope
@@ -90,7 +146,7 @@ struct EPGGuideView: View {
         // archive channels are replayable from here, so the window doubles as a
         // catch-up browser.
         let timeline = EPGTimeline.live(
-            now: Date(), pointsPerMinute: EPGMetrics.current.pointsPerMinute, hoursBehind: 12
+            now: Date(), pointsPerMinute: EPGMetrics.current.pointsPerMinute, hoursBehind: Double(hoursBehind)
         )
         self.timeline = timeline
 
@@ -253,9 +309,14 @@ struct EPGGuideView: View {
         }
 
         var body: some View {
-            EPGGuideView(scope: .category(category.id), catalogScope: .empty, sort: .playlist) { _ in }
-                .modelContainer(container)
-                .frame(minHeight: 520)
+            EPGGuideView(
+                scope: .category(category.id),
+                catalogScope: .empty,
+                sort: .playlist,
+                onPlay: { _ in }
+            )
+            .modelContainer(container)
+            .frame(minHeight: 520)
         }
     }
 #endif

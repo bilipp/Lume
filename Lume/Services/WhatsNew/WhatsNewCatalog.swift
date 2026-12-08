@@ -24,6 +24,20 @@ nonisolated enum WhatsNewCatalog {
 
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
+            version: AppVersion(3, 6),
+            highlights: [
+                WhatsNewItem(
+                    id: "3.6.guide-history",
+                    symbol: "clock.arrow.circlepath",
+                    title: text("whatsNew.3_6.guideHistory.title", "See More of the Past in the Guide"),
+                    summary: text(
+                        "whatsNew.3_6.guideHistory.summary",
+                        "On channels with catch-up, the TV guide can now reach up to three days back so you can replay what you missed. Find it in Settings › TV Guide."
+                    )
+                )
+            ]
+        ),
+        WhatsNewRelease(
             version: AppVersion(3, 5),
             highlights: [
                 WhatsNewItem(
