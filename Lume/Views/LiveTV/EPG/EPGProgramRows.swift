@@ -95,9 +95,10 @@ struct EPGRows: View, Equatable {
     #if os(tvOS)
         @ViewBuilder
         private var focusedCard: some View {
-            if case let .cell(rowIndex, cellID) = virtualFocus, rows.indices.contains(rowIndex),
-               let cell = rows[rowIndex].cells.first(where: { $0.id == cellID })
+            if case let .cell(rowIndex, cellID, cellStart) = virtualFocus, rows.indices.contains(rowIndex),
+               let cellIndex = EPGProgramStrip.cellIndex(cells: rows[rowIndex].cells, id: cellID, start: cellStart)
             {
+                let cell = rows[rowIndex].cells[cellIndex]
                 EPGProgramBlock(
                     cell: cell,
                     metrics: metrics,
@@ -141,32 +142,54 @@ struct EPGProgramStrip: View, Equatable {
             && lhs.timeline == rhs.timeline
     }
 
-    private var realizedCells: [EPGProgramCell] {
-        let window = sync.window
-        var result: [EPGProgramCell] = []
-        var leading: EPGProgramCell?
-        for cell in row.cells {
-            let start = timeline.x(for: cell.start)
-            let end = start + cell.width
-            if start < window.end, end > window.start {
-                result.append(cell)
-            } else if end <= window.start {
-                leading = cell
-            } else {
-                result.append(cell)
-                break
-            }
+    private var realizedCells: ArraySlice<EPGProgramCell> {
+        row.cells[Self.realizedRange(cells: row.cells, timeline: timeline, window: sync.window)]
+    }
+
+    /// The cells inside `window`, plus the last one ending at or before its
+    /// start and the first one starting at or after its end. Binary search
+    /// relies on `EPGGridBuilder.cells` tiling the row sorted and edge-to-edge,
+    /// so each cell's end offset grows with its index.
+    nonisolated static func realizedRange(
+        cells: [EPGProgramCell],
+        timeline: EPGTimeline,
+        window: EPGRealizeWindow
+    ) -> Range<Int> {
+        let low = cells.partitioningIndex { timeline.x(for: $0.start) + $0.width > window.start }
+        let lower = max(0, low - 1)
+        var upper = low
+        while upper < cells.count {
+            let start = timeline.x(for: cells[upper].start)
+            upper += 1
+            if start >= window.end { break }
         }
-        if let leading {
-            result.insert(leading, at: 0)
+        return lower ..< upper
+    }
+
+    /// The last cell starting at or before `offset`, else the first cell. Relies
+    /// on the same builder tiling as `realizedRange`.
+    nonisolated static func cellIndex(cells: [EPGProgramCell], timeline: EPGTimeline, atX offset: CGFloat) -> Int? {
+        guard !cells.isEmpty else { return nil }
+        return max(0, cells.partitioningIndex { timeline.x(for: $0.start) > offset } - 1)
+    }
+
+    /// The cell with `id`, found by `start` in the sorted row. Cell ids are
+    /// unique within a row (`EPGListing.id` is unique, gap ids encode their
+    /// span); a row rebuilt since `start` was taken can have trimmed the
+    /// cell, so a miss falls back to the scan.
+    nonisolated static func cellIndex(cells: [EPGProgramCell], id: String, start: Date) -> Int? {
+        let low = cells.partitioningIndex { $0.start >= start }
+        if low < cells.count, cells[low].start == start, cells[low].id == id {
+            return low
         }
-        return result
+        return cells.firstIndex { $0.id == id }
     }
 
     var body: some View {
+        let today = EPGDayLabel.today(at: now)
         ZStack(alignment: .topLeading) {
             ForEach(realizedCells) { cell in
-                cellView(cell)
+                cellView(cell, today: today)
                     .offset(x: timeline.x(for: cell.start))
             }
         }
@@ -187,12 +210,12 @@ struct EPGProgramStrip: View, Equatable {
     }
 
     #if os(tvOS)
-        private func cellView(_ cell: EPGProgramCell) -> some View {
+        private func cellView(_ cell: EPGProgramCell, today _: Range<Date>) -> some View {
             EPGProgramBlock(cell: cell, metrics: metrics, now: now, canReplay: Self.canReplay(cell, in: row, now: now))
         }
     #else
         @ViewBuilder
-        private func cellView(_ cell: EPGProgramCell) -> some View {
+        private func cellView(_ cell: EPGProgramCell, today: Range<Date>) -> some View {
             let canReplay = Self.canReplay(cell, in: row, now: now)
             let button = Button {
                 onPlay(cell)
@@ -215,9 +238,22 @@ struct EPGProgramStrip: View, Equatable {
             } else {
                 button
                     .accessibilityLabel(Text(cell.title))
-                    .accessibilityHint(Text("\(cell.start, format: .dateTime.hour().minute()) to \(cell.end, format: .dateTime.hour().minute()) on \(row.name)"))
+                    .accessibilityHint(accessibilityHint(for: cell, today: today))
                     .accessibilityAction(named: Text("Show Details")) { onShowDetails(cell) }
             }
+        }
+
+        private static let hintTimeFormat = Date.FormatStyle.dateTime.hour().minute()
+
+        private func accessibilityHint(for cell: EPGProgramCell, today: Range<Date>) -> Text {
+            let time = Self.hintTimeFormat
+            guard let day = EPGDayLabel.accessibilityDay(forProgrammeStarting: cell.start, today: today) else {
+                return Text("\(cell.start, format: time) to \(cell.end, format: time) on \(row.name)")
+            }
+            return Text(
+                "\(cell.start, format: time) to \(cell.end, format: time) on \(row.name), \(day, format: EPGDayLabel.accessibilityDayFormat)",
+                comment: "VoiceOver hint for a Live TV guide programme that did not start today. Arguments: start, end, channel, and the programme's day (weekday, day, month)."
+            )
         }
 
         /// Watch plays what a tap would — the replay of an archived programme,
@@ -274,3 +310,21 @@ struct EPGProgramStrip: View, Equatable {
         }
     }
 #endif
+
+nonisolated extension RandomAccessCollection {
+    /// The first index whose element satisfies `belongsInSecondPartition`,
+    /// or `endIndex`. The collection must already be partitioned by it.
+    func partitioningIndex(where belongsInSecondPartition: (Element) -> Bool) -> Index {
+        var low = startIndex
+        var high = endIndex
+        while low < high {
+            let mid = index(low, offsetBy: distance(from: low, to: high) / 2)
+            if belongsInSecondPartition(self[mid]) {
+                high = mid
+            } else {
+                low = index(after: mid)
+            }
+        }
+        return low
+    }
+}

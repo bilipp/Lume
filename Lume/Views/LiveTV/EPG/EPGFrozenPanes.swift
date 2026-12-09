@@ -146,7 +146,7 @@ struct EPGColumnCells: View, Equatable {
         private func highlight(forRow index: Int) -> EPGChannelCellHighlight {
             switch virtualFocus {
             case let .channel(rowIndex) where rowIndex == index: .hub
-            case let .cell(rowIndex, _) where rowIndex == index: .row
+            case let .cell(rowIndex, _, _) where rowIndex == index: .row
             default: .none
             }
         }

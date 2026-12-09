@@ -29,8 +29,10 @@ import SwiftUI
 /// mirroring work.
 ///
 /// The windows are quantized to blocks so they change on block crossings —
-/// not per scrolled frame. Observation tracks properties independently: the
-/// panes read only `mirror`, the rows only `window`/`rowWindow`.
+/// not per scrolled frame. `dayLabel` likewise changes only when the scrolled
+/// position crosses midnight. Observation tracks properties independently: the
+/// panes read only `mirror`, the rows only `window`/`rowWindow`, the ruler
+/// corner only `dayLabel`.
 @MainActor
 @Observable
 final class EPGScrollSync {
@@ -39,6 +41,50 @@ final class EPGScrollSync {
     var mirror = CGPoint.zero
     var window = EPGRealizeWindow(start: 0, end: 0)
     var rowWindow = EPGRealizeWindow(start: 0, end: 0)
+    var dayLabel = EPGDayLabel.today(Calendar.current.startOfDay(for: Date()))
+    /// Runs per scrolled frame on touch platforms; inside it, a frame does
+    /// no calendar work.
+    @ObservationIgnored private var daySpan: EPGDayLabel.Span?
+
+    /// Moves the frozen panes to `point` and names the day they show. Only
+    /// `mirror` takes `transaction`; without one it is a plain write.
+    func setMirror(
+        _ point: CGPoint,
+        transaction: Transaction? = nil,
+        timeline: EPGTimeline,
+        metrics: EPGMetrics,
+        now: Date
+    ) {
+        noteVisibleDay(leadingX: point.x, timeline: timeline, metrics: metrics, now: now)
+        if let transaction {
+            withTransaction(transaction) { mirror = point }
+        } else {
+            mirror = point
+        }
+    }
+
+    // How far before the lead-in tvOS can park now: it parks on the half
+    // hour at or before it. Touch platforms park exactly on the lead-in.
+    #if os(tvOS)
+        static let parkingSlackMinutes: CGFloat = 30
+    #else
+        static let parkingSlackMinutes: CGFloat = 0
+    #endif
+
+    /// Names the day read at `leadingX` plus the parked now's lead-in and
+    /// parking slack, so the guide parked on now just after midnight still
+    /// reads as today.
+    private func noteVisibleDay(leadingX: CGFloat, timeline: EPGTimeline, metrics: EPGMetrics, now: Date) {
+        let readingX = leadingX + (metrics.nowLeadInMinutes + Self.parkingSlackMinutes) * timeline.pointsPerMinute
+        if let daySpan, daySpan.holds(offset: readingX, timeline: timeline, now: now) {
+            return
+        }
+        let span = EPGDayLabel.span(atOffset: readingX, in: timeline, now: now)
+        daySpan = span
+        if dayLabel != span.label {
+            dayLabel = span.label
+        }
+    }
 }
 
 /// The range along one scroll axis worth realizing: the viewport plus one
@@ -82,13 +128,13 @@ struct EPGSelection: Identifiable {
 enum EPGVirtualFocus: Equatable {
     /// The channel column entry of a row — the guide's navigation hub.
     case channel(rowIndex: Int)
-    /// A programme cell.
-    case cell(rowIndex: Int, cellID: String)
+    /// A programme cell. `cellStart` finds it in the row by binary search.
+    case cell(rowIndex: Int, cellID: String, cellStart: Date)
 
     var rowIndex: Int {
         switch self {
         case let .channel(rowIndex): rowIndex
-        case let .cell(rowIndex, _): rowIndex
+        case let .cell(rowIndex, _, _): rowIndex
         }
     }
 }

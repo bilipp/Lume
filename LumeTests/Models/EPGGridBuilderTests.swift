@@ -301,4 +301,44 @@ struct EPGGridBuilderTests {
         #expect(cell.isLive(at: now))
         #expect(!EPGProgramStrip.canWatchFromStart(cell, in: Self.archiveRow(cell), now: now))
     }
+
+    // MARK: - Guide history window
+
+    /// Cells 2 and 3 days back in a 72 h guide, for a channel whose archive
+    /// keeps `archiveDays`. The guide reaching back further never widens what
+    /// the provider keeps.
+    @MainActor
+    private static func deepHistoryReplayability(archiveDays: Int) throws -> [Bool] {
+        let now = windowStart
+        let timeline = EPGTimeline.live(now: now, pointsPerMinute: 6, hoursBehind: 72)
+        let stream = LiveStream(id: "row-history-\(archiveDays)", streamId: 5, name: "History",
+                                epgChannelId: "history", tvArchive: 1, tvArchiveDuration: archiveDays)
+        let listings = [
+            EPGWindowListing(id: "two-days", title: "Two Days Back", detail: "",
+                             start: now.addingTimeInterval(-50 * 3600), end: now.addingTimeInterval(-49 * 3600)),
+            EPGWindowListing(id: "three-days", title: "Three Days Back", detail: "",
+                             start: now.addingTimeInterval(-70 * 3600), end: now.addingTimeInterval(-69 * 3600))
+        ]
+        let cells = EPGGridBuilder.cells(for: listings, timeline: timeline)
+        let row = try #require(
+            EPGGridBuilder.rows(streams: [stream], cellsByChannel: ["history": cells], timeline: timeline).first
+        )
+        let programmes = row.cells.filter { !$0.isGap }
+        #expect(programmes.map(\.title) == ["Three Days Back", "Two Days Back"])
+        return programmes.map { cell in
+            let replayable = EPGProgramStrip.canReplay(cell, in: row, now: now)
+            #expect(replayable == PlayableMedia.isCatchupAvailable(stream: stream, start: cell.start, now: now))
+            return replayable
+        }
+    }
+
+    @MainActor
+    @Test func `a one day archive does not replay two or three days back in a 72 h guide`() throws {
+        #expect(try Self.deepHistoryReplayability(archiveDays: 1) == [false, false])
+    }
+
+    @MainActor
+    @Test func `a seven day archive replays two and three days back in a 72 h guide`() throws {
+        #expect(try Self.deepHistoryReplayability(archiveDays: 7) == [true, true])
+    }
 }
