@@ -32,18 +32,20 @@ public enum LumeAetherBridge {
     /// directory: the engine removes a session's segment cache when the
     /// session stops, so a process killed while one was open (the system
     /// ending a suspended app mid-film) leaves up to its whole budget
-    /// behind. The engine sweeps such leftovers itself only when the next
-    /// native session starts, and only those older than an hour.
+    /// behind. The engine sweeps such leftovers itself at its next load,
+    /// but only those older than an hour, and never the packet spools an
+    /// older build left directly in the temporary directory.
     ///
     /// Call it once at launch. It does nothing once a session exists in this
     /// process. The leftovers are renamed aside before it returns, so a
     /// session created right after cannot lose its files, and deleted off
     /// the main actor; the result is how many entries were removed.
     ///
-    /// The names are the engine's own and not part of its API (7.75.0:
-    /// `aether-segments/`, `aether-software-packets-*`, `aether-fel-history/`,
-    /// `aether-outgoing-hold-*`, `aether-sidecar-*`); check them on an engine
-    /// update.
+    /// The names are the engine's own and not part of its API (7.81.0:
+    /// `aether-segments/`, `aether-software-packets/`, `aether-fel-history/`,
+    /// `aether-outgoing-hold-*`, `aether-sidecar-*`, `aether-timeline-gap*`;
+    /// up to 7.78.0 also `aether-software-packets-*`); check them on an
+    /// engine update.
     @discardableResult
     public static func removeAbandonedCaches(
         in directory: URL = FileManager.default.temporaryDirectory

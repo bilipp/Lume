@@ -57,6 +57,11 @@ nonisolated enum AetherEngineFailure: String, EngineFailurePolicy {
         // volume; an engine without a segment cache plays the source.
         case "storageExhausted":
             .unsupported
+        // An encrypted MP4 (CENC). The engine decrypts only with clear keys
+        // in `LoadOptions.decryption`, which Lume never sets, so a reconnect
+        // fails the same way; an engine with its own DRM path may play it.
+        case "encryptedWithoutKey", "decryptionFailed":
+            .unsupported
         default:
             .interrupted
         }

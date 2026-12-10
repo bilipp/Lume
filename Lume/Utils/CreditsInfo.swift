@@ -49,19 +49,19 @@ nonisolated enum CreditsInfo {
             Library(name: "VLCKit", license: "LGPL v2.1", urlString: "https://code.videolan.org/videolan/VLCKit")
         ]
         #if !os(visionOS)
-            // The engine's licence asks for the exact tag built against, and
-            // FFmpegBuild's tag carries the patched FFmpeg sources the LGPL
-            // requires us to point at. Keep both in step with Package.resolved.
+            // The repositories, not a tag, so a pin bump changes nothing here.
+            // The versions built against are in `LumeAetherBridge/Package.resolved`;
+            // FFmpegBuild's tags carry the patched FFmpeg sources.
             libraries += [
                 Library(
                     name: "AetherEngine",
                     license: "LGPL v3 + App Store exception",
-                    urlString: "https://github.com/superuser404notfound/AetherEngine/tree/7.75.0"
+                    urlString: "https://github.com/superuser404notfound/AetherEngine"
                 ),
                 Library(
                     name: "FFmpeg (FFmpegBuild)",
                     license: "LGPL v2.1",
-                    urlString: "https://github.com/superuser404notfound/FFmpegBuild/tree/3.19.1"
+                    urlString: "https://github.com/superuser404notfound/FFmpegBuild"
                 ),
                 Library(name: "dav1d", license: "BSD 2-Clause", urlString: "https://code.videolan.org/videolan/dav1d"),
                 Library(name: "zimg", license: "WTFPL", urlString: "https://github.com/sekrit-twc/zimg"),
