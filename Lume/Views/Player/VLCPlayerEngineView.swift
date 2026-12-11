@@ -110,6 +110,7 @@ struct VLCPlayerEngineView: View {
     #endif
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
 
     private let autoHideInterval: TimeInterval = 4
@@ -126,10 +127,10 @@ struct VLCPlayerEngineView: View {
             // layer-backed (see VLCVideoContainer), so it can't paint its
             // own black fill — SwiftUI provides it here instead.
             Color.black
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             VLCVideoContainer(coordinator: coordinator)
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             // Always-present transparent layer that reliably catches taps
             // over the VLC render surface. A UIView/NSView representable can
@@ -138,7 +139,7 @@ struct VLCPlayerEngineView: View {
             // bleed: the host keeps the overlays inside the safe area on iOS,
             // but a tap at the very edges should still summon the controls.
             tapCatcher
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             if isControlsVisible, !loadFailed {
                 controlsOverlay
@@ -447,7 +448,7 @@ struct VLCPlayerEngineView: View {
         #if os(macOS)
             MacPlayerWindowRouter.shared.closePlayer()
         #else
-            dismiss.dismissPlayer()
+            dismiss.dismissPlayer(playerWillDismiss)
         #endif
     }
 

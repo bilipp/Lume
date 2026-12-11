@@ -24,6 +24,9 @@ struct PlayerLoadingIndicator: View {
     let title: String?
     var onClose: (() -> Void)?
 
+    /// Always false off iOS.
+    @Environment(\.playerIsCompactFrame) private var isCompactFrame
+
     var body: some View {
         ZStack(alignment: .topLeading) {
             spinner
@@ -42,7 +45,7 @@ struct PlayerLoadingIndicator: View {
             // A light dim keeps the spinner legible over a bright first frame
             // without fully hiding the video once it starts to come through.
             Color.black.opacity(0.4)
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             VStack(spacing: spacing) {
                 ProgressView()
@@ -56,8 +59,8 @@ struct PlayerLoadingIndicator: View {
                         .font(titleFont)
                         .foregroundStyle(.white)
                         .multilineTextAlignment(.center)
-                        .lineLimit(2)
-                        .padding(.horizontal, 40)
+                        .lineLimit(isCompactFrame ? 1 : 2)
+                        .padding(.horizontal, isCompactFrame ? 56 : 40)
                         .shadow(radius: 8)
                 }
             }
@@ -77,8 +80,8 @@ struct PlayerLoadingIndicator: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Close player")
             .keyboardShortcut(.escape, modifiers: [])
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
+            .padding(.horizontal, isCompactFrame ? 12 : 20)
+            .padding(.top, isCompactFrame ? 8 : 12)
             .macWindowButtonsInset()
         }
     #endif
@@ -97,15 +100,15 @@ struct PlayerLoadingIndicator: View {
         }
     #else
         private var spacing: CGFloat {
-            20
+            isCompactFrame ? 10 : 20
         }
 
         private var spinnerScale: CGFloat {
-            1.3
+            isCompactFrame ? 1 : 1.3
         }
 
         private var titleFont: Font {
-            .title3.weight(.semibold)
+            isCompactFrame ? .headline : .title3.weight(.semibold)
         }
     #endif
 }

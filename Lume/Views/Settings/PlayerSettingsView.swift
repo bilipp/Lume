@@ -21,6 +21,8 @@
         private var chooseSourceBeforePlaying = PlayerSettings.Playback.chooseSourceBeforePlayingDefault
         @AppStorage(PlayerSettings.Playback.rotateToLandscapeKey)
         private var rotateToLandscape = PlayerSettings.Playback.rotateToLandscapeDefault
+        @AppStorage(PlayerSettings.Playback.portraitCompanionKey)
+        private var portraitCompanion = PlayerSettings.Playback.portraitCompanionDefault
         @AppStorage(PlayerSettings.Playback.liveQualitySwitchKey)
         private var liveQualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
         @AppStorage(PlayerSettings.Playback.skipIntervalKey)
@@ -73,11 +75,38 @@
             #endif
         }
 
+        /// iPhone and iPad, where the portrait player has room for a pane below it.
+        private var showsPortraitCompanion: Bool {
+            #if os(iOS)
+                true
+            #else
+                false
+            #endif
+        }
+
+        /// Split View, Slide Over and Stage Manager keep the classic player.
+        private var showsPadFullScreenNote: Bool {
+            #if os(iOS)
+                UIDevice.current.userInterfaceIdiom == .pad
+            #else
+                false
+            #endif
+        }
+
+        /// The lock keeps an iPhone player in landscape, so the pane would never show.
+        private var portraitCompanionBlocked: Bool {
+            showsRotateToLandscape && rotateToLandscape
+        }
+
         var body: some View {
             List {
                 Section {
                     if showsRotateToLandscape {
                         Toggle("Rotate to Landscape", isOn: $rotateToLandscape)
+                    }
+                    if showsPortraitCompanion {
+                        Toggle("Guide and Episodes Below Player", isOn: $portraitCompanion)
+                            .disabled(portraitCompanionBlocked)
                     }
                     premiumToggle("Autoplay Next Episode", isOn: $autoPlayNext)
                     premiumToggle("Show Skip Intro Button", isOn: $showSkipIntroButton)
@@ -93,6 +122,15 @@
                     VStack(alignment: .leading, spacing: 6) {
                         if showsRotateToLandscape {
                             Text("Turns your iPhone to landscape when a video starts, and back to portrait when the player closes.")
+                        }
+                        if showsPortraitCompanion {
+                            Text("In portrait, the player stays at the top with the TV guide, episodes or details below it.")
+                            if showsPadFullScreenNote {
+                                Text("On iPad, only when the player fills the screen.")
+                            }
+                            if portraitCompanionBlocked {
+                                Text("Not available while Rotate to Landscape is on.")
+                            }
                         }
                         Text("Automatically start the next episode when one finishes.")
                         Text("How far skip back and skip forward jump.")

@@ -32,6 +32,13 @@ enum SeriesEpisodeProgress {
         return unwatched == 0
     }
 
+    /// How far into an unfinished episode the viewer got, for its resume bar;
+    /// `nil` when it is unstarted, finished or has no known duration.
+    static func resumeFraction(watchProgress: Double, durationSecs: Int?, isWatched: Bool) -> Double? {
+        guard watchProgress > 0, let durationSecs, durationSecs > 0, !isWatched else { return nil }
+        return min(watchProgress / Double(durationSecs), 1)
+    }
+
     /// The furthest episodes by watch state, in (season, episode) order.
     struct Markers {
         /// Furthest partially-watched (not completed) episode.

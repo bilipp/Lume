@@ -47,6 +47,30 @@ import SwiftUI
             apply(requesting: .portrait)
         }
 
+        /// The fullscreen button turned the phone to landscape and nothing
+        /// has turned it back yet. A phone held upright stays in landscape
+        /// until something asks for portrait again.
+        private(set) static var didRequestLandscape = false
+
+        /// A one-off turn that adds no holder: portrait stays allowed, so
+        /// turning the phone upright again brings the split layout back.
+        static func requestLandscape() {
+            didRequestLandscape = true
+            apply(requesting: .landscape)
+        }
+
+        /// Undoes `requestLandscape()` from the landscape player's collapse
+        /// button.
+        static func requestPortrait() {
+            didRequestLandscape = false
+            apply(requesting: .portrait)
+        }
+
+        /// The interface is upright again, whoever turned it.
+        static func noteIsPortrait() {
+            didRequestLandscape = false
+        }
+
         /// How long the system takes to turn the interface a quarter turn on
         /// iPhone. UIKit exposes no completion for a geometry request.
         private static let rotationDuration: Duration = .milliseconds(400)
@@ -55,11 +79,13 @@ import SwiftUI
         /// phone is back in portrait. Releasing from `onDisappear` alone would
         /// slide the cover away over an app still in landscape and only then
         /// turn it; rotating the player first means the app is never seen
-        /// sideways. Calls straight through when nothing holds the lock, and
+        /// sideways. Calls straight through when nothing holds the lock and the
+        /// fullscreen button didn't turn the phone, and
         /// skips the wait in the background, where nothing animates.
         static func releaseAll(then completion: @escaping @MainActor () -> Void) {
-            guard !holders.isEmpty else { return completion() }
+            guard !holders.isEmpty || didRequestLandscape else { return completion() }
             holders.removeAll()
+            didRequestLandscape = false
             apply(requesting: .portrait)
             guard UIApplication.shared.applicationState == .active else { return completion() }
             Task {
@@ -89,8 +115,9 @@ extension DismissAction {
     /// Closes a full-screen player. On an iPhone the lock holds in landscape,
     /// the player turns back to portrait first and the cover goes once it has —
     /// see `PlayerOrientationLock.releaseAll(then:)`.
-    func dismissPlayer() {
+    func dismissPlayer(_ willDismiss: PlayerWillDismissAction?) {
         #if os(iOS)
+            willDismiss?()
             PlayerOrientationLock.releaseAll { self() }
         #else
             self()

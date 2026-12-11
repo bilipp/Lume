@@ -46,11 +46,9 @@ struct EPGGrid: View, Equatable {
     @State private var didInitialScroll = false
     /// The initial scroll, kept until the grid has actually reached it. The
     /// first `scrollTo` runs while the container is still a few points wide,
-    /// and OS 26 replays it after layout. OS 18 drops it, along with any
-    /// replay issued from inside the layout pass, and leaves the grid at the
-    /// window's start, hours before now, while the ruler mirrors now.
-    @State private var pendingInitialScroll: CGPoint?
-    @State private var initialScrollReplays = 0
+    /// and OS 26 replays it after layout. OS 18 drops it and leaves the grid
+    /// at the window's start, hours before now, while the ruler mirrors now.
+    @State private var pendingInitialScroll = EPGPendingScroll()
     /// A combined horizontal+vertical ScrollView centers content that is shorter
     /// than the viewport. The frozen channel column pins its cells to the top, so
     /// without this the two panes drift apart when a category has only a few
@@ -94,22 +92,7 @@ struct EPGGrid: View, Equatable {
                 // move instead (see EPGGridScroller.requestScroll).
                 sync.setMirror(clamped, timeline: timeline, metrics: metrics, now: now)
             #endif
-            let window = EPGRealizeWindow.around(
-                offset: clamped.x,
-                viewport: new.width,
-                blockLength: 30 * metrics.pointsPerMinute
-            )
-            if sync.window != window {
-                sync.window = window
-            }
-            let rowWindow = EPGRealizeWindow.around(
-                offset: clamped.y,
-                viewport: new.height,
-                blockLength: 2 * (metrics.rowHeight + metrics.rowSpacing)
-            )
-            if sync.rowWindow != rowWindow {
-                sync.rowWindow = rowWindow
-            }
+            sync.updateRealizeWindows(offset: clamped, viewport: new.size, metrics: metrics)
         }
         .onAppear {
             guard !didInitialScroll else { return }
@@ -131,12 +114,12 @@ struct EPGGrid: View, Equatable {
             var transaction = Transaction()
             transaction.disablesAnimations = true
             sync.setMirror(CGPoint(x: nowTarget, y: 0), transaction: transaction, timeline: timeline, metrics: metrics, now: now)
-            pendingInitialScroll = CGPoint(x: nowTarget, y: 0)
+            pendingInitialScroll = EPGPendingScroll(CGPoint(x: nowTarget, y: 0))
             position.scrollTo(point: CGPoint(x: nowTarget, y: 0))
         }
         .onChange(of: scrollRequest) { _, request in
             guard let request else { return }
-            pendingInitialScroll = nil
+            pendingInitialScroll = EPGPendingScroll()
             if request.animated {
                 withAnimation(.easeOut(duration: 0.25)) {
                     position.scrollTo(point: request.point)
@@ -147,26 +130,9 @@ struct EPGGrid: View, Equatable {
         }
     }
 
-    /// Re-issues a dropped initial scroll once the grid has a real size,
-    /// a turn later and outside the layout pass. It gives up after a few
-    /// tries so it can never fight a drag on touch platforms.
+    /// Re-issues a dropped initial scroll once the grid has a real size.
     private func replayInitialScrollIfDropped(at geometry: CGRect) {
-        guard let pending = pendingInitialScroll, geometry.width > 0, geometry.height > 0 else { return }
-        let reached = abs(geometry.origin.x - pending.x) <= 1 && abs(geometry.origin.y - pending.y) <= 1
-        guard !reached, initialScrollReplays < 3 else {
-            pendingInitialScroll = nil
-            return
-        }
-        initialScrollReplays += 1
-        Task { @MainActor in
-            guard pendingInitialScroll == pending else { return }
-            // The binding still holds the dropped target, and writing the
-            // same point again is no change to SwiftUI, so it doesn't scroll.
-            // Clear it first.
-            position = ScrollPosition()
-            await Task.yield()
-            guard pendingInitialScroll == pending else { return }
-            position.scrollTo(point: pending)
-        }
+        guard let target = pendingInitialScroll.replayTarget(at: geometry) else { return }
+        EPGPendingScroll.issue(target, on: $position) { pendingInitialScroll.target == target }
     }
 }

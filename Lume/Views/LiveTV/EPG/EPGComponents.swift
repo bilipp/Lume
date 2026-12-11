@@ -191,6 +191,42 @@ struct EPGMetrics {
         #endif
     }
 
+    #if os(iOS)
+        /// The mini guide under the portrait player: shorter rows and a narrow
+        /// channel column, so several channels fit below a 16:9 video.
+        static var compact: EPGMetrics {
+            EPGMetrics(
+                pointsPerMinute: 2.6,
+                rowHeight: 48,
+                rowSpacing: 3,
+                channelColumnWidth: 104,
+                headerHeight: 28,
+                blockCornerRadius: 8,
+                blockInset: 8,
+                blockGap: 3,
+                nowLeadInMinutes: 10,
+                channelColumnGap: 3,
+                focusedBlockHeight: 48,
+                cardShadowRadius: 4,
+                cardShadowOpacity: 0.2,
+                progressBarHeight: 2,
+                channelCornerRadius: 8,
+                channelCellSpacing: 6,
+                channelCellPadding: 6,
+                channelNameLineLimit: 2,
+                logoSide: 26,
+                blockTitleFont: .footnote.weight(.medium),
+                cardTitleFont: .footnote.weight(.semibold),
+                blockTimeFont: .caption2,
+                channelNameFont: .caption2.weight(.semibold),
+                catchupGlyphFont: .caption2.weight(.semibold),
+                rulerFont: .caption2,
+                nowPillFont: .caption2.weight(.bold),
+                cornerFont: .caption2
+            )
+        }
+    #endif
+
     /// How far a focused programme card overflows its row at the top and at
     /// the bottom. The rows and the channel column are padded by it so the
     /// first and last row's card is not clipped by the scroll view.
@@ -281,6 +317,16 @@ struct EPGProgramBlock: View {
             .frame(width: cell.width, height: height, alignment: .leading)
     }
 
+    /// The interval style spells out both dates for a programme that runs
+    /// past midnight, which no block has room for.
+    private var timeRange: Text {
+        if Calendar.current.isDate(cell.start, inSameDayAs: cell.end) {
+            return Text(cell.start ..< cell.end, format: .interval.hour().minute())
+        }
+        let style = Date.FormatStyle.dateTime.hour().minute()
+        return Text(verbatim: "\(cell.start.formatted(style))\u{2009}–\u{2009}\(cell.end.formatted(style))")
+    }
+
     private var labels: some View {
         VStack(alignment: .leading, spacing: 2) {
             title
@@ -293,7 +339,7 @@ struct EPGProgramBlock: View {
                     if canReplay {
                         Image(systemName: "clock.arrow.circlepath")
                     }
-                    Text(cell.start ..< cell.end, format: .interval.hour().minute())
+                    timeRange
                 }
                 .font(metrics.blockTimeFont)
                 .foregroundStyle(isCard ? EPGColors.cardTextSecondary : .primary.opacity(0.6))

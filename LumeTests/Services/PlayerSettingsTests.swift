@@ -87,6 +87,22 @@ struct PlayerSettingsTests {
         #expect(PlayerSettings.Playback.liveQualitySwitchDefault == false)
     }
 
+    @Test func `portrait companion storage key and default on`() {
+        #expect(PlayerSettings.Playback.portraitCompanionKey == "player.portraitCompanion")
+        #expect(PlayerSettings.Playback.portraitCompanionDefault == true)
+    }
+
+    @Test func `portrait companion reads the default until a value is stored`() throws {
+        let name = "PlayerSettingsTests-\(UUID().uuidString)"
+        defer { UserDefaults.standard.removePersistentDomain(forName: name) }
+        let defaults = try #require(UserDefaults(suiteName: name))
+        let key = PlayerSettings.Playback.portraitCompanionKey
+        let fallback = PlayerSettings.Playback.portraitCompanionDefault
+        #expect(defaults.bool(key, default: fallback) == true)
+        defaults.set(false, forKey: key)
+        #expect(defaults.bool(key, default: fallback) == false)
+    }
+
     @Test func `volume reads the default until a value is stored, clamped`() {
         #expect(PlayerSettings.volumeKey == "player.volume")
         withIsolatedDefaults { defaults in

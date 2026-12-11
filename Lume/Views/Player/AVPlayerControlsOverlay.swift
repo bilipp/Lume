@@ -37,6 +37,19 @@ import SwiftUI
         @State private var isFavorite = false
 
         var body: some View {
+            PlayerControlsLayout {
+                classicControls
+            } compact: {
+                #if os(iOS)
+                    compactControls
+                #endif
+            }
+            .task(id: media.id) {
+                isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
+            }
+        }
+
+        private var classicControls: some View {
             ZStack {
                 scrim
 
@@ -47,9 +60,6 @@ import SwiftUI
                     Spacer(minLength: 0)
                     bottomControls
                 }
-            }
-            .task(id: media.id) {
-                isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
             }
         }
 
@@ -69,7 +79,7 @@ import SwiftUI
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .ignoresSafeArea()
+            .playerSurfaceIgnoresSafeArea()
             .allowsHitTesting(false)
         }
 
@@ -88,6 +98,9 @@ import SwiftUI
 
                 Spacer()
 
+                #if os(iOS)
+                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+                #endif
                 PlayerCastButton(player: coordinator.player)
             }
             .padding(.horizontal, 20)
@@ -453,4 +466,29 @@ import SwiftUI
             }
         }
     }
+
+    #if os(iOS)
+        extension AVPlayerControlsOverlay {
+            private var compactControls: some View {
+                PlayerCompactControls(
+                    media: media,
+                    isPlaying: coordinator.isPlaying,
+                    isPipSupported: coordinator.isPipSupported,
+                    isPipActive: coordinator.isPipActive,
+                    onClose: onClose,
+                    onTogglePlay: onTogglePlay,
+                    onTogglePip: { coordinator.togglePictureInPicture() },
+                    onSkip: { forward in
+                        let interval = PlayerSkipInterval.stored().timeInterval
+                        coordinator.skip(by: forward ? interval : -interval)
+                    },
+                    onResetHideTimer: onResetHideTimer,
+                    timeline: {
+                        scrubber
+                        timeLabels
+                    }
+                )
+            }
+        }
+    #endif
 #endif

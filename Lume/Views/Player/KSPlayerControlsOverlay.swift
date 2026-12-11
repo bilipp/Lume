@@ -62,6 +62,21 @@ import SwiftUI
         @State private var selectedSubtitle: (any SubtitleInfo)?
 
         var body: some View {
+            PlayerControlsLayout {
+                classicControls
+            } compact: {
+                #if os(iOS)
+                    compactControls
+                #endif
+            }
+            .task(id: media.id) {
+                isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
+            }
+            .onReceive(coordinator.subtitleModel.$subtitleInfos) { subtitleTracks = $0 }
+            .onReceive(coordinator.subtitleModel.$selectedSubtitleInfo) { selectedSubtitle = $0 }
+        }
+
+        private var classicControls: some View {
             ZStack {
                 scrim
 
@@ -73,12 +88,30 @@ import SwiftUI
                     bottomControls
                 }
             }
-            .task(id: media.id) {
-                isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
-            }
-            .onReceive(coordinator.subtitleModel.$subtitleInfos) { subtitleTracks = $0 }
-            .onReceive(coordinator.subtitleModel.$selectedSubtitleInfo) { selectedSubtitle = $0 }
         }
+
+        #if os(iOS)
+            private var compactControls: some View {
+                PlayerCompactControls(
+                    media: media,
+                    isPlaying: isPlaying,
+                    isPipSupported: true,
+                    isPipActive: isPipActive,
+                    clock: clock,
+                    isSeeking: $isSeeking,
+                    seekPosition: $seekPosition,
+                    onClose: onClose,
+                    onTogglePlay: onTogglePlay,
+                    onTogglePip: onTogglePip,
+                    onSkip: { forward in
+                        let seconds = PlayerSkipInterval.stored().seconds
+                        coordinator.skip(interval: forward ? seconds : -seconds)
+                    },
+                    onResetHideTimer: onResetHideTimer,
+                    onSliderEditingChanged: onSliderEditingChanged
+                )
+            }
+        #endif
 
         // MARK: - Scrim
 
@@ -96,7 +129,7 @@ import SwiftUI
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .ignoresSafeArea()
+            .playerSurfaceIgnoresSafeArea()
             .allowsHitTesting(false)
         }
 
@@ -115,6 +148,9 @@ import SwiftUI
 
                 Spacer()
 
+                #if os(iOS)
+                    PlayerFullscreenToggleButton(onResetHideTimer: onResetHideTimer)
+                #endif
                 PlayerCastButton()
             }
             .padding(.horizontal, 20)

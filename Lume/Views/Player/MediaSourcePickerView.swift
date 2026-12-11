@@ -33,7 +33,7 @@ struct MediaSourcePickerView: View {
 
     var body: some View {
         ZStack {
-            Color.black.ignoresSafeArea()
+            Color.black.playerSurfaceIgnoresSafeArea()
 
             VStack(alignment: .leading, spacing: Metrics.headerSpacing) {
                 header

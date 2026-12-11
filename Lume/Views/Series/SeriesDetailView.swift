@@ -231,7 +231,7 @@ struct SeriesDetailView: View {
                 DetailSectionHeader(title: "Episodes")
                 Spacer()
                 if availableSeasons.count > 1 {
-                    seasonMenu
+                    SeasonPicker(seasons: availableSeasons, selection: $selectedSeason)
                 }
             }
             .padding(.horizontal, DetailMetrics.contentPadding)
@@ -266,33 +266,6 @@ struct SeriesDetailView: View {
                 .padding(.horizontal, DetailMetrics.contentPadding)
             }
         }
-    }
-
-    private var seasonMenu: some View {
-        Menu {
-            ForEach(availableSeasons, id: \.self) { season in
-                Button {
-                    selectedSeason = season
-                } label: {
-                    if season == selectedSeason {
-                        Label("Season \(season)", systemImage: "checkmark")
-                    } else {
-                        Text("Season \(season)")
-                    }
-                }
-            }
-        } label: {
-            HStack(spacing: 4) {
-                Text("Season \(selectedSeason)")
-                    .font(.subheadline.weight(.semibold))
-                Image(systemName: "chevron.down")
-                    .font(.caption2.weight(.bold))
-            }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 6)
-            .background(.quaternary, in: Capsule())
-        }
-        .buttonStyle(.plain)
     }
 
     @ViewBuilder

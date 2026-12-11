@@ -41,6 +41,8 @@ enum KSSubtitleCue: Equatable {
 struct KSSubtitleOverlay: View {
     @ObservedObject var subtitleModel: SubtitleModel
     @AppStorage(SubtitleStyle.storageKey) private var style = SubtitleStyle.default
+    /// Always false off iOS.
+    @Environment(\.playerIsCompactFrame) private var isCompactFrame
 
     var body: some View {
         HStack {
@@ -52,7 +54,7 @@ struct KSSubtitleOverlay: View {
             }
             Spacer(minLength: 0)
         }
-        .padding()
+        .padding(.all, isCompactFrame ? 8 : nil)
         .subtitleLift(style.position)
         // The subtitle layer must never intercept taps meant for the video /
         // controls beneath it.

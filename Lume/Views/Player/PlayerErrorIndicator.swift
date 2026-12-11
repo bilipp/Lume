@@ -20,6 +20,10 @@ struct PlayerErrorIndicator: View {
     let onRetry: () -> Void
     let onClose: () -> Void
 
+    /// Always false off iOS. The compact frame is too short for the
+    /// explanation, so it keeps only the title, the stream and the buttons.
+    @Environment(\.playerIsCompactFrame) private var isCompactFrame
+
     #if os(tvOS)
         @FocusState private var retryFocused: Bool
     #endif
@@ -29,7 +33,7 @@ struct PlayerErrorIndicator: View {
             // A heavier dim than the loading spinner: there is no video coming
             // through behind it, so the message should read clearly.
             Color.black.opacity(0.6)
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             VStack(spacing: spacing) {
                 Image(systemName: "wifi.exclamationmark")
@@ -49,17 +53,19 @@ struct PlayerErrorIndicator: View {
                             .truncationMode(.middle)
                     }
 
-                    Text("This stream couldn’t be loaded. It may be offline or temporarily unavailable.")
-                        .font(messageFont)
-                        .foregroundStyle(.white.opacity(0.65))
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: maxTextWidth)
+                    if !isCompactFrame {
+                        Text("This stream couldn’t be loaded. It may be offline or temporarily unavailable.")
+                            .font(messageFont)
+                            .foregroundStyle(.white.opacity(0.65))
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: maxTextWidth)
+                    }
                 }
 
                 buttons
                     .padding(.top, buttonTopPadding)
             }
-            .padding(.horizontal, 40)
+            .padding(.horizontal, isCompactFrame ? 20 : 40)
             .shadow(radius: 8)
         }
     }
@@ -103,7 +109,7 @@ struct PlayerErrorIndicator: View {
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.white)
                     .padding(.horizontal, 18)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, isCompactFrame ? 8 : 12)
                     .contentShape(Capsule())
                     .glassEffectCompat(.regularInteractive, in: Capsule())
             }
@@ -143,15 +149,15 @@ struct PlayerErrorIndicator: View {
         }
     #else
         private var spacing: CGFloat {
-            18
+            isCompactFrame ? 8 : 18
         }
 
         private var iconFont: Font {
-            .system(size: 44, weight: .regular)
+            isCompactFrame ? .title2 : .system(size: 44, weight: .regular)
         }
 
         private var titleFont: Font {
-            .title2.weight(.semibold)
+            isCompactFrame ? .headline : .title2.weight(.semibold)
         }
 
         private var streamFont: Font {
@@ -167,7 +173,7 @@ struct PlayerErrorIndicator: View {
         }
 
         private var buttonTopPadding: CGFloat {
-            12
+            isCompactFrame ? 2 : 12
         }
     #endif
 }

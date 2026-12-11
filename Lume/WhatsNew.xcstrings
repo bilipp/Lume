@@ -17349,6 +17349,186 @@
           }
         }
       }
+    },
+    "whatsNew.3_6.portraitPlayer.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمسك iPhone أو iPad بشكل عمودي ليستقر المشغّل في الأعلى، ويظهر دليل البرامج أو الحلقات أسفله. يمكنك إيقاف ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone oder iPad hochkant, dann sitzt der Player oben und darunter das TV-Programm oder die Folgen. Ausschalten kannst du das unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold your iPhone or iPad upright and the player sits at the top, with the TV guide or the episodes below. Turn it off in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sujeta el iPhone o el iPad en vertical y el reproductor se coloca arriba, con la guía de TV o los episodios debajo. Puedes desactivarlo en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenez votre iPhone ou iPad à la verticale : le lecteur se place en haut, avec le guide TV ou les épisodes en dessous. Désactivez-le dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni l’iPhone o l’iPad in verticale e il lettore si posiziona in alto, con la guida TV o gli episodi sotto. Puoi disattivarlo in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadを縦向きに持つと、プレーヤーが上部に表示され、その下に番組表やエピソードが並びます。設定 › プレーヤーでオフにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone이나 iPad를 세로로 들면 플레이어가 위쪽에 놓이고 그 아래에 편성표나 에피소드가 표시됩니다. 설정 › 플레이어에서 끌 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd je iPhone of iPad rechtop en de speler staat bovenaan, met de tv-gids of de afleveringen eronder. Zet het uit in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trzymaj iPhone’a lub iPada pionowo, a odtwarzacz znajdzie się u góry, z programem TV lub odcinkami poniżej. Wyłączysz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure o iPhone ou o iPad na vertical e o player fica no topo, com o guia de TV ou os episódios por baixo. Desative em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Держите iPhone или iPad вертикально — плеер окажется вверху, а под ним телегид или эпизоды. Отключить можно в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone veya iPad’inizi dik tutun; oynatıcı üstte durur, altında TV rehberi ya da bölümler yer alır. Ayarlar › Oynatıcı’dan kapatabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖着拿 iPhone 或 iPad 时，播放器会固定在顶部，下方显示电视指南或剧集。可在“设置 › 播放器”中关闭。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.portraitPlayer.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مساحة أكبر في الوضع العمودي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Platz im Hochformat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Room in Portrait"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más espacio en vertical"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’espace en mode portrait"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più spazio in verticale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縦向きでもっと広く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세로 화면을 더 넓게"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer ruimte in staande stand"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej miejsca w pionie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais espaço na vertical"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше места в портретной ориентации"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dikey Modda Daha Fazla Alan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖屏空间更充裕"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
