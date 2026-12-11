@@ -432,26 +432,36 @@ actor EPGSyncManager {
     ///
     /// A Guide History above the default keeps programmes that already aired
     /// within it: feeds drop what has aired, and the guide reaches that far back.
+    ///
+    /// Reads the table a page at a time. `ModelContext.enumerate` fetched every
+    /// row before the first callback, whatever its `batchSize`: 1.4 GB for a
+    /// guide of 840,000 programmes, at the end of every refresh. On an Apple TV
+    /// that is enough for the system to end the app, mid-playback and without a
+    /// crash report.
     func deleteListings(
         notIn seenListingIDs: Set<Int>,
         on channelIDs: Set<String>?,
         now: Date = Date(),
         historyHours: Int
     ) {
-        let context = Self.makeContext(modelContainer)
         let retainsAired = historyHours > LiveTVGuideSettings.historyHoursDefault
         let historyStart = now.addingTimeInterval(-Double(historyHours) * 3600)
-        var descriptor = FetchDescriptor<EPGListing>()
-        descriptor.propertiesToFetch = [\.id, \.channelId, \.end]
         var outdated: [String] = []
         do {
-            try context.enumerate(descriptor, batchSize: 5000) { listing in
-                guard !seenListingIDs.contains(listing.id.hashValue) else { return }
-                if let channelIDs, !channelIDs.contains(listing.channelId) { return }
-                if retainsAired, listing.end <= now, listing.end > historyStart { return }
-                outdated.append(listing.id)
+            var cursor: String?
+            while true {
+                let page = try sweepPage(after: cursor)
+                guard let last = page.last else { break }
+                cursor = last.id
+                for listing in page {
+                    guard !seenListingIDs.contains(listing.id.hashValue) else { continue }
+                    if let channelIDs, !channelIDs.contains(listing.channelId) { continue }
+                    if retainsAired, listing.end <= now, listing.end > historyStart { continue }
+                    outdated.append(listing.id)
+                }
             }
             guard !outdated.isEmpty else { return }
+            let context = Self.makeContext(modelContainer)
             for offset in stride(from: 0, to: outdated.count, by: Self.lookupChunk) {
                 let chunk = Array(outdated[offset ..< min(offset + Self.lookupChunk, outdated.count)])
                 try context.delete(model: EPGListing.self, where: #Predicate { chunk.contains($0.id) })
@@ -459,6 +469,35 @@ actor EPGSyncManager {
             try context.save()
         } catch {
             Logger.database.error("Failed to delete outdated EPG listings: \(error.localizedDescription)")
+        }
+    }
+
+    /// What the sweep needs of a listing, detached from its context.
+    private struct SweptListing {
+        let id: String
+        let channelId: String
+        let end: Date
+    }
+
+    /// How many listings the sweep holds as models at once.
+    static let sweepPageSize = 5000
+
+    /// The next `sweepPageSize` listings after `cursor` in `id` order, as plain
+    /// values. Each page has a context of its own, so its rows are released
+    /// before the next page is read. Sorted and compared bytewise, which is the
+    /// order of the unique index on `id`.
+    private func sweepPage(after cursor: String?) throws -> [SweptListing] {
+        let context = Self.makeContext(modelContainer)
+        let order = [SortDescriptor(\EPGListing.id, comparator: .lexical)]
+        var descriptor = if let cursor {
+            FetchDescriptor<EPGListing>(predicate: #Predicate { $0.id > cursor }, sortBy: order)
+        } else {
+            FetchDescriptor<EPGListing>(sortBy: order)
+        }
+        descriptor.fetchLimit = Self.sweepPageSize
+        descriptor.propertiesToFetch = [\.id, \.channelId, \.end]
+        return try context.fetch(descriptor).map {
+            SweptListing(id: $0.id, channelId: $0.channelId, end: $0.end)
         }
     }
 
