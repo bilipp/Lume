@@ -281,6 +281,10 @@ enum PlayerSettings {
         /// `PlayerOrientationLock`. Unrelated to `KSPlayer.autoRotateKey`, which
         /// rotates the picture by the stream's rotation metadata.
         static let rotateToLandscapeKey = "player.rotateToLandscape"
+        /// In portrait, pin the video to the top of an iPhone or full-screen
+        /// iPad and fill the space below with the guide, episodes or details.
+        /// Device-local, never synced.
+        static let portraitCompanionKey = "player.portraitCompanion"
         /// Offer the same live channel in its other qualities (HD, FHD, 4K …)
         /// from the player when the playlist lists several. Device-local.
         static let liveQualitySwitchKey = "player.liveQualitySwitch"
@@ -294,12 +298,19 @@ enum PlayerSettings {
         static let showSkipIntroButtonDefault = true
         static let chooseSourceBeforePlayingDefault = true
         static let rotateToLandscapeDefault = false
+        static let portraitCompanionDefault = true
         static let liveQualitySwitchDefault = false
 
         /// Whether the player turns the iPhone to landscape, read off
         /// `UserDefaults` directly for the same reason as `showSkipIntroButton`.
         static var rotateToLandscape: Bool {
             UserDefaults.standard.bool(rotateToLandscapeKey, default: rotateToLandscapeDefault)
+        }
+
+        /// Whether the portrait player shows its pane below the video, read off
+        /// `UserDefaults` directly for the same reason as `showSkipIntroButton`.
+        static var portraitCompanion: Bool {
+            UserDefaults.standard.bool(portraitCompanionKey, default: portraitCompanionDefault)
         }
 
         /// Whether the skip-intro affordance is enabled, read off `UserDefaults`

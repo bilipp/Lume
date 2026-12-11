@@ -36,6 +36,8 @@ import SwiftUI
         let onStep: (PlayerMediaSwapper.Step) -> Void
         let onResetHideTimer: () -> Void
 
+        @Environment(\.playerControlsMetrics) private var metrics
+
         var body: some View {
             switch neighbours.axis {
             case .episode:
@@ -74,9 +76,9 @@ import SwiftUI
         /// The metrics the skip-15 buttons use, so the row reads as one cluster.
         private func circleGlyph(_ systemName: String, dimmed: Bool) -> some View {
             Image(systemName: systemName)
-                .font(.system(size: 22, weight: .semibold))
+                .font(.system(size: metrics.skipGlyphSize, weight: .semibold))
                 .foregroundStyle(dimmed ? .white.opacity(0.55) : .white)
-                .frame(width: 60, height: 60)
+                .frame(width: metrics.skipDiameter, height: metrics.skipDiameter)
                 .contentShape(Circle())
                 .glassEffectCompat(.regularInteractive, in: Circle())
         }

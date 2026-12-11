@@ -24,9 +24,23 @@ enum EPGChannelCellHighlight {
 /// is the same card as a focused programme; while one of the row's
 /// programmes is focused the cell lifts to mark the row.
 struct EPGChannelCell: View {
-    let row: EPGChannelRow
+    let name: String
+    let logoURL: URL?
+    let catchupCapable: Bool
     let metrics: EPGMetrics
     var highlight = EPGChannelCellHighlight.none
+
+    init(name: String, logoURL: URL?, catchupCapable: Bool, metrics: EPGMetrics, highlight: EPGChannelCellHighlight = .none) {
+        self.name = name
+        self.logoURL = logoURL
+        self.catchupCapable = catchupCapable
+        self.metrics = metrics
+        self.highlight = highlight
+    }
+
+    init(row: EPGChannelRow, metrics: EPGMetrics, highlight: EPGChannelCellHighlight = .none) {
+        self.init(name: row.name, logoURL: row.logoURL, catchupCapable: row.catchupCapable, metrics: metrics, highlight: highlight)
+    }
 
     private var isHub: Bool {
         highlight == .hub
@@ -36,12 +50,12 @@ struct EPGChannelCell: View {
         let shape = RoundedRectangle(cornerRadius: metrics.channelCornerRadius, style: .continuous)
         HStack(spacing: metrics.channelCellSpacing) {
             logo
-            Text(row.name)
+            Text(name)
                 .font(metrics.channelNameFont)
                 .foregroundStyle(isHub ? EPGColors.cardText : .primary)
                 .lineLimit(metrics.channelNameLineLimit)
                 .frame(maxWidth: .infinity, alignment: .leading)
-            if row.catchupCapable {
+            if catchupCapable {
                 CatchupBadge(days: nil)
                     .font(metrics.catchupGlyphFont)
                     .foregroundStyle(isHub ? EPGColors.cardText : LiveTVPalette.accent)
@@ -75,7 +89,7 @@ struct EPGChannelCell: View {
     /// hub's white card.
     private var logo: some View {
         let side = metrics.logoSide
-        return EPGLogoTile(url: row.logoURL, side: side, cornerRadius: side * 0.26, padding: side * 0.11, glyphSize: side * 0.39)
+        return EPGLogoTile(url: logoURL, side: side, cornerRadius: side * 0.26, padding: side * 0.11, glyphSize: side * 0.39)
     }
 }
 
@@ -172,7 +186,8 @@ struct EPGTimeRuler: View {
             ZStack(alignment: .leading) {
                 ForEach(ticks, id: \.self) { tick in
                     label(tick)
-                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date) ? 0 : 1)
+                        .opacity(EPGTimeline.tickIsCoveredByNowPill(tick, now: context.date) || isCoveredByDayLabel(tick) ? 0 : 1)
+                        .accessibilityHidden(isCoveredByDayLabel(tick))
                         .offset(x: timeline.x(for: tick) - mirrorX)
                 }
                 EPGNowPill(date: context.date, metrics: metrics)
@@ -180,6 +195,17 @@ struct EPGTimeRuler: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         }
+    }
+
+    /// Half an hour of track narrower than this can't hold midnight's time
+    /// and day side by side.
+    private static let dayLabelWidth: CGFloat = 150
+
+    /// The 00:30 tick, where midnight's day label runs into it.
+    private func isCoveredByDayLabel(_ date: Date) -> Bool {
+        guard metrics.pointsPerMinute * 30 < Self.dayLabelWidth else { return false }
+        let calendar = Calendar.current
+        return calendar.component(.hour, from: date) == 0 && calendar.component(.minute, from: date) == 30
     }
 
     private func label(_ date: Date) -> some View {

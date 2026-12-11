@@ -65,6 +65,33 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(handles.element(boundBy: 0).label, moved, "The new order was lost after leaving the screen")
     }
 
+    /// Player › Guide and Episodes Below Player keeps its new value after
+    /// leaving Settings › Player and coming back. Flipped back at the end, as
+    /// UI-test launches keep the simulator's defaults.
+    func testPortraitCompanionToggleSticks() {
+        openSettings()
+        let playerRow = app.buttons["Player"].firstMatch
+        XCTAssertTrue(app.scrollUntilExists(playerRow), "Player row never appeared")
+        playerRow.tap()
+
+        let companionSwitch = app.switches["Guide and Episodes Below Player"].firstMatch
+        XCTAssertTrue(app.scrollUntilExists(companionSwitch), "Guide and Episodes Below Player never appeared")
+        XCTAssertTrue(companionSwitch.isEnabled, "The toggle is disabled; is Rotate to Landscape on?")
+        let before = companionSwitch.value as? String
+        toggle(companionSwitch)
+        let after = companionSwitch.value as? String
+        XCTAssertNotEqual(after, before, "The toggle did not change")
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.scrollUntilExists(playerRow), "Player row never reappeared")
+        playerRow.tap()
+        XCTAssertTrue(app.scrollUntilExists(companionSwitch), "Guide and Episodes Below Player never reappeared")
+        XCTAssertEqual(companionSwitch.value as? String, after, "The new value was lost after leaving Settings › Player")
+
+        toggle(companionSwitch)
+        XCTAssertEqual(companionSwitch.value as? String, before)
+    }
+
     /// Settings › Sync lists every backend. `-ui-testing` keeps Lume Cloud inert,
     /// so nothing here reaches the network; the test only looks, never switches.
     func testSyncSettingsOffersEveryBackend() {

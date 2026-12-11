@@ -70,6 +70,7 @@ import SwiftUI
         #endif
 
         @Environment(\.dismiss) private var dismiss
+        @Environment(\.playerWillDismiss) private var playerWillDismiss
         @Environment(\.scenePhase) private var scenePhase
 
         private let autoHideInterval: TimeInterval = 4
@@ -77,10 +78,10 @@ import SwiftUI
         var body: some View {
             ZStack {
                 Color.black
-                    .ignoresSafeArea()
+                    .playerSurfaceIgnoresSafeArea()
 
                 AetherEngineVideoSurface(videoView: coordinator.videoView)
-                    .ignoresSafeArea()
+                    .playerSurfaceIgnoresSafeArea()
 
                 EngineSubtitleCueOverlay(
                     cues: coordinator.subtitleCues,
@@ -91,7 +92,7 @@ import SwiftUI
                 // Catches taps over the engine's view, which would otherwise
                 // swallow them before SwiftUI's gesture sees them.
                 tapCatcher
-                    .ignoresSafeArea()
+                    .playerSurfaceIgnoresSafeArea()
 
                 if isControlsVisible, coordinator.hasStartedPlayback, !loadFailed {
                     controlsOverlay
@@ -451,7 +452,7 @@ import SwiftUI
             #if os(macOS)
                 MacPlayerWindowRouter.shared.closePlayer()
             #else
-                dismiss.dismissPlayer()
+                dismiss.dismissPlayer(playerWillDismiss)
             #endif
         }
 

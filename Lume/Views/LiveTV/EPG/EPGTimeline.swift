@@ -191,6 +191,10 @@ struct EPGChannelRow: Identifiable {
     /// over the same bounded window, so a row can never offer replay past
     /// where a day-based guide fetch reaches.
     func isReplayable(start: Date, now: Date) -> Bool {
+        Self.isReplayable(start: start, now: now, catchupCapable: catchupCapable, archiveDays: archiveDays)
+    }
+
+    nonisolated static func isReplayable(start: Date, now: Date, catchupCapable: Bool, archiveDays: Int) -> Bool {
         catchupCapable && start >= now.addingTimeInterval(-TimeInterval(archiveDays) * 86400)
     }
 }
