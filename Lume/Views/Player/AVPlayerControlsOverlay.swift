@@ -32,24 +32,19 @@ import SwiftUI
         var onStepItem: ((PlayerMediaSwapper.Step) -> Void)?
 
         @Environment(\.modelContext) private var modelContext
+        @Environment(\.playerControlsMetrics) private var metrics
         /// Mirrors the backing model's favorite flag; refreshed when the media
         /// changes and updated locally on toggle so the heart re-renders.
         @State private var isFavorite = false
 
         var body: some View {
-            PlayerControlsLayout {
-                classicControls
-            } compact: {
-                #if os(iOS)
-                    compactControls
-                #endif
-            }
-            .task(id: media.id) {
-                isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
-            }
+            controls
+                .task(id: media.id) {
+                    isFavorite = PlayerFavorites.isFavorite(for: media.contentRef, in: modelContext)
+                }
         }
 
-        private var classicControls: some View {
+        private var controls: some View {
             ZStack {
                 scrim
 
@@ -103,8 +98,8 @@ import SwiftUI
                 #endif
                 PlayerCastButton(player: coordinator.player)
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
+            .padding(.horizontal, metrics.horizontalPadding)
+            .padding(.top, metrics.topPadding)
             .macWindowButtonsInset()
         }
 
@@ -129,7 +124,7 @@ import SwiftUI
         /// Close the gaps rather than let the outer buttons clip off-screen.
         private var centerTransport: some View {
             ViewThatFits(in: .horizontal) {
-                transportRow(spacing: 32)
+                transportRow(spacing: metrics.transportSpacing)
                 transportRow(spacing: 12)
             }
             .timelineLayoutDirection()
@@ -151,7 +146,7 @@ import SwiftUI
                         coordinator.skip(by: -PlayerSkipInterval.stored().timeInterval)
                         onResetHideTimer()
                     } label: {
-                        circleGlyph(PlayerSkipInterval.stored().backwardSymbol, size: 22, diameter: 60)
+                        circleGlyph(PlayerSkipInterval.stored().backwardSymbol, size: metrics.skipGlyphSize, diameter: metrics.skipDiameter)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Skip back \(PlayerSkipInterval.stored().seconds) seconds")
@@ -160,8 +155,8 @@ import SwiftUI
                 Button(action: onTogglePlay) {
                     circleGlyph(
                         coordinator.isPlaying ? "pause.fill" : "play.fill",
-                        size: 30,
-                        diameter: 76
+                        size: metrics.playGlyphSize,
+                        diameter: metrics.playDiameter
                     )
                 }
                 .buttonStyle(.plain)
@@ -172,7 +167,7 @@ import SwiftUI
                         coordinator.skip(by: PlayerSkipInterval.stored().timeInterval)
                         onResetHideTimer()
                     } label: {
-                        circleGlyph(PlayerSkipInterval.stored().forwardSymbol, size: 22, diameter: 60)
+                        circleGlyph(PlayerSkipInterval.stored().forwardSymbol, size: metrics.skipGlyphSize, diameter: metrics.skipDiameter)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Skip forward \(PlayerSkipInterval.stored().seconds) seconds")
@@ -192,17 +187,19 @@ import SwiftUI
         // MARK: - Bottom Controls
 
         private var bottomControls: some View {
-            VStack(spacing: 14) {
+            VStack(spacing: metrics.bottomSpacing) {
                 // Above the title row, not inside it: beside the control pill the
                 // chips get only the title's column and wrap one per line.
                 VStack(alignment: .leading, spacing: 2) {
-                    StreamInfoCaption(
-                        media: media,
-                        videoInfo: coordinator.videoInfo,
-                        engine: .avPlayer,
-                        sampler: coordinator
-                    )
-                    .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                    if metrics.showsStreamInfo {
+                        StreamInfoCaption(
+                            media: media,
+                            videoInfo: coordinator.videoInfo,
+                            engine: .avPlayer,
+                            sampler: coordinator
+                        )
+                        .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+                    }
                     HStack(alignment: .bottom, spacing: 16) {
                         titleBlock
                         Spacer(minLength: 0)
@@ -213,15 +210,15 @@ import SwiftUI
                 if media.isLive {
                     liveIndicator
                 } else {
-                    VStack(spacing: 14) {
+                    VStack(spacing: metrics.bottomSpacing) {
                         scrubber
                         timeLabels
                     }
                     .timelineLayoutDirection()
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.bottom, 28)
+            .padding(.horizontal, metrics.horizontalPadding)
+            .padding(.bottom, metrics.bottomPadding)
             .reportsPlayerControlsBarHeight()
         }
 
@@ -467,28 +464,4 @@ import SwiftUI
         }
     }
 
-    #if os(iOS)
-        extension AVPlayerControlsOverlay {
-            private var compactControls: some View {
-                PlayerCompactControls(
-                    media: media,
-                    isPlaying: coordinator.isPlaying,
-                    isPipSupported: coordinator.isPipSupported,
-                    isPipActive: coordinator.isPipActive,
-                    onClose: onClose,
-                    onTogglePlay: onTogglePlay,
-                    onTogglePip: { coordinator.togglePictureInPicture() },
-                    onSkip: { forward in
-                        let interval = PlayerSkipInterval.stored().timeInterval
-                        coordinator.skip(by: forward ? interval : -interval)
-                    },
-                    onResetHideTimer: onResetHideTimer,
-                    timeline: {
-                        scrubber
-                        timeLabels
-                    }
-                )
-            }
-        }
-    #endif
 #endif

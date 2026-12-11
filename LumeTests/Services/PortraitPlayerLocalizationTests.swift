@@ -14,8 +14,8 @@ import Testing
 
 @Suite("Portrait player localization")
 struct PortraitPlayerLocalizationTests {
-    /// The Settings › Player toggle with its footers, and the compact
-    /// controls' full-screen button.
+    /// The Settings › Player toggle with its footers, and the
+    /// player controls' full-screen button.
     static let newKeys = [
         "Guide and Episodes Below Player",
         "In portrait, the player stays at the top with the TV guide, episodes or details below it.",
@@ -24,7 +24,7 @@ struct PortraitPlayerLocalizationTests {
         "Exit Full Screen"
     ]
 
-    /// Existing keys the panes and the compact controls reuse.
+    /// Existing keys the panes reuse.
     static let reusedKeys = [
         "Episodes",
         "Season %lld",

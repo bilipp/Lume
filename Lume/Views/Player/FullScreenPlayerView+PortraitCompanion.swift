@@ -81,6 +81,10 @@ extension EnvironmentValues {
                             height: isSplit ? proxy.size.width * 9 / 16 : proxy.size.height
                         )
                         .environment(\.playerIsCompactFrame, isSplit)
+                        .environment(
+                            \.playerControlsMetrics,
+                            isSplit ? .fitting(height: proxy.size.width * 9 / 16) : .regular
+                        )
                         .environment(\.playerFullscreenToggle, fullscreenToggle(available: available, isPortrait: isPortrait))
                     if isSplit {
                         pane(for: companion)

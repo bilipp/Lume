@@ -17,21 +17,48 @@ private struct PlayerSurfaceSafeAreaModifier: ViewModifier {
     }
 }
 
-/// The overlays' compact controls inside the portrait frame, their classic
-/// controls everywhere else.
-struct PlayerControlsLayout<Classic: View, Compact: View>: View {
-    @ViewBuilder let classic: Classic
-    @ViewBuilder let compact: Compact
+/// Sizes and gaps of the player controls. The portrait frame on an iPhone is
+/// about 220 pt tall, so the same controls close their gaps there instead of
+/// becoming a second, smaller set.
+nonisolated struct PlayerControlsMetrics: Equatable {
+    var horizontalPadding: CGFloat = 20
+    var topPadding: CGFloat = 12
+    var bottomPadding: CGFloat = 28
+    /// Between the title row, the scrubber and the time labels.
+    var bottomSpacing: CGFloat = 14
+    var transportSpacing: CGFloat = 32
+    var playDiameter: CGFloat = 76
+    var playGlyphSize: CGFloat = 30
+    var skipDiameter: CGFloat = 60
+    var skipGlyphSize: CGFloat = 22
+    /// The codec and resolution chips above the title.
+    var showsStreamInfo = true
 
-    @Environment(\.playerIsCompactFrame) private var isCompactFrame
+    static let regular = PlayerControlsMetrics()
 
-    var body: some View {
-        if isCompactFrame {
-            compact
-        } else {
-            classic
-        }
+    static let tight = PlayerControlsMetrics(
+        horizontalPadding: 12,
+        topPadding: 4,
+        bottomPadding: 6,
+        bottomSpacing: 4,
+        transportSpacing: 20,
+        playDiameter: 52,
+        playGlyphSize: 22,
+        skipDiameter: 44,
+        skipGlyphSize: 17,
+        showsStreamInfo: false
+    )
+
+    /// Below this height the regular layout's three rows overlap.
+    static let tightHeightLimit: CGFloat = 320
+
+    static func fitting(height: CGFloat) -> PlayerControlsMetrics {
+        height < tightHeightLimit ? .tight : .regular
     }
+}
+
+extension EnvironmentValues {
+    @Entry var playerControlsMetrics = PlayerControlsMetrics.regular
 }
 
 extension View {
