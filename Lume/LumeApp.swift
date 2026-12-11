@@ -33,8 +33,15 @@ struct LumeApp: App {
     #endif
 
     init() {
-        // First, so the launch marker precedes anything the setup below logs.
+        // Before anything adds a key to `UserDefaults`, the session marker
+        // included: on tvOS an oversized domain ends the app at the first one
+        // that does. It logs nothing itself.
+        if !Self.isTestOrPreviewHost {
+            SettingsFootprint.reclaimAtLaunch()
+        }
+        // First to log, so the launch marker precedes anything the setup below logs.
         DiagnosticSession.start()
+        SettingsFootprint.logLaunchState()
         if CommandLine.arguments.contains("-ui-testing") {
             UITestLaunchReset.resetDeviceTabLayout()
         }

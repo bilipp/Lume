@@ -281,6 +281,34 @@ final nonisolated class CloudSyncShadow {
         }
     }
 
+    /// Move every backend's baseline that is still in `UserDefaults` into its
+    /// file, not just the one a `CloudSyncEngine` is about to load.
+    ///
+    /// The engine only ever loads the active backend's baseline, so a device
+    /// that had synced with the other backend before kept that one in its
+    /// defaults for good. On tvOS a defaults domain over 1 MB ends the app at
+    /// the next key it adds (see `SettingsFootprint`), whichever key that is.
+    static func migrateLegacyBaselines(defaults: UserDefaults = .standard) {
+        for namespace in SyncBackendKind.allCases {
+            let keys = LegacyKeys(prefix: keyPrefix(for: namespace))
+            guard keys.all.contains(where: { defaults.object(forKey: $0) != nil }) else { continue }
+            // Loading it is what moves it.
+            _ = CloudSyncShadow(defaults: defaults, namespace: namespace)
+        }
+    }
+
+    /// Drop whatever baseline is still in `UserDefaults` without moving it.
+    /// Only for a defaults domain that is too large after
+    /// `migrateLegacyBaselines`, which means a file couldn't be written: the
+    /// baseline is then lost, and the next reconcile is a one-time union merge.
+    static func discardLegacyBaselines(defaults: UserDefaults = .standard) {
+        for namespace in SyncBackendKind.allCases {
+            for key in LegacyKeys(prefix: keyPrefix(for: namespace)).all where defaults.object(forKey: key) != nil {
+                defaults.removeObject(forKey: key)
+            }
+        }
+    }
+
     /// The directory holding the baseline files that go with `defaults`.
     ///
     /// The app's own defaults map to `Application Support/CloudSyncShadow`. Any

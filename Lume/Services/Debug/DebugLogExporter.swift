@@ -42,6 +42,8 @@ nonisolated struct DebugLogExporter {
         var sessionStartedAt: Date?
         var launchCount = 0
         var lastUnexpectedEnd: Date?
+        /// Size of the `UserDefaults` domain at launch and its largest key groups.
+        var settingsFootprint: String?
         var isPremium: Bool?
         var cloudSync: [String] = []
         /// `hueLine`, on the platforms that have Hue sync.
@@ -182,6 +184,9 @@ nonisolated struct DebugLogExporter {
         }
         if let crash = metadata.lastUnexpectedEnd {
             lines.append("Last unexpected end: \(DiagnosticDateFormat.entry.string(from: crash))")
+        }
+        if let settings = metadata.settingsFootprint {
+            lines.append("Settings store: \(settings)")
         }
         return lines
     }
@@ -373,6 +378,7 @@ nonisolated struct DebugLogExporter {
             sessionStartedAt: DiagnosticSession.startedAt,
             launchCount: DiagnosticSession.launchCount,
             lastUnexpectedEnd: DiagnosticSession.lastUnexpectedEnd,
+            settingsFootprint: SettingsFootprint.atLaunch?.summary,
             isPremium: PremiumManager.shared.isPremium,
             cloudSync: cloudSync.map { cloudSyncLines($0.status) } ?? [],
             hue: currentHueLine,
