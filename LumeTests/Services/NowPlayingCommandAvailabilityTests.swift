@@ -60,4 +60,34 @@ struct NowPlayingCommandAvailabilityTests {
         #expect(!NowPlayingService.advanceCommandsEnabled(for: movie, hasAdvanceHandler: true))
         #expect(!NowPlayingService.advanceCommandsEnabled(for: catchUp, hasAdvanceHandler: true))
     }
+
+    // MARK: - Seek commands
+
+    @Test func `a live stream without a window offers no seek commands`() throws {
+        let channel = try makeMedia(id: "live-1", kind: .live, contentRef: .live("live-1"))
+
+        let availability = NowPlayingService.seekCommandAvailability(for: channel, hasTimeshiftWindow: false)
+
+        #expect(availability == .init(changePlaybackPosition: false, skip: false))
+    }
+
+    /// The lock screen still shows a live stream, so there is no position bar
+    /// to drag; skips are what move inside the window.
+    @Test func `a live stream with a window offers skips but no position bar`() throws {
+        let channel = try makeMedia(id: "live-1", kind: .live, contentRef: .live("live-1"))
+
+        let availability = NowPlayingService.seekCommandAvailability(for: channel, hasTimeshiftWindow: true)
+
+        #expect(availability == .init(changePlaybackPosition: false, skip: true))
+    }
+
+    @Test func `on demand offers the position bar and skips`() throws {
+        let movie = try makeMedia(id: "movie-m2", kind: .vod, contentRef: .movie("m2"))
+        let catchUp = try makeMedia(id: "catchup-live-1", kind: .vod, contentRef: .live("live-1"))
+
+        for media in [movie, catchUp] {
+            let availability = NowPlayingService.seekCommandAvailability(for: media, hasTimeshiftWindow: false)
+            #expect(availability == .init(changePlaybackPosition: true, skip: true))
+        }
+    }
 }

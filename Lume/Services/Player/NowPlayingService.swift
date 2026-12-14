@@ -37,6 +37,11 @@ final class NowPlayingService {
         /// owns both the swap and the resolved neighbours; the engine only
         /// carries it here. `nil` where the host offers no in-player navigation.
         var advance: ((PlayerMediaSwapper.Step) -> Bool)?
+        /// Whether the live session currently has a rewind window. `nil` for
+        /// engines that never keep one.
+        var hasTimeshiftWindow: (() -> Bool)?
+        /// A relative skip the engine keeps inside the live window.
+        var skip: ((TimeInterval) -> Void)?
     }
 
     /// The stream whose session is currently published, if any. Read by the
@@ -148,6 +153,28 @@ final class NowPlayingService {
         hasAdvanceHandler && PlayerItemNavigation.axis(for: media) != nil
     }
 
+    nonisolated struct SeekCommandAvailability: Equatable {
+        let changePlaybackPosition: Bool
+        let skip: Bool
+    }
+
+    /// Which seek commands the lock screen offers. A live session with a rewind
+    /// window gets skip back/forward but never a position bar: it is still
+    /// published as a live stream, which has no seekable timeline there.
+    nonisolated static func seekCommandAvailability(
+        for media: PlayableMedia,
+        hasTimeshiftWindow: Bool
+    ) -> SeekCommandAvailability {
+        guard media.isLive else {
+            return SeekCommandAvailability(changePlaybackPosition: true, skip: true)
+        }
+        return SeekCommandAvailability(changePlaybackPosition: false, skip: hasTimeshiftWindow)
+    }
+
+    private var hasTimeshiftWindow: Bool {
+        transport?.hasTimeshiftWindow?() ?? false
+    }
+
     private func registerCommands(for media: PlayableMedia) {
         removeCommands()
         let center = MPRemoteCommandCenter.shared()
@@ -174,26 +201,28 @@ final class NowPlayingService {
             addTarget(center.previousTrackCommand) { [weak self] _ in self?.remoteAdvance(.previous) ?? .commandFailed }
         }
 
-        let canSeek = !media.isLive
-        center.changePlaybackPositionCommand.isEnabled = canSeek
-        center.skipForwardCommand.isEnabled = canSeek
-        center.skipBackwardCommand.isEnabled = canSeek
-        guard canSeek else { return }
+        let availability = Self.seekCommandAvailability(for: media, hasTimeshiftWindow: hasTimeshiftWindow)
+        center.changePlaybackPositionCommand.isEnabled = availability.changePlaybackPosition
+        center.skipForwardCommand.isEnabled = availability.skip
+        center.skipBackwardCommand.isEnabled = availability.skip
 
-        addTarget(center.changePlaybackPositionCommand) { [weak self] event in
-            guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
-            return remoteSeek(to: event.positionTime)
+        if availability.changePlaybackPosition {
+            addTarget(center.changePlaybackPositionCommand) { [weak self] event in
+                guard let self, let event = event as? MPChangePlaybackPositionCommandEvent else { return .commandFailed }
+                return remoteSeek(to: event.positionTime)
+            }
         }
+        guard availability.skip else { return }
         let skipInterval = NSNumber(value: PlayerSkipInterval.stored().seconds)
         center.skipForwardCommand.preferredIntervals = [skipInterval]
         addTarget(center.skipForwardCommand) { [weak self] event in
             guard let self, let event = event as? MPSkipIntervalCommandEvent else { return .commandFailed }
-            return remoteSeek(to: (clock?.current ?? 0) + event.interval)
+            return remoteSkip(by: event.interval)
         }
         center.skipBackwardCommand.preferredIntervals = [skipInterval]
         addTarget(center.skipBackwardCommand) { [weak self] event in
             guard let self, let event = event as? MPSkipIntervalCommandEvent else { return .commandFailed }
-            return remoteSeek(to: max(0, (clock?.current ?? 0) - event.interval))
+            return remoteSkip(by: -event.interval)
         }
     }
 
@@ -226,6 +255,18 @@ final class NowPlayingService {
     private func remoteAdvance(_ step: PlayerMediaSwapper.Step) -> MPRemoteCommandHandlerStatus {
         guard let advance = transport?.advance else { return .noActionableNowPlayingItem }
         return advance(step) ? .success : .noSuchContent
+    }
+
+    /// Live skips go through the engine, which keeps them inside the window;
+    /// the shared clock isn't on the window's time axis.
+    private func remoteSkip(by seconds: TimeInterval) -> MPRemoteCommandHandlerStatus {
+        if currentMedia?.isLive == true {
+            guard let skip = transport?.skip else { return .noActionableNowPlayingItem }
+            skip(seconds)
+            publishDynamic()
+            return .success
+        }
+        return remoteSeek(to: max(0, (clock?.current ?? 0) + seconds))
     }
 
     private func remoteSeek(to position: TimeInterval) -> MPRemoteCommandHandlerStatus {
@@ -365,6 +406,7 @@ final class NowPlayingService {
         var lastElapsed = clock?.current ?? 0
         var lastDuration = clock?.duration ?? 0
         var lastPlaying = transport?.isPlaying() ?? true
+        var lastHasWindow = hasTimeshiftWindow
         var lastWall = Date.now
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(1))
@@ -375,9 +417,12 @@ final class NowPlayingService {
             let drifted = abs(clock.current - expected) > 3
             let durationChanged = clock.duration != lastDuration
             let cleared = MPNowPlayingInfoCenter.default().nowPlayingInfo?[MPMediaItemPropertyTitle] == nil
-            if cleared, let media = currentMedia {
+            let hasWindow = hasTimeshiftWindow
+            if cleared || hasWindow != lastHasWindow, let media = currentMedia {
                 // An engine teardown wiped the info center (and, for KSPlayer,
-                // the command targets with it) — take the session back.
+                // the command targets with it) — take the session back. A live
+                // window arrives after load and goes with a reload, so the
+                // skip commands follow it.
                 registerCommands(for: media)
             }
             if playing != lastPlaying || drifted || durationChanged || cleared {
@@ -386,6 +431,7 @@ final class NowPlayingService {
             lastElapsed = clock.current
             lastDuration = clock.duration
             lastPlaying = playing
+            lastHasWindow = hasWindow
             lastWall = .now
         }
     }

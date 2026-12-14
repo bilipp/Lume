@@ -114,6 +114,8 @@ import SwiftUI
                     onSelectMedia: { onSelectMedia?($0) }
                 )
 
+                LiveTimeshiftNoticeView(state: coordinator.timeshiftState, controlsVisible: isControlsVisible)
+
                 #if os(tvOS)
                     if isChannelBrowserOpen {
                         channelBrowser
@@ -138,7 +140,7 @@ import SwiftUI
                 coordinator.loadExternalSubtitle(subtitle)
             }
             .preferredColorScheme(.dark)
-            .nowPlayingTransport(coordinator, advance: onRemoteAdvance)
+            .nowPlayingTransport(owner: coordinator) { .aether(coordinator, advance: onRemoteAdvance) }
             .hueFrameSource(coordinator, isPictureInPicture: coordinator.isPipActive)
             .onAppear {
                 wireCoordinator()
@@ -166,6 +168,7 @@ import SwiftUI
                 if coordinator.isPlaying, PlayerBackgrounding.shouldPause(for: phase, pipActive: coordinator.isPipActive) {
                     coordinator.togglePlay()
                 }
+                coordinator.timeshiftSceneDidChange(to: phase)
             }
             .onChange(of: media) { _, newMedia in
                 isSeeking = false
@@ -192,7 +195,10 @@ import SwiftUI
             .playerKeyboardShortcuts(PlayerKeyActions(
                 togglePlay: togglePlay, skip: { coordinator.skip(by: $0) }, close: closePlayer,
                 resetHideTimer: resetHideTimer, showControls: showControls,
-                neighbours: itemNeighbours, swapper: mediaSwapper, selectMedia: { onSelectMedia?($0) }
+                neighbours: itemNeighbours, swapper: mediaSwapper, selectMedia: { onSelectMedia?($0) },
+                liveTimeshift: LiveTimeshiftKeyActions(
+                    isLive: media.isLive, state: coordinator.timeshiftWindow, seekToLive: coordinator.seekToLive
+                )
             ))
         }
 
@@ -333,16 +339,32 @@ import SwiftUI
         }
 
         #if os(tvOS)
-            /// With the controls hidden on live TV: left opens the channel
-            /// browser, up/down surf, right recalls the last channel. Any other
-            /// move summons the controls.
+            /// With the controls hidden; see `TimeshiftRemoteAction` for the map.
             private func handleMove(_ direction: MoveCommandDirection) {
-                if media.isLive, direction == .left {
-                    openChannelBrowser()
-                } else if media.isLive, direction == .up || direction == .down || direction == .right {
-                    switchLiveChannel(direction)
-                } else {
+                guard let remoteDirection = RemoteDirectionGate.Direction(direction) else {
                     showControls()
+                    return
+                }
+                // The same "live" the badge shows, so the map never disagrees with it.
+                let window = coordinator.timeshiftState.window.map {
+                    TimeshiftRemoteAction.Window(
+                        isPaused: coordinator.isPauseRequested,
+                        isAtEdge: LiveTimeshiftLabel.isLive($0),
+                        behindLive: $0.behindLive
+                    )
+                }
+                let skip = PlayerSkipInterval.stored().timeInterval
+                switch TimeshiftRemoteAction.action(
+                    for: remoteDirection, isLive: media.isLive, window: window, skipSeconds: skip
+                ) {
+                case .showControls: showControls()
+                case .openChannelBrowser: openChannelBrowser()
+                case .switchChannel: switchLiveChannel(direction)
+                case .skipBack: coordinator.skip(by: -skip)
+                case .skipForward: coordinator.skip(by: skip)
+                case .jumpToLive:
+                    coordinator.seekToLive()
+                    if coordinator.isPauseRequested { coordinator.togglePlay() }
                 }
             }
 
@@ -437,15 +459,28 @@ import SwiftUI
 
         private func scheduleHide() {
             hideTask?.cancel()
-            guard coordinator.isPlaying, !isPanelOpen, !PlayerControlsAutoHide.isSuppressed else { return }
+            guard controlsAutoHide, !isPanelOpen, !PlayerControlsAutoHide.isSuppressed else { return }
             hideTask = Task { @MainActor in
                 try? await Task.sleep(for: .seconds(autoHideInterval))
                 if await PlayerControlsAutoHide.waitWhileMenuOpen() {
                     try? await Task.sleep(for: .seconds(autoHideInterval))
                 }
-                guard !Task.isCancelled, coordinator.isPlaying else { return }
+                guard !Task.isCancelled, controlsAutoHide else { return }
                 withAnimation(.easeInOut(duration: 0.2)) { isControlsVisible = false }
             }
+        }
+
+        private var controlsAutoHide: Bool {
+            #if os(tvOS)
+                AetherEngineCoordinator.controlsAutoHide(
+                    isPlaying: coordinator.isPlaying,
+                    isPauseRequested: coordinator.isPauseRequested,
+                    isLive: media.isLive,
+                    hasTimeshiftWindow: coordinator.timeshiftState.window != nil
+                )
+            #else
+                coordinator.isPlaying
+            #endif
         }
 
         private func closePlayer() {

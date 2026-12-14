@@ -44,6 +44,16 @@ nonisolated enum WhatsNewCatalog {
                         "Hold your iPhone or iPad upright and the player sits at the top, with the TV guide or the episodes below. Turn it off in Settings › Player."
                     ),
                     platforms: [.iOS]
+                ),
+                WhatsNewItem(
+                    id: "3.6.live-pause",
+                    symbol: "pause.circle",
+                    title: text("whatsNew.3_6.livePause.title", "Pause Live TV"),
+                    summary: text(
+                        "whatsNew.3_6.livePause.summary",
+                        "Pause a live channel and pick up where you left off, rewind a few minutes, or skip ahead until you’re back to live."
+                    ),
+                    platforms: [.iOS, .macOS, .tvOS]
                 )
             ]
         ),

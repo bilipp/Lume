@@ -34,6 +34,19 @@ import SwiftUI
         /// `nil` disables subtitles ("Off").
         func selectTextTrack(id: String?)
         func togglePictureInPicture()
+        /// The live rewind window; nil for an engine that offers none. Only
+        /// leaf views may read its `window`.
+        var timeshiftWindow: LiveTimeshiftState? { get }
+        /// Back to the live edge; a no-op without a window.
+        func seekToLive()
+    }
+
+    extension EngineControlsOverlayDriving {
+        var timeshiftWindow: LiveTimeshiftState? {
+            nil
+        }
+
+        func seekToLive() {}
     }
 
     extension LumeEngineCoordinator: EngineControlsOverlayDriving {}
@@ -181,7 +194,7 @@ import SwiftUI
                     )
                 }
 
-                if !media.isLive {
+                if showsSkipButtons {
                     Button {
                         coordinator.skip(by: -PlayerSkipInterval.stored().timeInterval)
                         onResetHideTimer()
@@ -202,7 +215,7 @@ import SwiftUI
                 .buttonStyle(.plain)
                 .accessibilityLabel(coordinator.isPlaying ? "Pause" : "Play")
 
-                if !media.isLive {
+                if showsSkipButtons {
                     Button {
                         coordinator.skip(by: PlayerSkipInterval.stored().timeInterval)
                         onResetHideTimer()
@@ -247,7 +260,23 @@ import SwiftUI
                     }
                 }
 
-                if media.isLive {
+                if media.isLive, let timeshift = activeTimeshift {
+                    LiveTimeshiftTimeline(
+                        state: timeshift,
+                        onSeek: { coordinator.seek(to: $0) },
+                        onJumpToLive: {
+                            coordinator.seekToLive()
+                            onResetHideTimer()
+                        },
+                        onEditingChanged: { editing in
+                            if editing {
+                                hideTask?.cancel()
+                            } else {
+                                onScheduleHide()
+                            }
+                        }
+                    )
+                } else if media.isLive {
                     liveIndicator
                 } else {
                     PlaybackTimeline(
@@ -279,6 +308,17 @@ import SwiftUI
                     .lineLimit(1)
             }
             .shadow(color: .black.opacity(0.35), radius: 4, y: 1)
+        }
+
+        /// The rewind window's state while the session has one. Reads only
+        /// `hasWindow`, never the ticking `window`: that is the timeline's.
+        private var activeTimeshift: LiveTimeshiftState? {
+            guard let state = coordinator.timeshiftWindow, state.hasWindow else { return nil }
+            return state
+        }
+
+        private var showsSkipButtons: Bool {
+            !media.isLive || activeTimeshift != nil
         }
 
         private var liveIndicator: some View {

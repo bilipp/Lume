@@ -30,6 +30,9 @@
         /// invalidates only the subtitle leaf, never every overlay observing
         /// this coordinator (see `LumeEngineCoordinator.subtitleCues`).
         let subtitleCues = SubtitleCueModel()
+        /// The live rewind window, on its own observable for the same reason
+        /// as `subtitleCues`; see `AetherEngineCoordinator+Timeshift`.
+        let timeshiftState = LiveTimeshiftState()
 
         var playbackRate: Float = 1.0 {
             didSet { session?.setRate(playbackRate) }
@@ -98,7 +101,7 @@
         private var loadTask: Task<Void, Never>?
         /// Bumped by every load and teardown, so a late result from a
         /// superseded load is dropped.
-        private var loadGeneration = 0
+        private(set) var loadGeneration = 0
         var startupTask: Task<Void, Never>?
         /// Set once this load has been reported as failed; see `streamFailed`.
         var reportedFailure = false
@@ -138,6 +141,9 @@
         /// the app. A pause on live TV nobody asked for is the engine running
         /// out of buffer; see `AetherEngineCoordinator+LiveRecovery`.
         var isPauseRequested = false
+        /// A seek, skip or background video rebuild is under way: the refill
+        /// it causes is the viewer's, not a stall.
+        var isWindowSeekPending = false
         /// The phase last reported by the engine.
         var lastPhase: LumeAetherPhase = .idle
         /// Re-asserts play on a live channel the engine paused by itself.
@@ -150,6 +156,9 @@
         /// watching whether the picture recovers.
         var liveSourceRecoveryIsChecking = false
         var liveSourceRecoveryBudget = LiveSourceRecoveryBudget()
+        let timeshiftDiskLease = TimeshiftDiskLeaseRenewer()
+        /// The scene phase the host last reported, for PiP start/stop.
+        var timeshiftScenePhase: ScenePhase = .active
         /// The values registered with the engine's log redaction for the
         /// current load; see `AetherLogSecrets`. Never logged.
         private var registeredLogSecrets: Set<String> = []
@@ -184,6 +193,7 @@
         }
 
         private func start(_ media: PlayableMedia) {
+            let returnsToLive = reloadReturnsToLive(media)
             // The next load replaces the running one in place rather than
             // after a stop: the TV keeps its display mode across a zap (a stop
             // returns it to the menu's mode, and the next channel would re-sync
@@ -196,6 +206,7 @@
             registerLogSecrets(for: media)
             reportedFailure = false
             isPauseRequested = false
+            timeshiftState.post(returnsToLive ? .returnedToLive : nil)
             // After `tearDown` (which ends any previous session) so a reload
             // counts as its own startup attempt rather than extending the last.
             PlaybackQoE.shared.beginStartup(engine: .aetherEngine, isLive: media.isLive)
@@ -225,6 +236,7 @@
                     try await session.load(request)
                     guard generation == self.loadGeneration else { return }
                     self.attachLoadedSession(session)
+                    self.startTimeshiftDiskLease(for: plan, on: session)
                     self.awaitsForcedSubtitleCheck = true
                     self.publishMedia()
                 } catch is CancellationError {
@@ -257,6 +269,7 @@
         func tearDown() {
             pictureInPicture?.stop()
             endLoad(stopsSession: true)
+            timeshiftState.post(nil)
             releaseLogSecrets()
         }
 
@@ -291,6 +304,8 @@
             startupTask = nil
             cancelUnrequestedPauseRecovery()
             cancelLiveSourceRecovery()
+            timeshiftDiskLease.cancel()
+            isWindowSeekPending = false
             lastPhase = .idle
             if stopsSession {
                 session?.stop()
@@ -298,6 +313,7 @@
             isPlaying = false
             isBuffering = false
             hasStartedPlayback = false
+            timeshiftState.update(nil)
             subtitleCues.clear()
             externalSubtitleTrackID = nil
             awaitsForcedSubtitleCheck = false
@@ -309,21 +325,13 @@
             if isPlaying {
                 isPauseRequested = true
                 cancelUnrequestedPauseRecovery()
+                PlaybackQoE.shared.noteUserPause()
                 session?.pause()
             } else {
                 isPauseRequested = false
+                PlaybackQoE.shared.noteUserResume()
                 session?.play()
             }
-        }
-
-        func skip(by seconds: Double) {
-            guard let session else { return }
-            seek(to: max(0, session.currentTime + seconds))
-        }
-
-        func seek(to seconds: TimeInterval) {
-            let session = session
-            Task { await session?.seek(to: seconds) }
         }
 
         func togglePictureInPicture() {
@@ -375,6 +383,7 @@
                 Logger.player.error("AetherEngine dropped the audio: no pipeline for the source's audio")
                 self?.streamFailed(.unsupported)
             }
+            wireTimeshift(on: session)
             session.onMediaChange = { [weak self] in
                 self?.publishMedia()
             }
@@ -419,26 +428,30 @@
             switch phase {
             case .playing:
                 cancelUnrequestedPauseRecovery()
+                isWindowSeekPending = false
                 isPlaying = true
                 isBuffering = false
+                PlaybackQoE.shared.noteUserResume()
                 PlaybackQoE.shared.noteStallEnded()
                 if !hasStartedPlayback {
                     hasStartedPlayback = true
                     hasPlayedStream = true
                     startupTask?.cancel()
                     PlaybackQoE.shared.noteFirstFrame()
+                    liveWindowDidChange(session?.liveWindow)
                 }
                 onRecovered?()
             case .paused where isUnrequestedLivePause:
                 recoverUnrequestedPause()
             case .paused, .idle:
+                isWindowSeekPending = false
                 resetTransportFlags()
                 PlaybackQoE.shared.noteStallEnded()
             case .loading, .seeking:
                 isBuffering = true
             case .rebuffering, .stalled:
                 isBuffering = true
-                if hasStartedPlayback {
+                if rebufferCountsAsStall {
                     PlaybackQoE.shared.noteStallBegan()
                 }
             case .ended:
@@ -455,8 +468,7 @@
         }
 
         private func resetTransportFlags() {
-            isPlaying = false
-            isBuffering = false
+            (isPlaying, isBuffering) = (false, false)
         }
 
         func publishMedia() {
@@ -506,6 +518,7 @@
             let controller = AetherPictureInPictureController(session: session)
             controller.onActiveChange = { [weak self] active in
                 self?.isPipActive = active
+                self?.updateTimeshiftSuspension()
             }
             controller.onStop = { [weak self] in
                 self?.onPictureInPictureStop?()

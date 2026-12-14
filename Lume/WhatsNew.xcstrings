@@ -17350,6 +17350,186 @@
         }
       }
     },
+    "whatsNew.3_6.livePause.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف قناة مباشرة مؤقتًا وتابع من حيث توقفت، أو ارجع بضع دقائق، أو تقدّم حتى تعود إلى البث المباشر."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiere einen Live-Sender und schau dort weiter, wo du aufgehört hast, spule ein paar Minuten zurück oder springe vor, bis du wieder live bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause a live channel and pick up where you left off, rewind a few minutes, or skip ahead until you’re back to live."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa un canal en directo y sigue donde lo dejaste, retrocede unos minutos o avanza hasta volver al directo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez une chaîne en direct en pause et reprenez là où vous vous étiez arrêté, revenez quelques minutes en arrière ou avancez jusqu’à retrouver le direct."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa un canale in diretta e riprendi da dove avevi interrotto, torna indietro di qualche minuto o vai avanti fino a tornare alla diretta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブチャンネルを一時停止して続きから再生したり、数分巻き戻したり、ライブに追いつくまで早送りしたりできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 채널을 일시 정지했다가 멈춘 곳부터 이어 보고, 몇 분 되감거나 다시 실시간이 될 때까지 앞으로 건너뛸 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeer een livezender en kijk verder waar je was gebleven, spoel een paar minuten terug of spring vooruit tot je weer live kijkt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymaj kanał na żywo i oglądaj dalej od miejsca, w którym skończyłeś, cofnij o kilka minut albo przewiń do przodu, aż wrócisz na żywo."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause um canal ao vivo e continue de onde parou, volte alguns minutos ou avance até voltar ao vivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ставьте прямой эфир на паузу и продолжайте с того же места, отматывайте на несколько минут назад или перематывайте вперёд, пока не вернётесь в эфир."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı bir kanalı duraklatıp kaldığınız yerden devam edin, birkaç dakika geri sarın ya da yeniden canlıya dönene kadar ileri atlayın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停直播频道并从中断处继续观看，倒回几分钟，或快进直到回到直播。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.livePause.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف البث المباشر مؤقتًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-TV pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Live TV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa la TV en directo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez la TV en direct en pause"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa la TV in diretta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブTVを一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 TV 일시 정지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-tv pauzeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymuj telewizję na żywo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause a TV ao vivo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пауза в прямом эфире"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı TV’yi Duraklatın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停直播电视"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.portraitPlayer.summary" : {
       "comment" : "What’s New 3.6 highlight summary.",
       "extractionState" : "manual",

@@ -59,6 +59,15 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
     /// A Multiview tile or a guide preview: never writes display criteria and
     /// never owns Now Playing.
     public var isSecondaryOutput: Bool
+    /// Seconds of a live source the engine keeps to rewind into; nil plays
+    /// live only. Ignored unless `isLive`.
+    public var dvrWindowSeconds: Double?
+    /// Disk the software route's live rewind ring may use, in bytes; nil
+    /// keeps the engine's own sizing (a quarter of the free space, at most
+    /// 2 GiB). The engine still clamps it to a quarter of the unclaimed free
+    /// space. The native route holds to it only under a lease the host keeps
+    /// renewing (`LumeAetherSession.renewLiveDVRLimits`).
+    public var liveDVRByteBudget: Int64?
 
     public init(
         url: URL,
@@ -89,7 +98,9 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
         liveStartupGraceSeconds: Double?,
         sessionCacheByteBudget: Int?,
         writesDisplayCriteria: Bool,
-        isSecondaryOutput: Bool
+        isSecondaryOutput: Bool,
+        dvrWindowSeconds: Double? = nil,
+        liveDVRByteBudget: Int64? = nil
     ) {
         self.url = url
         self.startPosition = startPosition
@@ -120,6 +131,36 @@ public nonisolated struct LumeAetherLoadRequest: Sendable, Equatable {
         self.sessionCacheByteBudget = sessionCacheByteBudget
         self.writesDisplayCriteria = writesDisplayCriteria
         self.isSecondaryOutput = isSecondaryOutput
+        self.dvrWindowSeconds = dvrWindowSeconds
+        self.liveDVRByteBudget = liveDVRByteBudget
+    }
+}
+
+/// The part of a live session the viewer can rewind into, on the session
+/// time axis `currentTime` and `seek(to:)` use.
+public nonisolated struct LumeAetherLiveWindow: Sendable, Equatable {
+    /// The oldest point still kept. It moves forward as the window slides and
+    /// as the disk budget evicts.
+    public let lowerBound: Double
+    public let upperBound: Double
+    /// The newest moment of the broadcast received so far.
+    public let liveEdge: Double
+    /// 0 at the edge.
+    public let behindLiveSeconds: Double
+    public let isAtLiveEdge: Bool
+
+    public init(
+        lowerBound: Double,
+        upperBound: Double,
+        liveEdge: Double,
+        behindLiveSeconds: Double,
+        isAtLiveEdge: Bool
+    ) {
+        self.lowerBound = lowerBound
+        self.upperBound = upperBound
+        self.liveEdge = liveEdge
+        self.behindLiveSeconds = behindLiveSeconds
+        self.isAtLiveEdge = isAtLiveEdge
     }
 }
 
