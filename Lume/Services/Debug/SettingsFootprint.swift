@@ -55,7 +55,9 @@ nonisolated enum SettingsFootprint {
     private(set) nonisolated(unsafe) static var atLaunch: Measurement?
     /// What it held before, when that was over the budget.
     private(set) nonisolated(unsafe) static var overBudgetAtLaunch: Measurement?
-    private nonisolated(unsafe) static var limitObserver: NSObjectProtocol?
+    #if !os(macOS)
+        private nonisolated(unsafe) static var limitObserver: NSObjectProtocol?
+    #endif
 
     /// Call first thing at launch, before anything writes a new key.
     ///
@@ -94,12 +96,14 @@ nonisolated enum SettingsFootprint {
         if let atLaunch {
             Logger.app.notice("Settings store: \(atLaunch.summary, privacy: .public)")
         }
-        guard limitObserver == nil else { return }
-        limitObserver = NotificationCenter.default.addObserver(
-            forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: nil
-        ) { _ in
-            Logger.app.error("System warned about the settings store's size: \(measure().summary, privacy: .public)")
-        }
+        #if !os(macOS)
+            guard limitObserver == nil else { return }
+            limitObserver = NotificationCenter.default.addObserver(
+                forName: UserDefaults.sizeLimitExceededNotification, object: nil, queue: nil
+            ) { _ in
+                Logger.app.error("System warned about the settings store's size: \(measure().summary, privacy: .public)")
+            }
+        #endif
     }
 
     /// The size of what `defaults` persists for `domain`, as the binary property
