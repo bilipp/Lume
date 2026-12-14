@@ -312,6 +312,8 @@ nonisolated struct AetherEngineOptions: Equatable {
     /// The tvOS-only Match Content toggle: whether the engine writes the
     /// display criteria at all.
     var matchContent: Bool
+    /// Pause Live TV (`PlayerSettings.Timeshift`); nil while Off.
+    var timeshiftWindowSeconds: Double?
 
     static func load(from defaults: UserDefaults = .standard) -> AetherEngineOptions {
         typealias Keys = PlayerSettings.Aether
@@ -333,7 +335,8 @@ nonisolated struct AetherEngineOptions: Equatable {
             audioDelay: defaults.integer(Keys.audioDelayKey, default: Keys.audioDelayDefault),
             prepareNativeSubtitles: defaults.bool(Keys.prepareNativeSubtitlesKey, default: Keys.prepareNativeSubtitlesDefault),
             bitmapSubtitleText: defaults.bool(Keys.bitmapSubtitleTextKey, default: Keys.bitmapSubtitleTextDefault),
-            matchContent: defaults.bool(Keys.matchContentKey, default: Keys.matchContentDefault)
+            matchContent: defaults.bool(Keys.matchContentKey, default: Keys.matchContentDefault),
+            timeshiftWindowSeconds: PlayerSettings.Timeshift.windowSeconds(in: defaults)
         )
     }
 }
@@ -375,7 +378,7 @@ nonisolated struct AetherLoadContext {
 /// The values a load hands AetherEngine. Field names follow `LoadOptions`;
 /// enum raw values equal the engine's (`LiveJoinProfile` has none, so the
 /// bridge switches on it). Fields Lume never sets keep the engine default and
-/// are absent here — including `dvrWindowSeconds`, which stays nil (no DVR).
+/// are absent here.
 nonisolated struct AetherLoadPlan: Equatable {
     nonisolated enum OutputRole: String {
         case primary
@@ -438,8 +441,23 @@ nonisolated struct AetherLoadPlan: Equatable {
     /// output format chosen in tvOS Settings.
     var writesDisplayCriteria: Bool
     var sharedOutputRole: OutputRole
+    /// The rewindable span of a full-screen live channel (Pause Live TV);
+    /// nil for VOD, embedded loads, the `nativeRemoteHLS` bypass and with
+    /// the setting Off.
+    var dvrWindowSeconds: Double?
+    /// The disk that span may use; set exactly when `dvrWindowSeconds` is.
+    var liveDVRByteBudget: Int64?
 
     static let sessionCacheByteBudget = 512 << 20
+    /// Apple TV storage is small and purgeable, so it gets half.
+    static let liveDVRByteBudget: Int64 = {
+        #if os(tvOS)
+            1 << 30
+        #else
+            2 << 30
+        #endif
+    }()
+
     /// The largest Forward Buffer preset the budget still holds: 40 segments
     /// of 4K HEVC are about 400 MB.
     static let sessionCacheForwardBufferCeiling = 40
@@ -451,6 +469,9 @@ nonisolated struct AetherLoadPlan: Equatable {
         // the system flag, so the toggle hands the criteria to the host.
         let writesCriteria = !context.isEmbedded
             && (!context.honorsMatchContentToggle || options.matchContent)
+        let nativeRemoteHLS = options.nativeRemoteHLS && context.isLive && context.isHLSSource
+        let dvrWindowSeconds = context.isLive && !context.isEmbedded && !nativeRemoteHLS
+            ? options.timeshiftWindowSeconds : nil
         return AetherLoadPlan(
             httpHeaders: context.httpHeaders ?? [:],
             isLive: context.isLive,
@@ -464,7 +485,7 @@ nonisolated struct AetherLoadPlan: Equatable {
             forwardBufferSegments: AetherForwardBufferPreset.optionValue(options.forwardBufferSegments),
             probesize: options.probeSize.optionValue(isLive: context.isLive),
             maxAnalyzeDuration: options.analyzeDuration.optionValue(isLive: context.isLive),
-            nativeRemoteHLS: options.nativeRemoteHLS && context.isLive && context.isHLSSource,
+            nativeRemoteHLS: nativeRemoteHLS,
             audioBridgeMode: options.audioBridgeMode,
             dolbyVisionHandling: options.dynamicRange,
             upscalesLowResolutionVideo: options.upscaleLowResolution,
@@ -478,7 +499,9 @@ nonisolated struct AetherLoadPlan: Equatable {
             sessionCacheByteBudget: options.forwardBufferSegments > sessionCacheForwardBufferCeiling
                 ? nil : sessionCacheByteBudget,
             writesDisplayCriteria: writesCriteria,
-            sharedOutputRole: context.isEmbedded ? .secondary : .primary
+            sharedOutputRole: context.isEmbedded ? .secondary : .primary,
+            dvrWindowSeconds: dvrWindowSeconds,
+            liveDVRByteBudget: dvrWindowSeconds == nil ? nil : liveDVRByteBudget
         )
     }
 }

@@ -3,8 +3,8 @@
 //  Lume
 //
 //  The full-screen player's hardware-keyboard shortcuts on macOS and iPadOS:
-//  Space plays/pauses, Left/Right skip 15 s, Cmd+Up/Down step the live channel
-//  and Esc closes. macOS adds its app-level volume on bare Up/Down and M, and F
+//  Space plays/pauses, Left/Right skip 15 s, Cmd+Up/Down step the live channel,
+//  L jumps back to live in a live rewind window and Esc closes. macOS adds its app-level volume on bare Up/Down and M, and F
 //  for full screen.
 //
 
@@ -30,6 +30,7 @@ nonisolated enum PlayerKeyCommand: Equatable {
     case nextChannel
     case previousChannel
     case toggleFullScreen
+    case jumpToLive
     case close
 
     private static let bare: [KeyEquivalent: PlayerKeyCommand] = [
@@ -40,6 +41,7 @@ nonisolated enum PlayerKeyCommand: Equatable {
         .downArrow: .volumeDown,
         "m": .toggleMute,
         "f": .toggleFullScreen,
+        "l": .jumpToLive,
         .escape: .close
     ]
 
@@ -65,7 +67,17 @@ nonisolated enum PlayerKeyCommand: Equatable {
     var repeats: Bool {
         switch self {
         case .skipBackward, .skipForward, .volumeUp, .volumeDown, .nextChannel, .previousChannel: true
-        case .togglePlay, .toggleMute, .toggleFullScreen, .close: false
+        case .togglePlay, .toggleMute, .toggleFullScreen, .jumpToLive, .close: false
+        }
+    }
+
+    /// Live TV skips and jumps only inside a rewind window; without one, a
+    /// live skip is swallowed and L is left to the responder chain.
+    func isAvailable(isLive: Bool, hasLiveWindow: Bool) -> Bool {
+        switch self {
+        case .skipBackward, .skipForward: !isLive || hasLiveWindow
+        case .jumpToLive: isLive && hasLiveWindow
+        default: true
         }
     }
 }
@@ -83,6 +95,17 @@ struct PlayerKeyActions {
     var neighbours: PlayerItemNavigation.Neighbours
     var swapper: PlayerMediaSwapper
     var selectMedia: (PlayableMedia) -> Void
+    /// Set by an engine that can offer a live rewind window; the default
+    /// keeps Left/Right as plain skips.
+    var liveTimeshift: LiveTimeshiftKeyActions?
+}
+
+/// The live-window half of `PlayerKeyActions`.
+struct LiveTimeshiftKeyActions {
+    var isLive: Bool
+    /// Read at the key press, never in a view body.
+    var state: LiveTimeshiftState?
+    var seekToLive: () -> Void
 }
 
 extension View {
@@ -123,6 +146,11 @@ extension View {
                         return .ignored
                     }
                     guard press.phase == .down || command.repeats else { return .handled }
+                    if let live = actions.liveTimeshift,
+                       !command.isAvailable(isLive: live.isLive, hasLiveWindow: live.state?.window != nil)
+                    {
+                        return command == .jumpToLive ? .ignored : .handled
+                    }
                     return perform(command)
                 }
         }
@@ -135,6 +163,9 @@ extension View {
                 actions.skip(-PlayerSkipInterval.stored().timeInterval)
             case .skipForward:
                 actions.skip(PlayerSkipInterval.stored().timeInterval)
+            case .jumpToLive:
+                guard let live = actions.liveTimeshift else { return .ignored }
+                live.seekToLive()
             case .nextChannel, .previousChannel:
                 return stepChannel(command == .nextChannel ? .next : .previous)
             case .volumeUp, .volumeDown, .toggleMute:

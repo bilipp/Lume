@@ -499,21 +499,14 @@ private struct RecordActionToastView: View {
     var body: some View {
         ZStack {
             if let toast = model.toast {
-                Label(toast.message, systemImage: toast.systemImage)
-                    .font(.callout.weight(.semibold))
-                    .lineLimit(2)
-                    .padding(.horizontal, 20)
-                    .padding(.vertical, 12)
-                    .background(.regularMaterial, in: Capsule())
-                    .shadow(radius: 8)
-                    .padding(.horizontal, 16)
-                    .padding(placement.edge == .top ? .top : .bottom, 24)
-                    .transition(.move(edge: placement.edge).combined(with: .opacity))
-                    .task(id: toast.id) {
-                        try? await Task.sleep(for: .seconds(3))
-                        guard !Task.isCancelled, model.toast?.id == toast.id else { return }
-                        model.toast = nil
-                    }
+                StatusToast(
+                    id: toast.id,
+                    message: toast.message,
+                    systemImage: toast.systemImage,
+                    edge: placement.edge
+                ) {
+                    if model.toast?.id == toast.id { model.toast = nil }
+                }
             }
         }
         .animation(.easeOut(duration: 0.25), value: model.toast)

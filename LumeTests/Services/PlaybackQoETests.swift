@@ -308,6 +308,158 @@ struct PlaybackQoETests {
         #expect(qoe.isSuspended)
     }
 
+    // MARK: - Viewer pause and timeshift seeks
+
+    /// A tracker on a scratch suite whose clock the test moves by hand.
+    private func makeClockedTracker() -> (qoe: PlaybackQoE, clock: TestClock, suiteName: String) {
+        let suiteName = "PlaybackQoETests-\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        let clock = TestClock()
+        return (PlaybackQoE(defaults: defaults, now: { clock.now }), clock, suiteName)
+    }
+
+    @Test
+    func `pausing and resuming live adds no rebuffer and no watch time`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        clock.advance(10)
+        qoe.noteUserPause()
+        // The engine reports nothing a stall could be read from while paused.
+        qoe.noteStallBegan()
+        clock.advance(600)
+        qoe.noteUserResume()
+        // The refill after the resume is the viewer's.
+        qoe.noteStallBegan()
+        clock.advance(2)
+        qoe.noteStallEnded()
+        clock.advance(8)
+        qoe.endSession()
+
+        let stats = qoe.summary.engines[PlayerEngineKind.aetherEngine.rawValue]
+        #expect(stats?.rebuffers == 0)
+        #expect(stats?.rebufferSeconds == 0)
+        #expect(stats?.watchedSeconds == 20)
+    }
+
+    @Test
+    func `a pause before the first frame is not join time`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        clock.advance(1)
+        qoe.noteUserPause()
+        clock.advance(30)
+        qoe.noteUserResume()
+        clock.advance(1)
+        qoe.noteFirstFrame()
+
+        #expect(qoe.summary.engines[PlayerEngineKind.aetherEngine.rawValue]?.lastJoinTime == 2)
+    }
+
+    @Test
+    func `buffering after a seek inside the live window is not a stall`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        clock.advance(5)
+        qoe.noteTimeshiftSeek()
+        qoe.noteStallBegan()
+        clock.advance(3)
+        qoe.noteStallEnded()
+        qoe.endSession()
+
+        let stats = qoe.summary.engines[PlayerEngineKind.aetherEngine.rawValue]
+        #expect(stats?.rebuffers == 0)
+        #expect(stats?.rebufferSeconds == 0)
+    }
+
+    @Test
+    func `a real stall after the seek has settled still counts`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        qoe.noteTimeshiftSeek()
+        // The engine plays again: the seek's refill is over.
+        qoe.noteStallEnded()
+        clock.advance(5)
+        qoe.noteStallBegan()
+        clock.advance(4)
+        qoe.noteStallEnded()
+
+        let stats = qoe.summary.engines[PlayerEngineKind.aetherEngine.rawValue]
+        #expect(stats?.rebuffers == 1)
+        #expect(stats?.rebufferSeconds == 4)
+    }
+
+    @Test
+    func `a stall under way when the viewer pauses counts only up to the pause`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        qoe.noteStallBegan()
+        clock.advance(3)
+        qoe.noteUserPause()
+        clock.advance(120)
+        qoe.noteStallEnded()
+        qoe.endSession()
+
+        let stats = qoe.summary.engines[PlayerEngineKind.aetherEngine.rawValue]
+        #expect(stats?.rebuffers == 1)
+        #expect(stats?.rebufferSeconds == 3)
+        #expect(stats?.watchedSeconds == 3)
+    }
+
+    @Test
+    func `a long pause on live leaves the session healthy`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        let opening = PlaybackHealthSnapshot(qoe.summary)
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        clock.advance(40)
+        qoe.noteUserPause()
+        clock.advance(3600)
+        qoe.noteUserResume()
+        qoe.noteStallBegan()
+        clock.advance(5)
+        qoe.noteStallEnded()
+        clock.advance(40)
+        qoe.endSession()
+
+        let verdict = PlaybackSessionHealth.verdict(from: opening, to: PlaybackHealthSnapshot(qoe.summary))
+        #expect(verdict == .healthy)
+    }
+
+    @Test
+    func `real stalls still make a live session unhealthy`() {
+        let (qoe, clock, suite) = makeClockedTracker()
+        defer { tearDown(suite) }
+
+        let opening = PlaybackHealthSnapshot(qoe.summary)
+        qoe.beginStartup(engine: .aetherEngine, isLive: true)
+        qoe.noteFirstFrame()
+        clock.advance(60)
+        qoe.noteStallBegan()
+        clock.advance(20)
+        qoe.noteStallEnded()
+        clock.advance(20)
+        qoe.endSession()
+
+        let verdict = PlaybackSessionHealth.verdict(from: opening, to: PlaybackHealthSnapshot(qoe.summary))
+        #expect(verdict == .unhealthy(.rebuffering))
+    }
+
     @Test
     func `every suspension advances the epoch`() {
         let (qoe, suite) = makeTracker()
@@ -318,5 +470,14 @@ struct PlaybackQoETests {
         qoe.resume(for: "cast")
 
         #expect(qoe.suspensionEpoch == start + 1)
+    }
+}
+
+/// A hand-moved clock for the pause and seek accounting.
+private final class TestClock {
+    private(set) var now = Date(timeIntervalSinceReferenceDate: 0)
+
+    func advance(_ seconds: TimeInterval) {
+        now = now.addingTimeInterval(seconds)
     }
 }

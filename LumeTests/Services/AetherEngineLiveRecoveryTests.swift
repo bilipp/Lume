@@ -43,6 +43,25 @@
         @Test func `a load already reported as failed is left to the reconnect path`() {
             #expect(!isUnrequested(hasReportedFailure: true))
         }
+
+        @Test func `a requested pause on a live channel with a window is not a stall`() {
+            #expect(!isUnrequested(isLive: true, hasStartedPlayback: true, isPauseRequested: true))
+            #expect(!AetherEngineCoordinator.countsAsStall(
+                hasStartedPlayback: true, isPauseRequested: true, isWindowSeekPending: false
+            ))
+        }
+
+        @Test func `a refill after a seek inside the window is not a stall`() {
+            #expect(!AetherEngineCoordinator.countsAsStall(
+                hasStartedPlayback: true, isPauseRequested: false, isWindowSeekPending: true
+            ))
+            #expect(AetherEngineCoordinator.countsAsStall(
+                hasStartedPlayback: true, isPauseRequested: false, isWindowSeekPending: false
+            ))
+            #expect(!AetherEngineCoordinator.countsAsStall(
+                hasStartedPlayback: false, isPauseRequested: false, isWindowSeekPending: false
+            ))
+        }
     }
 
     struct AetherEngineLiveSourceRecoveryTests {
@@ -84,8 +103,19 @@
             #expect(budget.admit(at: start + .seconds(4)) == .seconds(1))
         }
 
-        private func verdict(_ phase: LumeAetherPhase, moved: Double) -> LiveSourceRecoveryVerdict {
-            AetherEngineCoordinator.liveSourceRecoveryVerdict(phase: phase, positionAtRetry: 100, positionNow: 100 + moved)
+        private func verdict(
+            _ phase: LumeAetherPhase,
+            moved: Double,
+            isPauseRequested: Bool = false,
+            hasWindow: Bool = false
+        ) -> LiveSourceRecoveryVerdict {
+            AetherEngineCoordinator.liveSourceRecoveryVerdict(
+                phase: phase,
+                isPauseRequested: isPauseRequested,
+                hasWindow: hasWindow,
+                positionAtRetry: 100,
+                positionNow: 100 + moved
+            )
         }
 
         @Test func `recovery needs a moving picture, not just the playing phase`() {
@@ -99,6 +129,21 @@
             #expect(verdict(.stalled(reconnecting: false), moved: 0) == .frozen)
             #expect(verdict(.rebuffering, moved: 0) == .refilling)
             #expect(verdict(.loading, moved: 0) == .refilling)
+        }
+
+        @Test func `a session the viewer paused is never judged frozen`() {
+            #expect(verdict(.paused, moved: 0, isPauseRequested: true) == .pausedByViewer)
+            #expect(verdict(.stalled(reconnecting: true), moved: 0, isPauseRequested: true) == .pausedByViewer)
+        }
+
+        @Test func `a rewind inside the window counts as a moving picture`() {
+            #expect(verdict(.playing, moved: -60, hasWindow: true) == .recovered)
+            #expect(verdict(.playing, moved: -0.5, hasWindow: true) == .frozen)
+        }
+
+        @Test func `without a window only forward movement counts`() {
+            #expect(verdict(.playing, moved: -60) == .frozen)
+            #expect(verdict(.playing, moved: 15) == .recovered)
         }
     }
 #endif

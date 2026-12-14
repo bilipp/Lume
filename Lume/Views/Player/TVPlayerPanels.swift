@@ -21,6 +21,7 @@
     enum TVPlayerFocus: Hashable {
         case scrubber
         case transport
+        case jumpToLive
         case skipBackward
         case skipForward
         case previousItem
@@ -91,14 +92,22 @@
         /// 0…1 playhead position (current time, or the scrub target while active).
         var fraction: Double
         var isScrubbing: Bool
+        /// 0…1 position of the live edge when the bar spans a live window.
+        var liveEdgeFraction: Double?
 
         func makeBody(configuration: Configuration) -> some View {
-            StyleBody(fraction: fraction, isScrubbing: isScrubbing, pressed: configuration.isPressed)
+            StyleBody(
+                fraction: fraction,
+                isScrubbing: isScrubbing,
+                liveEdgeFraction: liveEdgeFraction,
+                pressed: configuration.isPressed
+            )
         }
 
         struct StyleBody: View {
             let fraction: Double
             let isScrubbing: Bool
+            let liveEdgeFraction: Double?
             let pressed: Bool
             @Environment(\.isFocused) private var isFocused
 
@@ -128,6 +137,13 @@
                         Capsule()
                             .fill(.white)
                             .frame(width: filled, height: trackHeight)
+                        if let liveEdgeFraction {
+                            let edgeX = width * min(max(liveEdgeFraction, 0), 1)
+                            Capsule()
+                                .fill(.white)
+                                .frame(width: 4, height: trackHeight + 14)
+                                .offset(x: min(max(edgeX - 2, 0), max(width - 4, 0)))
+                        }
                         if knobSize > 0 {
                             Circle()
                                 .fill(.white)

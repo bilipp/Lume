@@ -34,6 +34,10 @@
         @AppStorage(PlayerSettings.externalPlayerKey) private var externalPlayerRaw: String = ""
         @AppStorage(PlayerSettings.externalPlayerScopeKey)
         private var externalPlayerScopeRaw: String = ExternalPlayerScope.default.rawValue
+        #if !os(visionOS)
+            @AppStorage(PlayerSettings.Timeshift.windowMinutesKey)
+            private var timeshiftWindowMinutes = PlayerSettings.Timeshift.windowMinutesDefault
+        #endif
         #if os(macOS)
             @AppStorage(PlayerSettings.macPlayerPresentationKey)
             private var macPresentationRaw: String = MacPlayerPresentation.default.rawValue
@@ -65,6 +69,21 @@
                 set: { skipIntervalRaw = $0 }
             )
         }
+
+        #if !os(visionOS)
+            /// Snaps a stale or unknown stored value to the default, like the
+            /// skip interval.
+            private var timeshiftWindowSelection: Binding<Int> {
+                Binding(
+                    get: {
+                        PlayerSettings.Timeshift.windowMinutesOptions.contains(timeshiftWindowMinutes)
+                            ? timeshiftWindowMinutes
+                            : PlayerSettings.Timeshift.windowMinutesDefault
+                    },
+                    set: { timeshiftWindowMinutes = $0 }
+                )
+            }
+        #endif
 
         /// iPhone only, like the lock itself — see `PlayerOrientationLock`.
         private var showsRotateToLandscape: Bool {
@@ -173,10 +192,23 @@
 
                 Section {
                     Toggle("Show Quality Switch", isOn: $liveQualitySwitch)
+                    #if !os(visionOS)
+                        Picker("Pause Live TV", selection: timeshiftWindowSelection) {
+                            ForEach(PlayerSettings.Timeshift.windowMinutesOptions, id: \.self) { minutes in
+                                Text(verbatim: PlayerSettings.Timeshift.displayName(forMinutes: minutes)).tag(minutes)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    #endif
                 } header: {
                     Text("Live TV")
                 } footer: {
-                    Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                        #if !os(visionOS)
+                            Text("Pause a live channel and rewind it up to this far. Works when the channel plays with AetherEngine, the default player engine.")
+                        #endif
+                    }
                 }
 
                 // Free for everyone — deliberately not premium-gated like the

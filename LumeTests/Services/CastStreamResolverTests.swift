@@ -85,6 +85,19 @@ struct CastStreamResolverTests {
         #expect(request.hasMPEGTSSegments)
     }
 
+    /// A channel watched behind live (Pause Live TV) has a clock position
+    /// deep into the local window; the receiver still joins at the live edge.
+    @Test(arguments: [0, 240, 1800] as [TimeInterval])
+    func `a live cast starts at the live edge whatever the local position`(position: TimeInterval) {
+        let media = Self.media("http://example.com/live/u/p/1.ts", kind: .live, contentRef: .live("l1"))
+        guard case let .castable(request) = PlayerCastPolicy.startVerdict(for: media, position: position) else {
+            Issue.record("Expected a castable verdict")
+            return
+        }
+        #expect(request.startTime == 0)
+        #expect(request.contentURL == media.url)
+    }
+
     @Test func `only the xtream HLS URL declares MPEG-TS segments`() throws {
         let hls = try #require(URL(string: "http://example.com/live/u/p/1.m3u8"))
         let played = Self.media("http://example.com/live/1/index.m3u8", kind: .live, contentRef: .live("l1"))

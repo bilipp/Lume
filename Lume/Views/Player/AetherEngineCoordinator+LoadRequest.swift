@@ -36,7 +36,9 @@
                 liveStartupGraceSeconds: plan.liveStartupGraceSeconds,
                 sessionCacheByteBudget: plan.sessionCacheByteBudget,
                 writesDisplayCriteria: plan.writesDisplayCriteria,
-                isSecondaryOutput: plan.sharedOutputRole == .secondary
+                isSecondaryOutput: plan.sharedOutputRole == .secondary,
+                dvrWindowSeconds: plan.dvrWindowSeconds,
+                liveDVRByteBudget: plan.liveDVRByteBudget
             )
         }
     }

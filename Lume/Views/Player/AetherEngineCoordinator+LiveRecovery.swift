@@ -64,11 +64,16 @@
                 while clock.now < deadline {
                     try? await Task.sleep(for: Self.unrequestedPauseReassertInterval)
                     guard let self, !Task.isCancelled else { return }
+                    guard !isPauseRequested else {
+                        unrequestedPauseRecovery = nil
+                        return
+                    }
                     guard lastPhase == .paused else { continue }
                     session?.play()
                 }
                 guard let self, !Task.isCancelled else { return }
                 unrequestedPauseRecovery = nil
+                guard !isPauseRequested else { return }
                 Logger.player.error("AetherEngine live channel stayed paused on its own → reconnect")
                 streamFailed(.interrupted)
             }
