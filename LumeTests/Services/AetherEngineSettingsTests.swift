@@ -276,6 +276,7 @@ struct AetherEngineSettingsTests {
 
     @Test func `a full-screen live channel keeps the Pause Live TV window`() {
         withIsolatedDefaults { defaults in
+            defaults.set(30, forKey: PlayerSettings.Timeshift.windowMinutesKey)
             var live = Self.fullScreen
             live.isLive = true
             let plan = AetherLoadPlan.make(options: .load(from: defaults), context: live)
@@ -303,6 +304,9 @@ struct AetherEngineSettingsTests {
 
     @Test func `no window for embedded, VOD, Off or the native HLS bypass`() {
         withIsolatedDefaults { defaults in
+            // A stored window, so the first three cases are refused by the plan
+            // and not by the Off default.
+            defaults.set(30, forKey: PlayerSettings.Timeshift.windowMinutesKey)
             var live = Self.fullScreen
             live.isLive = true
 
@@ -326,10 +330,16 @@ struct AetherEngineSettingsTests {
             #expect(bypass.liveDVRByteBudget == nil)
             defaults.removeObject(forKey: Keys.nativeRemoteHLSKey)
 
-            defaults.set(0, forKey: PlayerSettings.Timeshift.windowMinutesKey)
+            // Untouched defaults are Off.
+            defaults.removeObject(forKey: PlayerSettings.Timeshift.windowMinutesKey)
             let off = AetherLoadPlan.make(options: .load(from: defaults), context: live)
             #expect(off.dvrWindowSeconds == nil)
             #expect(off.liveDVRByteBudget == nil)
+
+            defaults.set(0, forKey: PlayerSettings.Timeshift.windowMinutesKey)
+            let explicitOff = AetherLoadPlan.make(options: .load(from: defaults), context: live)
+            #expect(explicitOff.dvrWindowSeconds == nil)
+            #expect(explicitOff.liveDVRByteBudget == nil)
         }
     }
 

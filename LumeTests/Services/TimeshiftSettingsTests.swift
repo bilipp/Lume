@@ -10,10 +10,11 @@ struct TimeshiftSettingsTests {
         #expect(Keys.windowMinutesOptions == [0, 15, 30, 60, 120])
     }
 
-    @Test func `untouched defaults keep 30 minutes`() {
+    @Test func `untouched defaults are Off`() {
         withIsolatedDefaults { defaults in
-            #expect(Keys.windowMinutes(in: defaults) == 30)
-            #expect(Keys.windowSeconds(in: defaults) == 1800)
+            #expect(Keys.windowMinutesDefault == 0)
+            #expect(Keys.windowMinutes(in: defaults) == 0)
+            #expect(Keys.windowSeconds(in: defaults) == nil)
         }
     }
 
@@ -36,14 +37,14 @@ struct TimeshiftSettingsTests {
     func `invalid stored values fall back to the default`(minutes: Int) {
         withIsolatedDefaults { defaults in
             defaults.set(minutes, forKey: Keys.windowMinutesKey)
-            #expect(Keys.windowMinutes(in: defaults) == 30)
+            #expect(Keys.windowMinutes(in: defaults) == 0)
         }
     }
 
     @Test func `a non-numeric stored value falls back to the default`() {
         withIsolatedDefaults { defaults in
             defaults.set("forever", forKey: Keys.windowMinutesKey)
-            #expect(Keys.windowMinutes(in: defaults) == 30)
+            #expect(Keys.windowMinutes(in: defaults) == 0)
         }
     }
 

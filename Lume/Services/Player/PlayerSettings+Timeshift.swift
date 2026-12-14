@@ -10,7 +10,8 @@ extension PlayerSettings {
 
         /// 0 is Off.
         static let windowMinutesOptions = [0, 15, 30, 60, 120]
-        static let windowMinutesDefault = 30
+        /// Off until the viewer picks a length in Settings.
+        static let windowMinutesDefault = 0
 
         /// The stored length, or the default when nothing valid is stored.
         static func windowMinutes(in defaults: UserDefaults = .standard) -> Int {
