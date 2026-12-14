@@ -55,6 +55,12 @@ nonisolated enum WhatsNewCatalog {
                     ),
                     platforms: [.iOS, .macOS, .tvOS]
                 )
+            ],
+            notes: [
+                text(
+                    "whatsNew.3_6.customUserAgent.note",
+                    "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
+                )
             ]
         ),
         WhatsNewRelease(

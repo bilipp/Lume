@@ -242,6 +242,7 @@ extension ContentSyncManager {
     func performM3USync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?) async throws {
         let serverURL = playlist.serverURL
         let storedEPGURL = playlist.epgURL
+        let userAgent = playlist.effectiveUserAgent
         let client = M3UClient()
 
         await progress?.start(.playlistDownload)
@@ -252,7 +253,7 @@ extension ContentSyncManager {
         // cancelled one both throw, and an interval left open never resolves in
         // a trace.
         let download = try await Perf.measure(.m3uDownload) {
-            try await client.downloadPlaylist(from: serverURL)
+            try await client.downloadPlaylist(from: serverURL, userAgent: userAgent)
         }
         let fileURL = download.url
         defer { if isRemote { try? FileManager.default.removeItem(at: fileURL) } }

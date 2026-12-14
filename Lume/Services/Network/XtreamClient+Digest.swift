@@ -69,7 +69,7 @@ extension XtreamClient {
             throw XtreamError.invalidURL
         }
         return try await withRetries(action: action) {
-            let (data, response) = try await fetchValidated(url, action: action, phases: phases)
+            let (data, response) = try await fetchValidated(url, userAgent: playlist.effectiveUserAgent, action: action, phases: phases)
             let digest = await Self.sha256Hex(of: data)
             if digest == knownDigest { return .unchanged }
             let value = try await decodeResponse(T.self, data: data, response: response, action: action, phases: phases)

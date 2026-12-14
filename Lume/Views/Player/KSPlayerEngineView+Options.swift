@@ -7,6 +7,7 @@
 //  that view file focused on the SwiftUI body.
 //
 
+import AVFoundation
 import CoreMedia
 import Foundation
 import KSPlayer
@@ -257,6 +258,10 @@ enum KSPlayerOptionsFactory {
         // unconditionally would change the open path for every IPTV stream.
         if let headers = media.httpHeaders, !headers.isEmpty {
             options.appendHeader(headers)
+        }
+        if let userAgent = media.userAgent {
+            options.userAgent = userAgent
+            options.avOptions[AVURLAssetHTTPUserAgentKey] = userAgent
         }
         if !media.isLive, media.startTime > 1 {
             options.startPlayTime = media.startTime

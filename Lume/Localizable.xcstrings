@@ -54827,6 +54827,95 @@
         }
       }
     },
+    "Leave empty unless your provider requires a specific player." : {
+      "comment" : "Footer under the optional User-Agent field when adding an Xtream or M3U playlist.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اتركه فارغًا ما لم يتطلب مزودك مشغلًا معينًا."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leer lassen, außer dein Anbieter verlangt einen bestimmten Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Leave empty unless your provider requires a specific player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjalo vacío a menos que tu proveedor exija un reproductor concreto."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissez vide, sauf si votre fournisseur exige un lecteur précis."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lascia vuoto, a meno che il tuo provider non richieda un lettore specifico."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロバイダが特定のプレーヤーを必要としない限り、空欄のままにしてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공업체가 특정 플레이어를 요구하지 않는 한 비워 두세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laat leeg, tenzij je provider een specifieke speler vereist."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pozostaw puste, chyba że dostawca wymaga określonego odtwarzacza."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deixe em branco, a menos que o seu fornecedor exija um reprodutor específico."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставьте пустым, если провайдер не требует определённый плеер."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağlayıcınız belirli bir oynatıcı gerektirmiyorsa boş bırakın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "除非你的提供商要求使用特定播放器，否则请留空。"
+          }
+        }
+      }
+    },
     "Leave Lume Cloud" : {
       "comment" : "Destructive button: stop syncing this device through Lume Cloud. The account stays.",
       "localizations" : {
@@ -121202,6 +121291,184 @@
         }
       }
     },
+    "The name your provider sees when Lume connects. Leave empty to use the default. Chromecast and external players use their own User-Agent." : {
+      "comment" : "Footer under the User-Agent field in a playlist's settings. Lume and Chromecast are product names; User-Agent is the HTTP header name, keep it as is.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم الذي يراه مزودك عندما يتصل Lume. اتركه فارغًا لاستخدام الاسم الافتراضي. يستخدم Chromecast والمشغلات الخارجية User-Agent خاصًا بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Name, den dein Anbieter sieht, wenn Lume sich verbindet. Leer lassen, um den Standard zu verwenden. Chromecast und externe Player verwenden ihren eigenen User-Agent."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name your provider sees when Lume connects. Leave empty to use the default. Chromecast and external players use their own User-Agent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre que ve tu proveedor cuando Lume se conecta. Déjalo vacío para usar el predeterminado. Chromecast y los reproductores externos usan su propio User-Agent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom que voit votre fournisseur quand Lume se connecte. Laissez vide pour utiliser la valeur par défaut. Chromecast et les lecteurs externes utilisent leur propre User-Agent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il nome che il tuo provider vede quando Lume si connette. Lascia vuoto per usare quello predefinito. Chromecast e i lettori esterni usano il proprio User-Agent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume が接続するときにプロバイダに表示される名前です。デフォルトを使うには空欄のままにしてください。Chromecast と外部プレーヤーは独自の User-Agent を使用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume이 연결할 때 제공업체에 표시되는 이름입니다. 기본값을 사용하려면 비워 두세요. Chromecast와 외부 플레이어는 자체 User-Agent를 사용합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De naam die je provider ziet wanneer Lume verbinding maakt. Laat leeg om de standaard te gebruiken. Chromecast en externe spelers gebruiken hun eigen User-Agent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa, którą widzi dostawca, gdy Lume się łączy. Pozostaw puste, aby użyć domyślnej. Chromecast i zewnętrzne odtwarzacze używają własnego User-Agent."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome que o seu fornecedor vê quando o Lume se liga. Deixe em branco para usar o predefinido. O Chromecast e os reprodutores externos usam o seu próprio User-Agent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя, которое видит провайдер, когда Lume подключается. Оставьте пустым, чтобы использовать значение по умолчанию. Chromecast и внешние плееры используют собственный User-Agent."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume bağlandığında sağlayıcınızın gördüğü ad. Varsayılanı kullanmak için boş bırakın. Chromecast ve harici oynatıcılar kendi User-Agent'larını kullanır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume 连接时你的提供商看到的名称。留空即使用默认值。Chromecast 和外部播放器使用各自的 User-Agent。"
+          }
+        }
+      }
+    },
+    "The name your provider sees when Lume connects. Leave empty to use the default. External players use their own User-Agent." : {
+      "comment" : "Footer under the User-Agent field in a playlist's settings, on platforms without Chromecast. Lume is a product name; User-Agent is the HTTP header name, keep it as is.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "الاسم الذي يراه مزودك عندما يتصل Lume. اتركه فارغًا لاستخدام الاسم الافتراضي. تستخدم المشغلات الخارجية User-Agent خاصًا بها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Name, den dein Anbieter sieht, wenn Lume sich verbindet. Leer lassen, um den Standard zu verwenden. Externe Player verwenden ihren eigenen User-Agent."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name your provider sees when Lume connects. Leave empty to use the default. External players use their own User-Agent."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El nombre que ve tu proveedor cuando Lume se conecta. Déjalo vacío para usar el predeterminado. Los reproductores externos usan su propio User-Agent."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom que voit votre fournisseur quand Lume se connecte. Laissez vide pour utiliser la valeur par défaut. Les lecteurs externes utilisent leur propre User-Agent."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il nome che il tuo provider vede quando Lume si connette. Lascia vuoto per usare quello predefinito. I lettori esterni usano il proprio User-Agent."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume が接続するときにプロバイダに表示される名前です。デフォルトを使うには空欄のままにしてください。外部プレーヤーは独自の User-Agent を使用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume이 연결할 때 제공업체에 표시되는 이름입니다. 기본값을 사용하려면 비워 두세요. 외부 플레이어는 자체 User-Agent를 사용합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De naam die je provider ziet wanneer Lume verbinding maakt. Laat leeg om de standaard te gebruiken. Externe spelers gebruiken hun eigen User-Agent."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nazwa, którą widzi dostawca, gdy Lume się łączy. Pozostaw puste, aby użyć domyślnej. Zewnętrzne odtwarzacze używają własnego User-Agent."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O nome que o seu fornecedor vê quando o Lume se liga. Deixe em branco para usar o predefinido. Os reprodutores externos usam o seu próprio User-Agent."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Имя, которое видит провайдер, когда Lume подключается. Оставьте пустым, чтобы использовать значение по умолчанию. Внешние плееры используют собственный User-Agent."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume bağlandığında sağlayıcınızın gördüğü ad. Varsayılanı kullanmak için boş bırakın. Harici oynatıcılar kendi User-Agent'larını kullanır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume 连接时你的提供商看到的名称。留空即使用默认值。外部播放器使用各自的 User-Agent。"
+          }
+        }
+      }
+    },
     "The pairing code is wrong or has expired." : {
       "comment" : "Error when a Lume Cloud device-pairing code is unknown or expired. Lume Cloud is a product name; keep it in Latin script.",
       "localizations" : {
@@ -134141,6 +134408,95 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "使用现有账户"
+          }
+        }
+      }
+    },
+    "User-Agent" : {
+      "comment" : "Label of the per-playlist HTTP User-Agent field. The HTTP header name; keep it as is.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "User-Agent"
           }
         }
       }

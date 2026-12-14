@@ -129,6 +129,8 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     /// Auth headers for the current stream (WebDAV only). VLCKit has no header
     /// API, so `installMedia` folds these into a userinfo MRL at handoff.
     var httpHeaders: [String: String]?
+    /// The playlist's custom User-Agent; nil keeps libVLC's own.
+    var userAgent: String?
     /// Last playback position reported to the UI — a reconnect resumes VOD here
     /// rather than restarting from the top.
     private var lastKnownTime: TimeInterval = 0
@@ -174,6 +176,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
         languageOptions = PlayerLanguageOptions.load()
         mediaURL = media.url
         httpHeaders = media.httpHeaders
+        userAgent = media.userAgent
         retry.reset()
         hasStartedPlayback = false
         didReportFailure = false
@@ -215,6 +218,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
         if media.url != mediaURL { hasManualTrackSelection = false }
         mediaURL = media.url
         httpHeaders = media.httpHeaders
+        userAgent = media.userAgent
         lastKnownTime = 0
         retry.reset()
         hasStartedPlayback = false

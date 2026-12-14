@@ -101,9 +101,11 @@ nonisolated enum M3UError: LocalizedError {
 
 nonisolated class M3UClient {
     let session: URLSession
+    private let requestTemplate: CatalogRequestTemplate
 
     init(urlSession: URLSession? = nil) {
         session = urlSession ?? Self.makeSession()
+        requestTemplate = CatalogRequestTemplate(session: session)
     }
 
     /// Generous resource timeout: provider playlist exports can be very large
@@ -126,7 +128,8 @@ nonisolated class M3UClient {
     ///
     /// Only playlists are hashed, not EPG guides: the fingerprint exists to skip
     /// the m3u import, and hashing every guide download would buy nothing.
-    func downloadPlaylist(from urlString: String) async throws -> M3UPlaylistFile {
+    /// `userAgent` is the playlist's custom value; nil sends the session's default.
+    func downloadPlaylist(from urlString: String, userAgent: String? = nil) async throws -> M3UPlaylistFile {
         guard let url = URL(string: Self.normalizedPlaylistURL(urlString)) else {
             throw M3UError.invalidURL
         }
@@ -138,7 +141,7 @@ nonisolated class M3UClient {
             return M3UPlaylistFile(url: url, digest: Self.sha256Hex(ofFileAt: url))
         }
 
-        let downloaded = try await download(url, suffix: ".m3u")
+        let downloaded = try await download(url, suffix: ".m3u", userAgent: userAgent)
         return M3UPlaylistFile(url: downloaded, digest: Self.sha256Hex(ofFileAt: downloaded))
     }
 
@@ -173,7 +176,7 @@ nonisolated class M3UClient {
     /// Downloads an XMLTV guide to a temp file for streaming parse. Gzipped
     /// guides (`guide.xml.gz` — the common way public EPGs are hosted) are
     /// decompressed to a fresh temp file first.
-    func downloadEPG(from urlString: String) async throws -> URL {
+    func downloadEPG(from urlString: String, userAgent: String? = nil) async throws -> URL {
         guard let url = URL(string: urlString) else { throw M3UError.invalidURL }
 
         if url.isFileURL {
@@ -183,7 +186,7 @@ nonisolated class M3UClient {
             return try gunzipIfNeeded(url, deleteOriginal: false)
         }
 
-        let downloaded = try await download(url, suffix: ".xmltv")
+        let downloaded = try await download(url, suffix: ".xmltv", userAgent: userAgent)
         return try gunzipIfNeeded(downloaded, deleteOriginal: true)
     }
 
@@ -195,11 +198,11 @@ nonisolated class M3UClient {
         return try GzipFile.decompress(fileURL)
     }
 
-    private func download(_ url: URL, suffix: String) async throws -> URL {
+    private func download(_ url: URL, suffix: String, userAgent: String?) async throws -> URL {
         let tempURL: URL
         let response: URLResponse
         do {
-            (tempURL, response) = try await session.download(from: url)
+            (tempURL, response) = try await session.download(for: requestTemplate.request(url, userAgent: userAgent))
         } catch {
             throw M3UError.networkError(error)
         }
@@ -222,7 +225,7 @@ nonisolated class M3UClient {
     /// Cheaply verifies that `urlString` points at an m3u playlist by streaming
     /// only the first few kilobytes and looking for `#EXTM3U` / `#EXTINF`
     /// markers — no full download, so adding a 100 MB playlist stays instant.
-    func validatePlaylist(at urlString: String) async throws {
+    func validatePlaylist(at urlString: String, userAgent: String? = nil) async throws {
         guard let url = URL(string: Self.normalizedPlaylistURL(urlString)) else {
             throw M3UError.invalidURL
         }
@@ -230,7 +233,7 @@ nonisolated class M3UClient {
         var response: URLResponse?
         let head = url.isFileURL
             ? try localFileHead(url)
-            : try await remoteHead(url, response: &response)
+            : try await remoteHead(url, userAgent: userAgent, response: &response)
         guard Self.looksLikePlaylist(head) else {
             let fingerprint = NetworkDiagnostics.fingerprint(response: response, data: head)
             Logger.network.error("m3u validation: not a playlist (\(fingerprint))")
@@ -249,11 +252,11 @@ nonisolated class M3UClient {
         return (try? handle.read(upToCount: 64 * 1024)) ?? Data()
     }
 
-    private func remoteHead(_ url: URL, response responseOut: inout URLResponse?) async throws -> Data {
+    private func remoteHead(_ url: URL, userAgent: String?, response responseOut: inout URLResponse?) async throws -> Data {
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
         do {
-            (bytes, response) = try await session.bytes(from: url)
+            (bytes, response) = try await session.bytes(for: requestTemplate.request(url, userAgent: userAgent))
         } catch {
             Logger.network.error("m3u validation: request failed — \(error)")
             throw M3UError.networkError(error)

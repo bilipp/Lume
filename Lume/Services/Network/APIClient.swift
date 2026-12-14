@@ -21,6 +21,32 @@ import Foundation
 /// these same panels for exactly this reason.)
 nonisolated let lumeCatalogUserAgent = "VLC/3.0.20 LibVLC/3.0.20"
 
+/// Builds GET requests on a session that carry a playlist's custom
+/// User-Agent, or the session's own (`lumeCatalogUserAgent`) when there is none.
+///
+/// Cache policy and timeout come from the session's configuration, which is
+/// what `session.data(from:)` uses, so a request without a custom value goes
+/// out exactly as the URL-based calls sent it. They are read once, because
+/// `URLSession.configuration` returns a fresh copy on every access.
+nonisolated struct CatalogRequestTemplate {
+    let cachePolicy: URLRequest.CachePolicy
+    let timeout: TimeInterval
+
+    init(session: URLSession) {
+        let configuration = session.configuration
+        cachePolicy = configuration.requestCachePolicy
+        timeout = configuration.timeoutIntervalForRequest
+    }
+
+    func request(_ url: URL, userAgent: String?) -> URLRequest {
+        var request = URLRequest(url: url, cachePolicy: cachePolicy, timeoutInterval: timeout)
+        if let userAgent {
+            request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        }
+        return request
+    }
+}
+
 // MARK: - APIClient Protocol
 
 /// Base protocol for all API client implementations

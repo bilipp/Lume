@@ -62,9 +62,11 @@ actor EPGSyncManager {
     /// - Parameter lockedPlaylistIDs: playlists the free plan locks (see
     ///   `[Playlist].isLocked`). Their linked sources are skipped — the guide
     ///   is fetched from the provider with that playlist's credentials.
+    /// - Parameter userAgents: each playlist's custom User-Agent, by playlist
+    ///   id; a source linked to one downloads with it.
     @discardableResult
-    func syncAllSources(lockedPlaylistIDs: Set<UUID> = []) async -> Bool {
-        let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs)
+    func syncAllSources(lockedPlaylistIDs: Set<UUID> = [], userAgents: [UUID: String] = [:]) async -> Bool {
+        let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
         guard !sources.isEmpty else {
             Logger.database.info("No enabled EPG sources, skipping EPG sync")
             return false
@@ -158,7 +160,7 @@ actor EPGSyncManager {
         }
         do {
             let isRemote = !(URL(string: source.url)?.isFileURL ?? false)
-            let fileURL = try await client.downloadEPG(from: source.url)
+            let fileURL = try await client.downloadEPG(from: source.url, userAgent: source.userAgent)
             // An imported `.xml.gz` is parsed from a gunzipped temp copy, which
             // is ours to delete even though the source is local.
             let isTemporary = isRemote || SyncTempFiles.owns(fileURL)
@@ -233,13 +235,14 @@ actor EPGSyncManager {
     private struct SourceInfo {
         let id: UUID
         let url: String
+        var userAgent: String?
         /// Set for a Stalker playlist's portal guide.
         var portal: EPGPortalSource?
     }
 
     /// Every enabled source the plan allows, XMLTV files oldest-first, then
     /// portal guides. A portal source whose playlist is gone is skipped.
-    private func enabledSources(lockedPlaylistIDs: Set<UUID>) -> [SourceInfo] {
+    private func enabledSources(lockedPlaylistIDs: Set<UUID>, userAgents: [UUID: String]) -> [SourceInfo] {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         let descriptor = FetchDescriptor<EPGSource>(
@@ -252,7 +255,8 @@ actor EPGSyncManager {
         var portals: [SourceInfo] = []
         for source in sources {
             guard let playlistID = StalkerPortalGuide.playlistID(fromSourceURL: source.url) else {
-                files.append(SourceInfo(id: source.id, url: source.url))
+                let userAgent = source.playlistID.flatMap { userAgents[$0] }
+                files.append(SourceInfo(id: source.id, url: source.url, userAgent: userAgent))
                 continue
             }
             guard let playlist = try? context.fetch(

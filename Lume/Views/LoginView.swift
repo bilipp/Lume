@@ -58,6 +58,9 @@ struct LoginView: View {
     // m3u fields
     @State private var m3uURL = ""
     @State private var epgURL = ""
+
+    /// Xtream and m3u only; sanitized when the playlist is created.
+    @State private var userAgent = ""
     #if !os(tvOS)
         @State private var showFileImporter = false
     #endif
@@ -131,10 +134,13 @@ struct LoginView: View {
 
                     switch sourceType {
                     case .xtream:
-                        XtreamLoginSection(name: $name, serverURL: $serverURL, username: $username, password: $password)
+                        XtreamLoginSection(
+                            name: $name, serverURL: $serverURL, username: $username, password: $password,
+                            userAgent: $userAgent
+                        )
                     case .m3u:
                         M3ULoginSection(
-                            name: $name, m3uURL: $m3uURL, epgURL: $epgURL,
+                            name: $name, m3uURL: $m3uURL, epgURL: $epgURL, userAgent: $userAgent,
                             showFileImporter: $showFileImporter, xtreamHint: xtreamHint,
                             isLoading: isLoading, onAddAsXtream: addAsXtream
                         )
@@ -252,9 +258,11 @@ struct LoginView: View {
                             TVSettingsField(title: "Server URL", placeholder: "e.g. http://example.com:8080", text: $serverURL, contentType: .URL)
                             TVSettingsField(title: "Username", placeholder: "Username", text: $username, contentType: .username)
                             TVSettingsField(title: "Password", placeholder: "Password", text: $password, isSecure: true, contentType: .password)
+                            TVUserAgentLoginField(userAgent: $userAgent)
                         case .m3u:
                             TVSettingsField(title: "Playlist URL", placeholder: "e.g. http://example.com/playlist.m3u", text: $m3uURL, contentType: .URL)
                             TVSettingsField(title: "EPG URL (optional)", placeholder: "e.g. http://example.com/guide.xml", text: $epgURL, contentType: .URL)
+                            TVUserAgentLoginField(userAgent: $userAgent)
                         case .stalker:
                             TVSettingsField(title: "Portal URL", placeholder: "e.g. http://example.com:8080/c/", text: $portalURL, contentType: .URL)
                             TVSettingsField(title: "MAC Address", placeholder: "00:1A:79:xx:xx:xx", text: $macAddress, contentType: nil)
@@ -375,13 +383,15 @@ struct LoginView: View {
         noteAddAttempt("xtream", address: serverURL)
 
         let playlistName = trimmedName.isEmpty ? "My Playlist" : trimmedName
+        let customUserAgent = Playlist.sanitizedUserAgent(userAgent)
 
         Task {
             let playlist = Playlist(
                 name: playlistName,
                 serverURL: serverURL,
                 username: username,
-                password: password
+                password: password,
+                userAgent: customUserAgent
             )
 
             let client = XtreamClient()
@@ -413,6 +423,7 @@ struct LoginView: View {
         // front so the stored URL is the one that actually parses.
         let urlString = M3UClient.normalizedPlaylistURL(m3uURL.trimmingCharacters(in: .whitespacesAndNewlines))
         let epgURLString = epgURL.trimmingCharacters(in: .whitespacesAndNewlines)
+        let customUserAgent = Playlist.sanitizedUserAgent(userAgent)
         noteAddAttempt("m3u", address: urlString)
 
         Task {
@@ -421,8 +432,10 @@ struct LoginView: View {
                     // Cheap validation: stream just the head of the file and check
                     // for m3u markers, so adding a huge playlist stays instant —
                     // the full download happens during the first sync.
-                    try await M3UClient().validatePlaylist(at: urlString)
-                    let playlist = Playlist(name: playlistName, m3uURL: urlString, epgURL: epgURLString)
+                    try await M3UClient().validatePlaylist(at: urlString, userAgent: customUserAgent)
+                    let playlist = Playlist(
+                        name: playlistName, m3uURL: urlString, epgURL: epgURLString, userAgent: customUserAgent
+                    )
                     insertAndFinish(playlist)
                 }
             } catch {

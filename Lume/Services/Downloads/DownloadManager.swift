@@ -174,7 +174,7 @@ final class DownloadManager: NSObject {
         idToFilename[id] = filename
         enqueue(PendingDownload(
             id: id, title: movie.name, url: url, filename: filename,
-            headers: PlayableMedia.authHeaders(for: playlist)
+            headers: PlayableMedia.headers(PlayableMedia.authHeaders(for: playlist), addingUserAgent: playlist.effectiveUserAgent)
         ))
     }
 
@@ -199,7 +199,7 @@ final class DownloadManager: NSObject {
         idToFilename[id] = filename
         enqueue(PendingDownload(
             id: id, title: title, url: url, filename: filename,
-            headers: PlayableMedia.authHeaders(for: playlist)
+            headers: PlayableMedia.headers(PlayableMedia.authHeaders(for: playlist), addingUserAgent: playlist.effectiveUserAgent)
         ))
     }
 
