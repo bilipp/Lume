@@ -65,8 +65,23 @@ final class AppStoreReviewPrompt {
 
     private let store: AppStoreReviewStore
 
-    init(defaults: UserDefaults = .standard) {
+    /// Off in Debug builds: StoreKit shows the sheet there on every request,
+    /// ignoring Apple's own cap, and a development build has nothing to rate.
+    nonisolated static let isEnabledInThisBuild: Bool = {
+        #if DEBUG
+            false
+        #else
+            true
+        #endif
+    }()
+
+    private let isEnabled: Bool
+
+    /// - Parameter isEnabled: injectable because the unit tests run in Debug,
+    ///   where the prompt is otherwise off.
+    init(defaults: UserDefaults = .standard, isEnabled: Bool = AppStoreReviewPrompt.isEnabledInThisBuild) {
         store = AppStoreReviewStore(defaults: defaults)
+        self.isEnabled = isEnabled
     }
 
     // MARK: - Arming
@@ -93,6 +108,11 @@ final class AppStoreReviewPrompt {
     ///     container, which this layer must not open a second handle to.
     func noteSessionEnded(health: PlaybackSessionHealth?, isChildProfileActive: Bool) {
         #if !os(tvOS)
+            guard isEnabled else {
+                Logger.review.debug("Review prompt skipped: debugBuild")
+                return
+            }
+
             if isAutomatedRun {
                 Logger.review.debug("Review prompt skipped: automatedRun")
                 return
@@ -166,7 +186,7 @@ final class AppStoreReviewPrompt {
 
             // `requestReview()` returns Void and never reports whether the
             // sheet appeared, so this records an attempt, not a show.
-            if persistsAttempts { store.recordAttempt(version: currentVersion) }
+            store.recordAttempt(version: currentVersion)
             requestReview()
             return nil
         }
@@ -235,20 +255,6 @@ final class AppStoreReviewPrompt {
     /// listing to review at all.
     private var isAppStoreBuild: Bool {
         #if SIDE_LOAD
-            false
-        #else
-            true
-        #endif
-    }
-
-    /// Whether a fire is written back to the throttle.
-    ///
-    /// StoreKit shows the sheet unconditionally in development and spends none
-    /// of Apple's own cap, so recording the attempt there would only stamp a
-    /// 120-day cooldown and a version into the developer's own defaults —
-    /// making the moment visible exactly once per machine.
-    private var persistsAttempts: Bool {
-        #if DEBUG
             false
         #else
             true

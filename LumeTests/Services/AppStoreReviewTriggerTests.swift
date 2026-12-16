@@ -340,17 +340,17 @@ final class AppStoreReviewPromptTests {
     }
 
     /// A shim on a throwaway defaults suite, never the shared singleton.
-    private func makePrompt() throws -> (AppStoreReviewPrompt, AppStoreReviewStore) {
+    private func makePrompt(isEnabled: Bool = true) throws -> (AppStoreReviewPrompt, AppStoreReviewStore) {
         let suiteName = "AppStoreReviewPromptTests.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
         defaults.removePersistentDomain(forName: suiteName)
         suiteNames.append(suiteName)
-        return (AppStoreReviewPrompt(defaults: defaults), AppStoreReviewStore(defaults: defaults))
+        return (AppStoreReviewPrompt(defaults: defaults, isEnabled: isEnabled), AppStoreReviewStore(defaults: defaults))
     }
 
     /// Enough finished titles to satisfy the completion route on its own.
-    private func makeEngaged() throws -> AppStoreReviewPrompt {
-        let (prompt, store) = try makePrompt()
+    private func makeEngaged(isEnabled: Bool = true) throws -> AppStoreReviewPrompt {
+        let (prompt, store) = try makePrompt(isEnabled: isEnabled)
         for _ in 0 ..< AppStoreReviewTrigger.completionThreshold {
             store.recordCompletedTitle()
         }
@@ -364,6 +364,18 @@ final class AppStoreReviewPromptTests {
         prompt.noteSessionEnded(health: .healthy, isChildProfileActive: false)
         #expect(prompt.isArmed)
     }
+
+    @Test func `a disabled build never arms`() throws {
+        let prompt = try makeEngaged(isEnabled: false)
+        prompt.noteSessionEnded(health: .healthy, isChildProfileActive: false)
+        #expect(prompt.isArmed == false)
+    }
+
+    #if DEBUG
+        @Test func `the prompt is off in debug builds`() {
+            #expect(AppStoreReviewPrompt.isEnabledInThisBuild == false)
+        }
+    #endif
 
     @Test func `an unhealthy session does not arm`() throws {
         let prompt = try makeEngaged()
