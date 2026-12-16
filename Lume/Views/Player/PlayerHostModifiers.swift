@@ -48,7 +48,7 @@ extension View {
     extension View {
         /// Shows the controls while the pointer moves over the player and
         /// hides them `hideDelay` after it leaves. The window's close, minimise
-        /// and zoom buttons come and go with them.
+        /// and zoom buttons, and the pointer, come and go with them.
         func playerHoverRevealsControls(
             _ isControlsVisible: Binding<Bool>,
             hideDelay: Duration = .milliseconds(600),
@@ -89,7 +89,7 @@ extension View {
                     }
                 }
                 .onDisappear { hoverHideTask?.cancel() }
-                .macWindowButtonsFollow(isControlsVisible)
+                .macWindowChromeFollows(isControlsVisible)
         }
     }
 #endif
