@@ -261,6 +261,23 @@ import SwiftUI
             }
         }
 
+        /// The pointer goes away with the controls and comes back with them, or
+        /// at the next mouse move. Only a pointer resting on the player is
+        /// hidden: one over another window, a menu or another display is in
+        /// use there. Asked of the window server rather than tracked through
+        /// hover, which says nothing until the pointer first moves.
+        func setPointerVisible(_ visible: Bool) {
+            guard !visible else {
+                NSCursor.setHiddenUntilMouseMoves(false)
+                return
+            }
+            guard NSApp.isActive, let window,
+                  NSWindow.windowNumber(at: NSEvent.mouseLocation, belowWindowWithWindowNumber: 0)
+                  == window.windowNumber
+            else { return }
+            NSCursor.setHiddenUntilMouseMoves(true)
+        }
+
         // MARK: - Full screen tracking
 
         private func observeFullScreen(of window: NSWindow) {
@@ -355,12 +372,17 @@ import SwiftUI
             padding(.leading, MacPlayerWindowRouter.shared.windowButtonsInset)
         }
 
-        /// Shows the window buttons while the player's controls are up.
-        func macWindowButtonsFollow(_ isControlsVisible: Bool) -> some View {
+        /// Shows the window buttons and the pointer while the player's controls
+        /// are up.
+        func macWindowChromeFollows(_ isControlsVisible: Bool) -> some View {
             onChange(of: isControlsVisible, initial: true) { _, visible in
                 MacPlayerWindowRouter.shared.setWindowButtonsVisible(visible)
+                MacPlayerWindowRouter.shared.setPointerVisible(visible)
             }
-            .onDisappear { MacPlayerWindowRouter.shared.setWindowButtonsVisible(true) }
+            .onDisappear {
+                MacPlayerWindowRouter.shared.setWindowButtonsVisible(true)
+                MacPlayerWindowRouter.shared.setPointerVisible(true)
+            }
         }
     }
 
