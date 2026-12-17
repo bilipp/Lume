@@ -1,9 +1,9 @@
 //
-//  UserAgentField.swift
+//  PlaylistDetailView+UserAgentField.swift
 //  Lume
 //
-//  The custom User-Agent field of an Xtream or m3u playlist, shared by the
-//  add-playlist form and the playlist detail screen.
+//  The custom User-Agent field of an Xtream or m3u playlist in the playlist
+//  detail screen's edit mode.
 //
 
 import SwiftUI

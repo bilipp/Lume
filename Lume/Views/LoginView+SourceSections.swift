@@ -8,7 +8,7 @@
 //  form state stays in `LoginView`.
 //
 //  The tvOS form has no `Section` chrome and builds its fields inline in
-//  `LoginView`, so it stays there; only its User-Agent field lives here.
+//  `LoginView`, so it stays there.
 //
 
 import SwiftUI
@@ -20,7 +20,6 @@ import SwiftUI
         @Binding var serverURL: String
         @Binding var username: String
         @Binding var password: String
-        @Binding var userAgent: String
 
         var body: some View {
             Section {
@@ -49,8 +48,6 @@ import SwiftUI
             } footer: {
                 Text("Your credentials are stored locally on this device.")
             }
-
-            UserAgentLoginSection(userAgent: $userAgent)
         }
     }
 
@@ -60,7 +57,6 @@ import SwiftUI
         @Binding var name: String
         @Binding var m3uURL: String
         @Binding var epgURL: String
-        @Binding var userAgent: String
         @Binding var showFileImporter: Bool
         var xtreamHint: XtreamCredentialsHint?
         var isLoading: Bool
@@ -98,23 +94,6 @@ import SwiftUI
                 Section {
                     XtreamLoginHint(isLoading: isLoading) { onAddAsXtream(xtreamHint) }
                 }
-            }
-
-            UserAgentLoginSection(userAgent: $userAgent)
-        }
-    }
-
-    /// The optional User-Agent of an Xtream or m3u playlist being added.
-    struct UserAgentLoginSection: View {
-        @Binding var userAgent: String
-
-        var body: some View {
-            Section {
-                UserAgentField(text: $userAgent)
-            } header: {
-                Text("User-Agent")
-            } footer: {
-                Text("Leave empty unless your provider requires a specific player.")
             }
         }
     }
@@ -168,23 +147,6 @@ import SwiftUI
                 Text("Stalker Portal")
             } footer: {
                 Text("Enter the portal URL and the MAC address your provider authorized. Most portals need only the portal URL and MAC.")
-            }
-        }
-    }
-#endif
-
-#if os(tvOS)
-    /// The optional User-Agent of an Xtream or m3u playlist being added.
-    struct TVUserAgentLoginField: View {
-        @Binding var userAgent: String
-
-        var body: some View {
-            VStack(alignment: .leading, spacing: 8) {
-                TVUserAgentField(text: $userAgent)
-                Text("Leave empty unless your provider requires a specific player.")
-                    .font(.system(size: TVSettingsMetrics.secondaryFontSize))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
             }
         }
     }

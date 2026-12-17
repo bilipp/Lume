@@ -21,11 +21,12 @@ struct PlayableMediaUserAgentTests {
     }
 
     private func m3uPlaylist(userAgent: String? = Self.userAgent) -> Playlist {
-        Playlist(
+        let playlist = Playlist(
             name: "Example M3U",
-            m3uURL: "http://localhost:8080/get.php?username=test&password=test&type=m3u_plus&output=ts",
-            userAgent: userAgent
+            m3uURL: "http://localhost:8080/get.php?username=test&password=test&type=m3u_plus&output=ts"
         )
+        playlist.userAgent = userAgent
+        return playlist
     }
 
     private func movie() -> Movie {

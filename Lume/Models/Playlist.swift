@@ -33,8 +33,8 @@ final class Playlist {
     /// engine's built-in default. Only honoured where `supportsCustomUserAgent`.
     /// Device-local like `streamFormatRaw`: deliberately not mirrored by iCloud
     /// or Lume Cloud. Read by `ContentSyncManager`, `EPGSyncManager`, the
-    /// `PlayableMedia` factories and `DownloadManager`; written by `LoginView`
-    /// and `PlaylistDetailView`, always through `sanitizedUserAgent(_:)`.
+    /// `PlayableMedia` factories and `DownloadManager`; written only by
+    /// `PlaylistDetailView`, always through `sanitizedUserAgent(_:)`.
     var userAgent: String?
 
     /// Stalker portals authenticate by MAC address rather than credentials.
@@ -110,8 +110,8 @@ final class Playlist {
 
     /// Creates an m3u playlist. Username/password stay empty — m3u sources
     /// carry any credentials inside the URL itself.
-    convenience init(name: String, m3uURL: String, epgURL: String? = nil, userAgent: String? = nil) {
-        self.init(name: name, serverURL: m3uURL, username: "", password: "", userAgent: userAgent)
+    convenience init(name: String, m3uURL: String, epgURL: String? = nil) {
+        self.init(name: name, serverURL: m3uURL, username: "", password: "")
         sourceTypeRaw = PlaylistSourceType.m3u.rawValue
         self.epgURL = (epgURL?.isEmpty == false) ? epgURL : nil
     }

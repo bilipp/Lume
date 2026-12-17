@@ -110,17 +110,6 @@ struct CatalogUserAgentTests {
         #expect(sentUserAgents(host: host) == [lumeCatalogUserAgent])
     }
 
-    @Test func `m3u validation sends the custom User-Agent`() async throws {
-        let host = makeHost("m3u-validate")
-        serve("#EXTM3U\n", on: host)
-        let client = M3UClient(urlSession: makeSession())
-        try await client.validatePlaylist(
-            at: "http://\(host)/get.php?username=test&password=test&type=m3u_plus",
-            userAgent: customUserAgent
-        )
-        #expect(sentUserAgents(host: host) == [customUserAgent])
-    }
-
     // MARK: - EPG
 
     @Test func `guide downloads send the custom User-Agent`() async throws {

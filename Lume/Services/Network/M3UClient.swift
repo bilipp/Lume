@@ -225,7 +225,7 @@ nonisolated class M3UClient {
     /// Cheaply verifies that `urlString` points at an m3u playlist by streaming
     /// only the first few kilobytes and looking for `#EXTM3U` / `#EXTINF`
     /// markers — no full download, so adding a 100 MB playlist stays instant.
-    func validatePlaylist(at urlString: String, userAgent: String? = nil) async throws {
+    func validatePlaylist(at urlString: String) async throws {
         guard let url = URL(string: Self.normalizedPlaylistURL(urlString)) else {
             throw M3UError.invalidURL
         }
@@ -233,7 +233,7 @@ nonisolated class M3UClient {
         var response: URLResponse?
         let head = url.isFileURL
             ? try localFileHead(url)
-            : try await remoteHead(url, userAgent: userAgent, response: &response)
+            : try await remoteHead(url, response: &response)
         guard Self.looksLikePlaylist(head) else {
             let fingerprint = NetworkDiagnostics.fingerprint(response: response, data: head)
             Logger.network.error("m3u validation: not a playlist (\(fingerprint))")
@@ -252,11 +252,11 @@ nonisolated class M3UClient {
         return (try? handle.read(upToCount: 64 * 1024)) ?? Data()
     }
 
-    private func remoteHead(_ url: URL, userAgent: String?, response responseOut: inout URLResponse?) async throws -> Data {
+    private func remoteHead(_ url: URL, response responseOut: inout URLResponse?) async throws -> Data {
         let bytes: URLSession.AsyncBytes
         let response: URLResponse
         do {
-            (bytes, response) = try await session.bytes(for: requestTemplate.request(url, userAgent: userAgent))
+            (bytes, response) = try await session.bytes(from: url)
         } catch {
             Logger.network.error("m3u validation: request failed — \(error)")
             throw M3UError.networkError(error)
