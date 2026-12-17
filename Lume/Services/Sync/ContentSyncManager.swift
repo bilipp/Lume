@@ -157,6 +157,11 @@ actor ContentSyncManager {
     }
 
     func syncAllCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress? = nil, full _: Bool = false) async throws {
+        Logger.database.info("Starting Live TV category sync")
+        await progress?.start(.liveCategories)
+        try await syncLiveCategories(for: playlist, playlistId: playlistId, progress: progress)
+        await progress?.complete(.liveCategories)
+
         Logger.database.info("Starting VOD category sync")
         await progress?.start(.movieCategories)
         try await syncVODCategories(for: playlist, playlistId: playlistId, progress: progress)
@@ -166,11 +171,6 @@ actor ContentSyncManager {
         await progress?.start(.seriesCategories)
         try await syncSeriesCategories(for: playlist, playlistId: playlistId, progress: progress)
         await progress?.complete(.seriesCategories)
-
-        Logger.database.info("Starting Live TV category sync")
-        await progress?.start(.liveCategories)
-        try await syncLiveCategories(for: playlist, playlistId: playlistId, progress: progress)
-        await progress?.complete(.liveCategories)
     }
 
     // MARK: - Category Sync

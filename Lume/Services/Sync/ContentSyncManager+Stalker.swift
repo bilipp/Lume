@@ -47,6 +47,12 @@ extension ContentSyncManager {
 
         // Fetch the category/genre lists once and reuse them to both persist the
         // categories and walk each one's content.
+        await progress?.start(.liveCategories)
+        let genres = await stalkerCategories("live") { try await client.getLiveGenres() }
+        try syncStalkerCategories(genres, type: .live, playlistId: playlistId)
+        await progress?.update(detail: "\(genres.count) categories")
+        await progress?.complete(.liveCategories)
+
         await progress?.start(.movieCategories)
         let vodCategories = await stalkerCategories("vod") { try await client.getCategories(type: "vod") }
         try syncStalkerCategories(vodCategories, type: .vod, playlistId: playlistId)
@@ -58,12 +64,6 @@ extension ContentSyncManager {
         try syncStalkerCategories(seriesCategories, type: .series, playlistId: playlistId)
         await progress?.update(detail: "\(seriesCategories.count) categories")
         await progress?.complete(.seriesCategories)
-
-        await progress?.start(.liveCategories)
-        let genres = await stalkerCategories("live") { try await client.getLiveGenres() }
-        try syncStalkerCategories(genres, type: .live, playlistId: playlistId)
-        await progress?.update(detail: "\(genres.count) categories")
-        await progress?.complete(.liveCategories)
 
         // Channels before the catalog walk, which can take thousands of requests.
         try await syncStalkerChannels(client: client, playlistId: playlistId, progress: progress)

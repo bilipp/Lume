@@ -15,9 +15,9 @@ import SwiftUI
 
 enum SyncStep: Int, CaseIterable, Identifiable {
     case authenticating
+    case liveCategories
     case movieCategories
     case seriesCategories
-    case liveCategories
     case liveStreams
     case movies
     case series
@@ -31,10 +31,10 @@ enum SyncStep: Int, CaseIterable, Identifiable {
         rawValue
     }
 
-    /// The steps an Xtream sync walks through, in order. Live channels come
-    /// before the far larger movie and series lists, so they are there early.
+    /// The steps an Xtream sync walks through, in order. Live TV comes
+    /// before the far larger movie and series lists, so it is there early.
     static let xtreamSteps: [SyncStep] = [
-        .authenticating, .movieCategories, .seriesCategories, .liveCategories,
+        .authenticating, .liveCategories, .movieCategories, .seriesCategories,
         .liveStreams, .movies, .series
     ]
 
@@ -45,7 +45,7 @@ enum SyncStep: Int, CaseIterable, Identifiable {
     /// channels; movie/series *content* is loaded per-category on demand, so
     /// those steps are omitted. A full-catalog download uses `xtreamSteps`.
     static let stalkerDynamicSteps: [SyncStep] = [
-        .authenticating, .movieCategories, .seriesCategories, .liveCategories, .liveStreams
+        .authenticating, .liveCategories, .movieCategories, .seriesCategories, .liveStreams
     ]
 
     /// The steps a WebDAV sync walks through, in order. The recursive PROPFIND
