@@ -137,13 +137,13 @@ struct SyncProgressTests {
     }
 
     @Test func `step order is correct`() {
-        let ordered = SyncStep.allCases
+        let ordered = SyncStep.xtreamSteps
         #expect(ordered[0] == .authenticating)
         #expect(ordered[1] == .movieCategories)
         #expect(ordered[2] == .seriesCategories)
         #expect(ordered[3] == .liveCategories)
-        #expect(ordered[4] == .movies)
-        #expect(ordered[5] == .series)
-        #expect(ordered[6] == .liveStreams)
+        #expect(ordered[4] == .liveStreams)
+        #expect(ordered[5] == .movies)
+        #expect(ordered[6] == .series)
     }
 }

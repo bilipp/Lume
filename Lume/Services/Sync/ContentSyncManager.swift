@@ -140,16 +140,20 @@ actor ContentSyncManager {
 
         try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress, full: full)
 
+        // Live TV first: its list is small, while a large provider's movie and
+        // series lists take minutes and peak in memory. A sync cut short during
+        // those starts over next time, so channels behind them might never land.
+        //
         // Serialized and spaced apart on purpose — see
         // `spaceContentPhaseRequests` for the connection-cap reason.
         // A manual full sync re-imports every phase; a scheduled one skips a
         // phase whose payload is byte-identical to its last import.
         let reuse = !full
+        try await syncLiveStreams(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
+        try await spaceContentPhaseRequests()
         try await syncMovies(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
         try await spaceContentPhaseRequests()
         try await syncSeries(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-        try await spaceContentPhaseRequests()
-        try await syncLiveStreams(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
     }
 
     func syncAllCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress? = nil, full _: Bool = false) async throws {

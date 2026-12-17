@@ -65,16 +65,18 @@ extension ContentSyncManager {
         await progress?.update(detail: "\(genres.count) categories")
         await progress?.complete(.liveCategories)
 
+        // Channels before the catalog walk, which can take thousands of requests.
+        try await syncStalkerChannels(client: client, playlistId: playlistId, progress: progress)
+
         // VOD and series content is loaded per-category on demand (see
         // `importStalkerCategory`), so a default sync fetches no movie/series
         // items — only the "Download Full Catalog" action (`full`) walks them.
         if full {
+            try await Task.sleep(for: .seconds(1))
             try await syncStalkerMovies(client: client, categories: vodCategories, playlistId: playlistId, progress: progress)
             try await Task.sleep(for: .seconds(1))
             try await syncStalkerSeries(client: client, categories: seriesCategories, playlistId: playlistId, progress: progress)
-            try await Task.sleep(for: .seconds(1))
         }
-        try await syncStalkerChannels(client: client, playlistId: playlistId, progress: progress)
 
         markStalkerPlaylistUpdated(playlistId)
     }

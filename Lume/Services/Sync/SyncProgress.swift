@@ -18,9 +18,9 @@ enum SyncStep: Int, CaseIterable, Identifiable {
     case movieCategories
     case seriesCategories
     case liveCategories
+    case liveStreams
     case movies
     case series
-    case liveStreams
     // m3u-only steps
     case playlistDownload
     case playlistImport
@@ -31,10 +31,11 @@ enum SyncStep: Int, CaseIterable, Identifiable {
         rawValue
     }
 
-    /// The steps an Xtream sync walks through, in order.
+    /// The steps an Xtream sync walks through, in order. Live channels come
+    /// before the far larger movie and series lists, so they are there early.
     static let xtreamSteps: [SyncStep] = [
         .authenticating, .movieCategories, .seriesCategories, .liveCategories,
-        .movies, .series, .liveStreams
+        .liveStreams, .movies, .series
     ]
 
     /// The steps an m3u sync walks through, in order.
