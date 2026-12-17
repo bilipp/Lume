@@ -17170,6 +17170,96 @@
         }
       }
     },
+    "whatsNew.3_6.customUserAgent.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كان مزوّدك لا يعمل إلا مع مشغّلات معيّنة، يمكنك الآن تعيين User-Agent الذي يستخدمه Lume عند الاتصال. تجد ذلك في إعدادات قائمة التشغيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktioniert dein Anbieter nur mit bestimmten Playern, kannst du jetzt den User-Agent festlegen, mit dem sich Lume verbindet. Zu finden in den Einstellungen der Playlist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu proveedor solo funciona con ciertos reproductores, ahora puedes definir el User-Agent que usa Lume al conectarse. Está en los ajustes de la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si votre fournisseur ne fonctionne qu’avec certains lecteurs, vous pouvez désormais définir le User-Agent qu’utilise Lume pour se connecter. Rendez-vous dans les réglages de la playlist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se il tuo provider funziona solo con alcuni player, ora puoi impostare lo User-Agent che Lume usa per collegarsi. Lo trovi nelle impostazioni della playlist."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロバイダが特定のプレーヤーでしか動作しない場合、Lumeが接続時に使うUser-Agentを設定できるようになりました。プレイリストの設定から設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공업체가 특정 플레이어에서만 작동한다면, 이제 Lume이 연결할 때 사용하는 User-Agent를 설정할 수 있습니다. 재생목록 설정에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt je aanbieder alleen met bepaalde spelers, dan kun je nu de User-Agent instellen die Lume gebruikt bij het verbinden. Je vindt het in de instellingen van de playlist."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli Twój dostawca działa tylko z wybranymi odtwarzaczami, możesz teraz ustawić User-Agent, którego Lume używa przy łączeniu. Znajdziesz to w ustawieniach playlisty."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o seu fornecedor só funciona com certos leitores, já pode definir o User-Agent que o Lume usa ao ligar-se. Encontra-o nos ajustes da playlist."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если ваш провайдер работает только с определёнными плеерами, теперь можно задать User-Agent, с которым подключается Lume. Это в настройках плейлиста."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağlayıcınız yalnızca belirli oynatıcılarla çalışıyorsa, artık Lume’un bağlanırken kullandığı User-Agent’ı ayarlayabilirsiniz. Oynatma listesinin ayarlarında bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你的服务商只支持特定播放器，现在可以设置 Lume 连接时使用的 User-Agent。前往播放列表的设置即可找到。"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.guideHistory.summary" : {
       "comment" : "What’s New 3.6 highlight summary.",
       "extractionState" : "manual",

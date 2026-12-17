@@ -53,6 +53,12 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
     /// because the variant can sit in another category (a provider's "4K" one)
     /// and a quality change is not a channel change. `nil` everywhere else.
     private(set) var qualityAnchorID: String?
+    /// The playlist's custom User-Agent (Xtream and m3u only), `nil` for each
+    /// engine's own default. Kept out of `httpHeaders` on purpose: a header
+    /// there marks the media as header-authenticated, which stops Cast and
+    /// changes VLC's and AVPlayer's open path. A snapshot written before this
+    /// existed decodes it as `nil`.
+    let userAgent: String?
 
     nonisolated init(
         id: String,
@@ -67,7 +73,8 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
         surfScope: LiveSurfScope? = nil,
         httpHeaders: [String: String]? = nil,
         recordingTimeline: RecordingTimeline? = nil,
-        qualityAnchorID: String? = nil
+        qualityAnchorID: String? = nil,
+        userAgent: String? = nil
     ) {
         self.id = id
         self.url = url
@@ -82,6 +89,7 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
         self.httpHeaders = httpHeaders
         self.recordingTimeline = recordingTimeline
         self.qualityAnchorID = qualityAnchorID
+        self.userAgent = userAgent
     }
 
     var isLive: Bool {
@@ -176,6 +184,21 @@ nonisolated extension PlayableMedia {
         webdavHeaders(for: playlist) ?? jellyfinHeaders(for: playlist) ?? plexHeaders(for: playlist)
     }
 
+    /// Whether `other` plays the same stream with the same client identity,
+    /// so a session already running for one can serve the other.
+    func isSameSource(as other: PlayableMedia) -> Bool {
+        id == other.id && userAgent == other.userAgent
+    }
+
+    /// `headers` with `userAgent` as its only User-Agent, whatever the case of
+    /// a key already there; `headers` unchanged when `userAgent` is `nil`.
+    static func headers(_ headers: [String: String]?, addingUserAgent userAgent: String?) -> [String: String]? {
+        guard let userAgent else { return headers }
+        var result = (headers ?? [:]).filter { $0.key.caseInsensitiveCompare("User-Agent") != .orderedSame }
+        result["User-Agent"] = userAgent
+        return result
+    }
+
     static func from(movie: Movie, playlist: Playlist, client: XtreamClient = XtreamClient()) -> PlayableMedia? {
         // Prefer local file for offline/downloaded playback
         if let file = movie.downloadedFile {
@@ -201,7 +224,8 @@ nonisolated extension PlayableMedia {
             kind: .vod,
             startTime: movie.watchProgress,
             contentRef: .movie(movie.id),
-            httpHeaders: authHeaders(for: playlist)
+            httpHeaders: authHeaders(for: playlist),
+            userAgent: playlist.effectiveUserAgent
         )
     }
 
@@ -259,7 +283,8 @@ nonisolated extension PlayableMedia {
             kind: .vod,
             startTime: episode.watchProgress,
             contentRef: .episode(episode.id),
-            httpHeaders: authHeaders(for: playlist)
+            httpHeaders: authHeaders(for: playlist),
+            userAgent: playlist.effectiveUserAgent
         )
     }
 
@@ -285,7 +310,8 @@ nonisolated extension PlayableMedia {
             contentRef: .live(stream.id),
             channelScope: scope,
             surfScope: surfScope,
-            httpHeaders: authHeaders(for: playlist)
+            httpHeaders: authHeaders(for: playlist),
+            userAgent: playlist.effectiveUserAgent
         )
     }
 
@@ -425,7 +451,8 @@ nonisolated extension PlayableMedia {
             posterURL: URL(string: stream.streamIcon ?? ""),
             kind: .vod,
             startTime: 0,
-            contentRef: .live(stream.id)
+            contentRef: .live(stream.id),
+            userAgent: playlist.effectiveUserAgent
         )
     }
 }

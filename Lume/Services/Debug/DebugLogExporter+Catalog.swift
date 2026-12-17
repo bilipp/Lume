@@ -47,6 +47,7 @@ nonisolated extension DebugLogExporter {
         if let timezone = playlist.serverTimezone { account.append("server tz \(timezone)") }
         if let outputs = playlist.allowedOutputFormatsRaw { account.append("outputs \(outputs)") }
         if playlist.streamFormat != .automatic { account.append("format \(playlist.streamFormat.rawValue)") }
+        if playlist.userAgent != nil { account.append("custom User-Agent") }
         return account.isEmpty ? nil : "   account: \(account.joined(separator: " · "))"
     }
 

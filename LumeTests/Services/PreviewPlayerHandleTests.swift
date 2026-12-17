@@ -28,8 +28,8 @@ struct PreviewPlayerHandleTests {
         PreviewPlayerHandle.canAdopt(
             engine: engine,
             hasStarted: hasStarted,
-            previewMediaID: previewMediaID,
-            selectedMediaID: selectedMediaID,
+            preview: previewMediaID.map { media($0) },
+            selected: media(selectedMediaID),
             airPlayActive: airPlayActive
         )
     }

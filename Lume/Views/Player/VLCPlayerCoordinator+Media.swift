@@ -41,6 +41,7 @@ extension VLCPlayerCoordinator {
         media.addOption(options.skipFrames ? ":skip-frames=1" : ":skip-frames=0")
         media.addOption(options.dropLateFrames ? ":drop-late-frames=1" : ":drop-late-frames=0")
         if options.httpReconnect { media.addOption(":http-reconnect=1") }
+        if let userAgent { media.addOption(":http-user-agent=\(userAgent)") }
 
         media.addOption(options.deinterlace ? ":deinterlace=1" : ":deinterlace=0")
         if options.deinterlace { media.addOption(":deinterlace-mode=\(options.deinterlaceMode)") }

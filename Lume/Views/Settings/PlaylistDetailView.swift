@@ -46,6 +46,7 @@ struct PlaylistDetailView: View {
     @State var editPassword = ""
     @State var editEPGURL = ""
     @State var editMacAddress = ""
+    @State var editUserAgent = ""
     @State var showDeleteConfirmation = false
     @State var showSync = false
     @State var showPaywall = false
@@ -151,6 +152,10 @@ struct PlaylistDetailView: View {
 
                 if playlist.supportsStreamFormatChoice {
                     streamFormatSection
+                }
+
+                if playlist.supportsCustomUserAgent {
+                    userAgentSection
                 }
 
                 syncSection
@@ -318,6 +323,38 @@ struct PlaylistDetailView: View {
             }
         }
 
+        // MARK: - User-Agent Section
+
+        private var userAgentSection: some View {
+            Section {
+                if isEditing {
+                    UserAgentField(text: $editUserAgent)
+                    if !editUserAgent.isEmpty {
+                        Button("Reset") { editUserAgent = "" }
+                    }
+                } else {
+                    LabeledContent("User-Agent") {
+                        if let userAgent = playlist.userAgent {
+                            Text(verbatim: userAgent)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Default")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                // Read mode's row already carries the label.
+                if isEditing {
+                    Text("User-Agent")
+                }
+            } footer: {
+                Text(userAgentFooter)
+            }
+        }
+
         // MARK: - Sync Section
 
         private var syncSection: some View {
@@ -384,6 +421,20 @@ struct PlaylistDetailView: View {
             """
     }
 
+    var userAgentFooter: LocalizedStringKey {
+        #if os(iOS)
+            """
+            The name your provider sees when Lume connects. Leave empty to use the default. \
+            Chromecast and external players use their own User-Agent.
+            """
+        #else
+            """
+            The name your provider sees when Lume connects. Leave empty to use the default. \
+            External players use their own User-Agent.
+            """
+        #endif
+    }
+
     /// Field label for the primary URL, shared across the iOS/macOS and tvOS
     /// layouts — its wording depends on the playlist's source type.
     var serverURLFieldTitle: LocalizedStringKey {
@@ -407,6 +458,7 @@ extension PlaylistDetailView {
         editPassword = playlist.password
         editEPGURL = playlist.epgURL ?? ""
         editMacAddress = playlist.macAddress ?? ""
+        editUserAgent = playlist.userAgent ?? ""
         withAnimation { isEditing = true }
     }
 
@@ -446,10 +498,17 @@ extension PlaylistDetailView {
             playlist.username = editUsername.trimmingCharacters(in: .whitespacesAndNewlines)
             playlist.password = editPassword
         }
+        if playlist.supportsCustomUserAgent {
+            playlist.userAgent = Playlist.sanitizedUserAgent(editUserAgent)
+        }
         playlist.lastUpdated = Date()
         // Keep the playlist's EPG source in step with its (possibly changed)
         // guide URL / credentials.
         EPGSourceReconciler.reconcile(playlist, in: modelContext)
+        // Sync reads the playlist from its own context on the store, so an
+        // edit left to autosave would reach a "Sync Now" pressed right after
+        // Done with the old values (seen with the User-Agent).
+        try? modelContext.save()
         withAnimation { isEditing = false }
     }
 

@@ -28,6 +28,15 @@ final class Playlist {
     /// `streamFormat`.
     var streamFormatRaw: String = PlaylistStreamFormat.automatic.rawValue
 
+    /// The User-Agent sent to this playlist's provider for catalog sync, linked
+    /// EPG downloads, playback and VOD downloads. `nil` keeps each client's and
+    /// engine's built-in default. Only honoured where `supportsCustomUserAgent`.
+    /// Device-local like `streamFormatRaw`: deliberately not mirrored by iCloud
+    /// or Lume Cloud. Read by `ContentSyncManager`, `EPGSyncManager`, the
+    /// `PlayableMedia` factories and `DownloadManager`; written only by
+    /// `PlaylistDetailView`, always through `sanitizedUserAgent(_:)`.
+    var userAgent: String?
+
     /// Stalker portals authenticate by MAC address rather than credentials.
     /// `serverURL` holds the portal URL; this holds the bound MAC (e.g.
     /// `00:1A:79:xx:xx:xx`). `nil` for Xtream / m3u sources.
@@ -91,11 +100,12 @@ final class Playlist {
     var addedAt: Date = Date()
     var lastUpdated: Date?
 
-    init(name: String, serverURL: String, username: String, password: String) {
+    init(name: String, serverURL: String, username: String, password: String, userAgent: String? = nil) {
         self.name = name
         self.serverURL = serverURL
         self.username = username
         self.password = password
+        self.userAgent = userAgent
     }
 
     /// Creates an m3u playlist. Username/password stay empty — m3u sources
@@ -191,6 +201,17 @@ enum PlaylistSourceType: String, Codable {
         switch self {
         case .xtream, .m3u, .stalker: true
         case .webdav, .jellyfin, .emby, .plex, .silo: false
+        }
+    }
+
+    /// Whether a playlist of this source can carry its own User-Agent. Stalker
+    /// portals require their MAG User-Agent, and the media servers and file
+    /// shares identify the client their own way. Written as an exhaustive
+    /// switch so a future source type cannot inherit a default.
+    nonisolated var supportsCustomUserAgent: Bool {
+        switch self {
+        case .xtream, .m3u: true
+        case .stalker, .webdav, .jellyfin, .emby, .plex, .silo: false
         }
     }
 
@@ -320,6 +341,27 @@ extension Playlist {
     var streamFormat: PlaylistStreamFormat {
         get { PlaylistStreamFormat(rawValue: streamFormatRaw) ?? .automatic }
         set { streamFormatRaw = newValue.rawValue }
+    }
+
+    var supportsCustomUserAgent: Bool {
+        sourceType.supportsCustomUserAgent
+    }
+
+    /// The User-Agent requests and engines for this playlist must use, or
+    /// `nil` for their built-in default — also for a source type that cannot
+    /// carry one, so a stored value never leaks into a Stalker or media-server
+    /// request.
+    var effectiveUserAgent: String? {
+        supportsCustomUserAgent ? userAgent : nil
+    }
+
+    /// Form input as it may be stored: trimmed, with every control character
+    /// (CR/LF included, which would split the header) removed; empty is `nil`,
+    /// so Lume never sends an empty User-Agent.
+    nonisolated static func sanitizedUserAgent(_ raw: String) -> String? {
+        let scalars = raw.unicodeScalars.filter { !CharacterSet.controlCharacters.contains($0) }
+        let cleaned = String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespacesAndNewlines)
+        return cleaned.isEmpty ? nil : cleaned
     }
 
     /// The live containers the Xtream account may request, or `nil` when the

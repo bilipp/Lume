@@ -160,24 +160,24 @@ final class PreviewPlayerHandle {
         return Self.canAdopt(
             engine: coordinator.engine,
             hasStarted: hasStarted,
-            previewMediaID: media?.id,
-            selectedMediaID: selected.id,
+            preview: media,
+            selected: selected,
             airPlayActive: airPlayActive
         )
     }
 
     /// Whether full screen may take over the preview's running player for
-    /// `selectedMediaID`; otherwise the preview stops and full screen opens
+    /// `selected`; otherwise the preview stops and full screen opens
     /// its own stream.
     nonisolated static func canAdopt(
         engine: PlayerEngineKind?,
         hasStarted: Bool,
-        previewMediaID: String?,
-        selectedMediaID: String,
+        preview: PlayableMedia?,
+        selected: PlayableMedia,
         airPlayActive: Bool
     ) -> Bool {
         guard hasStarted, let engine,
-              previewMediaID == selectedMediaID else { return false }
+              preview?.isSameSource(as: selected) == true else { return false }
         return GuidePreviewPolicy.supportsHandoff(engine: engine, airPlayActive: airPlayActive)
     }
 }

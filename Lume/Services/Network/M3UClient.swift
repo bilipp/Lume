@@ -101,9 +101,11 @@ nonisolated enum M3UError: LocalizedError {
 
 nonisolated class M3UClient {
     let session: URLSession
+    private let requestTemplate: CatalogRequestTemplate
 
     init(urlSession: URLSession? = nil) {
         session = urlSession ?? Self.makeSession()
+        requestTemplate = CatalogRequestTemplate(session: session)
     }
 
     /// Generous resource timeout: provider playlist exports can be very large
@@ -126,7 +128,8 @@ nonisolated class M3UClient {
     ///
     /// Only playlists are hashed, not EPG guides: the fingerprint exists to skip
     /// the m3u import, and hashing every guide download would buy nothing.
-    func downloadPlaylist(from urlString: String) async throws -> M3UPlaylistFile {
+    /// `userAgent` is the playlist's custom value; nil sends the session's default.
+    func downloadPlaylist(from urlString: String, userAgent: String? = nil) async throws -> M3UPlaylistFile {
         guard let url = URL(string: Self.normalizedPlaylistURL(urlString)) else {
             throw M3UError.invalidURL
         }
@@ -138,7 +141,7 @@ nonisolated class M3UClient {
             return M3UPlaylistFile(url: url, digest: Self.sha256Hex(ofFileAt: url))
         }
 
-        let downloaded = try await download(url, suffix: ".m3u")
+        let downloaded = try await download(url, suffix: ".m3u", userAgent: userAgent)
         return M3UPlaylistFile(url: downloaded, digest: Self.sha256Hex(ofFileAt: downloaded))
     }
 
@@ -173,7 +176,7 @@ nonisolated class M3UClient {
     /// Downloads an XMLTV guide to a temp file for streaming parse. Gzipped
     /// guides (`guide.xml.gz` — the common way public EPGs are hosted) are
     /// decompressed to a fresh temp file first.
-    func downloadEPG(from urlString: String) async throws -> URL {
+    func downloadEPG(from urlString: String, userAgent: String? = nil) async throws -> URL {
         guard let url = URL(string: urlString) else { throw M3UError.invalidURL }
 
         if url.isFileURL {
@@ -183,7 +186,7 @@ nonisolated class M3UClient {
             return try gunzipIfNeeded(url, deleteOriginal: false)
         }
 
-        let downloaded = try await download(url, suffix: ".xmltv")
+        let downloaded = try await download(url, suffix: ".xmltv", userAgent: userAgent)
         return try gunzipIfNeeded(downloaded, deleteOriginal: true)
     }
 
@@ -195,11 +198,11 @@ nonisolated class M3UClient {
         return try GzipFile.decompress(fileURL)
     }
 
-    private func download(_ url: URL, suffix: String) async throws -> URL {
+    private func download(_ url: URL, suffix: String, userAgent: String?) async throws -> URL {
         let tempURL: URL
         let response: URLResponse
         do {
-            (tempURL, response) = try await session.download(from: url)
+            (tempURL, response) = try await session.download(for: requestTemplate.request(url, userAgent: userAgent))
         } catch {
             throw M3UError.networkError(error)
         }

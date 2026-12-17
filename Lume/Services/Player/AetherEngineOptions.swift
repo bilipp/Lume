@@ -356,6 +356,9 @@ nonisolated struct AetherLoadContext {
     /// only an HLS source may take that route.
     var isHLSSource: Bool
     var httpHeaders: [String: String]?
+    /// The playlist's custom User-Agent. Kept apart from `httpHeaders`, which
+    /// carry credentials (`AetherLogSecrets`); it only joins them in the plan.
+    var userAgent: String?
     /// Normalized preferred audio languages (`PlayerLanguageOptions`).
     var preferredAudioLanguages: [String]
     /// Normalized Subtitle Languages, already empty with the toggle off, for
@@ -473,7 +476,7 @@ nonisolated struct AetherLoadPlan: Equatable {
         let dvrWindowSeconds = context.isLive && !context.isEmbedded && !nativeRemoteHLS
             ? options.timeshiftWindowSeconds : nil
         return AetherLoadPlan(
-            httpHeaders: context.httpHeaders ?? [:],
+            httpHeaders: PlayableMedia.headers(context.httpHeaders, addingUserAgent: context.userAgent) ?? [:],
             isLive: context.isLive,
             preferredAudioLanguages: context.preferredAudioLanguages,
             preferredSubtitleLanguages: context.preferredSubtitleLanguages,

@@ -406,19 +406,6 @@
             return session
         }
 
-        private func loadContext(for media: PlayableMedia) -> AetherLoadContext {
-            AetherLoadContext(
-                isLive: media.isLive,
-                isHLSSource: AetherLoadContext.isHLS(media.url),
-                httpHeaders: media.httpHeaders,
-                preferredAudioLanguages: trackCarry.audioLanguages(over: languageOptions.preferredAudioLanguages),
-                preferredSubtitleLanguages: trackCarry.subtitle == nil
-                    ? SubtitleAutoSelect.preferredLanguages(for: languageOptions, isEmbedded: isEmbedded, isLive: media.isLive)
-                    : [],
-                isEmbedded: isEmbedded
-            )
-        }
-
         private func handle(phase: LumeAetherPhase) {
             let label = String(describing: phase)
             Logger.player.info("AetherEngine phase → \(label, privacy: .public)")
