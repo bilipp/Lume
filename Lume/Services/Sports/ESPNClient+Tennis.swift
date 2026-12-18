@@ -30,8 +30,8 @@ nonisolated extension ESPNClient {
         event: ESPNEvent,
         context: ScoreboardContext
     ) -> SportsFixture? {
-        guard let id = match.id, let startDate = parseDate(match.date) else { return nil }
-        let round = nonEmpty(match.round?.displayName)
+        guard let id = match.id, let startDate = SportsParsing.parseDate(match.date) else { return nil }
+        let round = SportsParsing.nonEmpty(match.round?.displayName)
         if round?.range(of: "qualifying", options: .caseInsensitive) != nil { return nil }
 
         var home: SportsCompetitor?
@@ -55,9 +55,9 @@ nonisolated extension ESPNClient {
             status: mapStatus(match.status),
             home: home,
             away: away,
-            venue: nonEmpty(match.venue?.fullName) ?? nonEmpty(event.venue?.displayName),
-            name: nonEmpty(event.name),
-            shortName: nonEmpty(event.shortName),
+            venue: SportsParsing.nonEmpty(match.venue?.fullName) ?? SportsParsing.nonEmpty(event.venue?.displayName),
+            name: SportsParsing.nonEmpty(event.name),
+            shortName: SportsParsing.nonEmpty(event.shortName),
             leagueLogoURL: context.leagueLogoURL,
             round: round,
             startTimeIsTentative: match.timeValid == false ? true : nil
@@ -70,13 +70,13 @@ nonisolated extension ESPNClient {
     private static func mapPlayer(_ competitor: ESPNCompetitor, leagueId: String) -> SportsCompetitor? {
         guard let id = competitor.id, !id.hasPrefix("-"),
               let athlete = competitor.athlete,
-              let name = nonEmpty(athlete.displayName), name != "TBD"
+              let name = SportsParsing.nonEmpty(athlete.displayName), name != "TBD"
         else { return nil }
         let team = SportsTeam(
             leagueId: leagueId,
             teamId: id,
             name: name,
-            shortName: nonEmpty(athlete.shortName) ?? name,
+            shortName: SportsParsing.nonEmpty(athlete.shortName) ?? name,
             abbreviation: "",
             logoURL: athlete.flag?.href.flatMap(URL.init(string:))
         )
@@ -100,20 +100,20 @@ nonisolated extension ESPNClient {
     ) -> [(team: SportsTeam, row: SportsStandingRow)] {
         let ranks = response.rankings?.first?.ranks ?? []
         return ranks.enumerated().compactMap { index, rank in
-            guard let athlete = rank.athlete, let id = athlete.id, let name = nonEmpty(athlete.displayName) else {
+            guard let athlete = rank.athlete, let id = athlete.id, let name = SportsParsing.nonEmpty(athlete.displayName) else {
                 return nil
             }
             let team = SportsTeam(
                 leagueId: leagueId,
                 teamId: id,
                 name: name,
-                shortName: nonEmpty(athlete.shortname) ?? name,
+                shortName: SportsParsing.nonEmpty(athlete.shortname) ?? name,
                 abbreviation: "",
                 logoURL: athlete.flag.flatMap(URL.init(string:))
             )
             var extra: [String: String] = [:]
             if let previous = rank.previous { extra["previous"] = String(previous) }
-            if let country = nonEmpty(athlete.flagAltText) { extra["country"] = country }
+            if let country = SportsParsing.nonEmpty(athlete.flagAltText) { extra["country"] = country }
             let row = SportsStandingRow(
                 id: id,
                 kind: .player,

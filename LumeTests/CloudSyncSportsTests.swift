@@ -60,6 +60,32 @@ struct CloudSyncSportsTests {
         #expect(result.sportsFollowsDeduped == 0)
     }
 
+    @Test func `a EuroLeague league and team key survive a reconcile unchanged`() async throws {
+        let container = try makeProfileTestContainer()
+        let ctx = container.mainContext
+        let profile = UUID()
+        let leagueKey = "euroleague:basketball/euroleague"
+        let teamKey = "euroleague:basketball/euroleague:ABC"
+        ctx.insert(SyncedSportsFollow(
+            key: leagueKey, kindRaw: "league", profileID: profile,
+            updatedAt: Date(timeIntervalSince1970: 1000)
+        ))
+        ctx.insert(SyncedSportsFollow(
+            key: leagueKey, kindRaw: "league", profileID: profile,
+            updatedAt: Date(timeIntervalSince1970: 2000)
+        ))
+        ctx.insert(SyncedSportsFollow(key: teamKey, kindRaw: "team", profileID: profile))
+        try ctx.save()
+
+        let engine = CloudSyncEngine(container: container, shadow: freshShadow())
+        let result = await engine.reconcile()
+
+        let remaining = try ctx.fetch(FetchDescriptor<SyncedSportsFollow>())
+        #expect(remaining.map(\.key).sorted() == [leagueKey, teamKey])
+        #expect(result.sportsFollowsKept == 2)
+        #expect(result.sportsFollowsDeduped == 1)
+    }
+
     @Test func `purging a profile deletes only its follows`() async throws {
         let container = try makeProfileTestContainer()
         let ctx = container.mainContext

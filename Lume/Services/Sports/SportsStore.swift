@@ -34,6 +34,9 @@ final class SportsStore {
 
     private let cache: SportsCacheStore
 
+    /// Where each fixture sits in its league's `fixtures`, by league and fixture id.
+    @ObservationIgnored private var fixturePositions: [String: [String: Int]] = [:]
+
     init(cache: SportsCacheStore = SportsCacheStore()) {
         self.cache = cache
     }
@@ -45,31 +48,44 @@ final class SportsStore {
     func loadCached(leagueIds: [String]) {
         for leagueId in leagueIds where snapshots[leagueId] == nil {
             if let snapshot = cache.load(leagueId: leagueId) {
-                snapshots[leagueId] = snapshot
+                hold(snapshot, for: leagueId)
             }
         }
+    }
+
+    private func hold(_ snapshot: SportsLeagueSnapshot, for leagueId: String) {
+        fixturePositions[leagueId] = Dictionary(
+            snapshot.fixtures.enumerated().map { ($1.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+        snapshots[leagueId] = snapshot
     }
 
     // MARK: - Writing
 
     /// Replaces a league's snapshot in memory and on disk, and marks the store
     /// fresh. Called on the main actor by the sync service with a finished value.
+    /// An unchanged snapshot is neither published nor written again.
     func update(_ snapshot: SportsLeagueSnapshot, for leagueId: String) {
-        snapshots[leagueId] = snapshot
-        cache.save(snapshot, for: leagueId)
+        if snapshots[leagueId] != snapshot {
+            hold(snapshot, for: leagueId)
+            cache.save(snapshot, for: leagueId)
+        }
         refreshError = false
     }
 
     /// Merges a freshly fetched team roster into a league's snapshot (crests and
     /// colours only), leaving fixtures and standings untouched and without
     /// flipping the refresh state — used by the browse picker's on-demand team
-    /// fetch for a league that has not been refreshed yet.
+    /// fetch for a league that has not been refreshed yet. A snapshot created here
+    /// is dated `.distantPast`, so following the league still fetches its fixtures.
     func mergeTeams(_ teams: [SportsTeam], for leagueId: String) {
         guard !teams.isEmpty else { return }
-        var snapshot = snapshots[leagueId] ?? SportsLeagueSnapshot()
+        loadCached(leagueIds: [leagueId])
+        var snapshot = snapshots[leagueId] ?? SportsLeagueSnapshot(fetchedAt: .distantPast)
         snapshot.teams = teams
         snapshot.teamsFetchedAt = Date()
-        snapshots[leagueId] = snapshot
+        hold(snapshot, for: leagueId)
         cache.save(snapshot, for: leagueId)
     }
 
@@ -87,10 +103,14 @@ final class SportsStore {
         snapshots[leagueId]
     }
 
-    /// Every cached fixture of the given leagues, in no particular order — the
-    /// input to the sync service's live-poll day calculation.
-    func fixtures(inLeagues leagueIds: [String]) -> [SportsFixture] {
-        leagueIds.flatMap { snapshots[$0]?.fixtures ?? [] }
+    /// The cached state of a fixture a view captured earlier, or the captured copy
+    /// when the cache has none or an older one.
+    func current(_ fixture: SportsFixture) -> SportsFixture {
+        guard let snapshot = snapshots[fixture.leagueId],
+              let position = fixturePositions[fixture.leagueId]?[fixture.id]
+        else { return fixture }
+        let held = snapshot.fixtures[position]
+        return held.isOutdated(comparedTo: fixture) ? fixture : held
     }
 
     /// Every cached fixture that kicks off on the given calendar day, across all

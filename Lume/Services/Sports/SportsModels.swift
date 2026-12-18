@@ -5,17 +5,33 @@
 //  Provider-neutral value types for the Sports Hub. All are plain, `nonisolated`
 //  value types (no SwiftData, no networking) so nonisolated providers, matchers
 //  and caches can pass them freely under `SWIFT_DEFAULT_ACTOR_ISOLATION=MainActor`.
-//  Ids are provider-prefixed ("espn:{sport}/{slug}" for a league,
-//  "espn:{sport}/{slug}:{teamId}" for a team) so follows and device-local channel
-//  picks key off a stable, provider-neutral string.
+//  Ids are provider-prefixed ("{source}:{sport}/{slug}" for a league,
+//  "{source}:{sport}/{slug}:{teamId}" for a team) so follows and device-local
+//  channel picks key off a stable, provider-neutral string.
 //
 
 import Foundation
+
+// MARK: - Source
+
+/// The data provider a league is served by. The raw value is the prefix of every
+/// league and team id, which follows sync across devices, so it never changes.
+nonisolated enum SportsSource: String, Codable, Hashable {
+    case espn
+    case euroleague
+
+    /// The source a league or team id is prefixed with.
+    init?(id: String) {
+        guard let separator = id.firstIndex(of: ":") else { return nil }
+        self.init(rawValue: String(id[..<separator]))
+    }
+}
 
 // MARK: - League
 
 nonisolated struct SportsLeague: Identifiable, Codable, Hashable {
     let id: String
+    let source: SportsSource
     let sport: String
     let slug: String
     let name: String
@@ -24,6 +40,7 @@ nonisolated struct SportsLeague: Identifiable, Codable, Hashable {
     let region: SportsRegion
 
     init(
+        source: SportsSource = .espn,
         sport: String,
         slug: String,
         name: String,
@@ -31,7 +48,8 @@ nonisolated struct SportsLeague: Identifiable, Codable, Hashable {
         region: SportsRegion,
         logoURL: URL? = nil
     ) {
-        id = SportsLeague.makeID(sport: sport, slug: slug)
+        id = SportsLeague.makeID(source: source, sport: sport, slug: slug)
+        self.source = source
         self.sport = sport
         self.slug = slug
         self.name = name
@@ -40,15 +58,23 @@ nonisolated struct SportsLeague: Identifiable, Codable, Hashable {
         self.region = region
     }
 
-    static func makeID(sport: String, slug: String) -> String {
-        "espn:\(sport)/\(slug)"
+    static func makeID(source: SportsSource = .espn, sport: String, slug: String) -> String {
+        "\(source.rawValue):\(sport)/\(slug)"
     }
 }
 
 nonisolated extension SportsLeague {
     /// A copy carrying the artwork resolved from a live API response.
     func withLogo(_ url: URL?) -> SportsLeague {
-        SportsLeague(sport: sport, slug: slug, name: name, abbreviation: abbreviation, region: region, logoURL: url)
+        SportsLeague(
+            source: source,
+            sport: sport,
+            slug: slug,
+            name: name,
+            abbreviation: abbreviation,
+            region: region,
+            logoURL: url
+        )
     }
 }
 
@@ -120,7 +146,7 @@ nonisolated struct SportsTeam: Identifiable, Codable, Hashable {
         self.alternateColorHex = alternateColorHex
     }
 
-    /// `leagueId` already carries the "espn:{sport}/{slug}" prefix, so the team id
+    /// `leagueId` already carries the "{source}:{sport}/{slug}" prefix, so the team id
     /// is that league id plus ":{teamId}".
     static func makeID(leagueId: String, teamId: String) -> String {
         "\(leagueId):\(teamId)"
@@ -186,17 +212,17 @@ nonisolated extension SportsFixtureStatus {
 
 nonisolated struct SportsCompetitor: Codable, Hashable {
     let team: SportsTeam
-    let score: Int?
+    var score: Int?
     /// The provider's score when it is not a plain number — cricket's "225/6",
     /// "134 & 189/4 (25.3 ov, target 133)". Shown verbatim, never compared.
-    let scoreText: String?
+    var scoreText: String?
     let isWinner: Bool
     /// Recent-form string, e.g. "WWDWW".
     let form: String?
     /// Season record summary, e.g. "12-3-4".
     let record: String?
     /// A tennis player's games per set (`score` is then the sets won); `nil` elsewhere.
-    let sets: [SportsSetScore]?
+    var sets: [SportsSetScore]?
 
     init(
         team: SportsTeam,
@@ -265,10 +291,10 @@ nonisolated struct SportsFixture: Identifiable, Codable, Hashable {
     let leagueName: String
     let leagueAbbreviation: String
     let startDate: Date
-    let status: SportsFixtureStatus
+    var status: SportsFixtureStatus
     /// `nil` for competitor-less events such as an F1 race weekend.
-    let home: SportsCompetitor?
-    let away: SportsCompetitor?
+    var home: SportsCompetitor?
+    var away: SportsCompetitor?
     let venue: String?
     let broadcasters: [String]
     /// Race-sport sessions; empty for team fixtures.
@@ -409,7 +435,7 @@ nonisolated extension SportsFixture {
         sessions.first { $0.kind == .race } ?? sessions.last
     }
 
-    /// The sport of the fixture's competition, read off the "espn:{sport}/{slug}"
+    /// The sport of the fixture's competition, read off the "{source}:{sport}/{slug}"
     /// league id — what period and status labels are phrased for.
     var sport: String {
         let afterPrefix = leagueId.split(separator: ":", maxSplits: 1).last ?? Substring(leagueId)

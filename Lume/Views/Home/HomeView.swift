@@ -258,9 +258,7 @@ struct HomeView: View {
             .task(id: seriesResumeKey) {
                 await loadSeriesResume()
             }
-            .task(id: sportsWarmKey) {
-                warmSports()
-            }
+            .sportsWarm(key: sportsWarmKey, perform: warmSports)
             .homePlayerCovers(playingMedia: $playingMedia, multiViewLaunch: multiViewLaunchSelection)
             .paywall(isPresented: $showingPaywall, highlight: .multiView)
         }

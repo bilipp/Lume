@@ -9,6 +9,7 @@
 
 import Foundation
 @testable import Lume
+import Observation
 import Testing
 
 // MARK: - Fixtures / stubs
@@ -331,8 +332,7 @@ struct SportsSyncOverdueTests {
         #expect(!SportsSyncService.isOverdue(fixture("1", startingIn: tooOld, state: .inProgress), now: now))
     }
 
-    @Test func `poll days are the overdue fixtures' own days, unique and sorted`() {
-        let calendar = gregorianUTC()
+    @Test func `poll days are the overdue fixtures' first kickoffs per day, sorted`() {
         let fixtures = [
             fixture("today-a", startingIn: -2 * 3600, state: .inProgress),
             fixture("today-b", startingIn: -3 * 3600, state: .scheduled),
@@ -340,9 +340,8 @@ struct SportsSyncOverdueTests {
             fixture("upcoming", startingIn: 3600, state: .scheduled),
             fixture("done", startingIn: -5 * 3600, state: .final)
         ]
-        let days = SportsSyncService.pollDays(fixtures: fixtures, now: now, calendar: calendar)
-        let yesterday = calendar.startOfDay(for: now.addingTimeInterval(-26 * 3600))
-        #expect(days == [yesterday, calendar.startOfDay(for: now)])
+        let days = SportsSyncService.pollDays(fixtures: fixtures, now: now, timeZone: .gmt)
+        #expect(days == [now.addingTimeInterval(-26 * 3600), now.addingTimeInterval(-3 * 3600)])
     }
 
     @Test func `nothing live or overdue means no poll days`() {
@@ -350,7 +349,7 @@ struct SportsSyncOverdueTests {
             fixture("upcoming", startingIn: 3600, state: .scheduled),
             fixture("done", startingIn: -5 * 3600, state: .final)
         ]
-        #expect(SportsSyncService.pollDays(fixtures: fixtures, now: now).isEmpty)
+        #expect(SportsSyncService.pollDays(fixtures: fixtures, now: now, timeZone: .gmt).isEmpty)
     }
 
     @Test func `a missing snapshot is never fresh`() {
@@ -433,6 +432,45 @@ struct SportsSyncStaleRefreshTests {
         #expect(fixtures.first { $0.id == "moved" }?.startDate == later)
         #expect(fixtures.contains { $0.id == "new" })
         #expect(SportsSyncService.isFresh(store.snapshot(for: leagueId), now: Date()))
+    }
+
+    @Test func `a refresh from a lagging source keeps the result already held`() async {
+        let store = tempStore()
+        let kickoff = Date().addingTimeInterval(-3 * 3600)
+        store.update(
+            SportsLeagueSnapshot(
+                fetchedAt: .distantPast,
+                fixtures: [makeFixture(id: "1", leagueId: leagueId, start: kickoff, state: .final)]
+            ),
+            for: leagueId
+        )
+        let sync = service(store: store)
+        sync.configure(provider: StubProvider(monthFixtures: [
+            makeFixture(id: "1", leagueId: leagueId, start: kickoff, state: .inProgress),
+            makeFixture(id: "2", leagueId: leagueId, start: kickoff, state: .scheduled)
+        ]))
+
+        await sync.refreshStale()
+
+        let fixtures = store.snapshot(for: leagueId)?.fixtures ?? []
+        #expect(fixtures.first { $0.id == "1" }?.status.state == .final)
+        #expect(fixtures.contains { $0.id == "2" })
+    }
+
+    @Test func `a league known only from its team list is fetched once followed`() async {
+        let store = tempStore()
+        let team = SportsTeam(leagueId: leagueId, teamId: "132", name: "Bayern", shortName: "Bayern", abbreviation: "FCB")
+        store.mergeTeams([team], for: leagueId)
+        #expect(!SportsSyncService.isFresh(store.snapshot(for: leagueId), now: Date()))
+
+        let sync = service(store: store)
+        sync.configure(provider: StubProvider(
+            monthFixtures: [makeFixture(id: "1", leagueId: leagueId, start: Date(), state: .scheduled)]
+        ))
+        await sync.refreshStale()
+
+        #expect(store.snapshot(for: leagueId)?.fixtures.count == 1)
+        #expect(store.snapshot(for: leagueId)?.teams == [team])
     }
 
     @Test func `a fresh league is not fetched again, even with no fixtures`() async {

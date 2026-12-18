@@ -1,8 +1,9 @@
 # Sports
 
 The Sports Hub (#34): followed leagues' and teams' fixtures, live scores,
-standings and game detail from ESPN, each fixture resolved to a channel already
-in the viewer's own playlists via the EPG so one tap starts playback.
+standings and game detail from ESPN and, for the EuroLeague, the league's own
+API, each fixture resolved to a channel already in the viewer's own playlists via
+the EPG so one tap starts playback.
 
 Sports is a **Lume Pro** feature (`PremiumFeature.sportsHub`) and ships behind
 the `sports.tabEnabled` toggle (default on). It is a browse-and-play layer on top
@@ -18,16 +19,25 @@ Services/Sports/
 ├── SportsEventDetail.swift   Game-detail value types: key events, stats, lineups
 ├── SportsTennis.swift        Set scores, the tour's singles draw, round labels
 ├── SportsDataProvider.swift  The source-agnostic protocol (below)
+├── SportsHTTP.swift          The JSON fetch both clients share: one retry, nil on failure
+├── SportsProviderRouter.swift  The default provider: picks the client by league.source
 ├── ESPNClient.swift          v1 provider — ESPN's keyless site/web API
 ├── ESPNClient+Tennis.swift   Tennis's tournament/draw shape and the rankings
 ├── ESPNDTOs.swift            All-optional Codable DTOs for the ESPN JSON
+├── EuroLeagueClient.swift    EuroLeague provider and its season cache (below)
+├── EuroLeagueLiveScores.swift  Live scores of games under way, one by one
+├── EuroLeagueDTOs.swift      All-optional Codable DTOs for the EuroLeague JSON
 ├── SportsCatalog.swift       League lookups, browse order, per-region defaults
 ├── SportsCatalog+Leagues.swift  The curated table itself (~160 leagues, 23 sections)
 ├── SportsCacheStore.swift    On-disk JSON snapshot per league (below)
 ├── SportsCrestTint.swift     Fallback team colour read off the crest (below)
 ├── SportsStore.swift         @MainActor @Observable — what the UI reads
 ├── SportsSyncService.swift   Short-lived cache refresh + the live-score poll
+├── SportsSyncService+LivePoll.swift  Which games and days the live poll asks for
+├── SportsRefreshBackoff.swift  Retry waits after empty answers, standings due dates
+├── SportsEntitlement.swift   Whether a provider may be called: only with Lume Pro
 ├── SportsFollowService.swift Follows (per profile, ordered) + region pre-follows
+├── SportsSpokenScore.swift   VoiceOver score check and kickoff text for the cards
 ├── SportsMatcher.swift       Pure team-token matching (+ SportsTeamAliases.json)
 ├── SportsChannelResolver.swift  Fixture → channel resolve (below)
 ├── SportsChannelResolver+Racing.swift  Race sessions: series + session words
@@ -54,19 +64,89 @@ under the project's default `MainActor` isolation:
 
 ```swift
 func fixtures(league:month:) async throws -> [SportsFixture]   // a calendar month
-func fixtures(league:day:)   async throws -> [SportsFixture]   // one day (live poll)
+func fixtures(league:day:)   async throws -> [SportsFixture]   // one provider day (live poll)
+func dayTimeZone(for:)       -> TimeZone                       // where that day starts and ends
+func monthFixturesIncludeLiveScores(for:) -> Bool              // false: a full refresh is followed by a day poll
 func teams(league:)          async throws -> [SportsTeam]
 func standings(league:)      async throws -> [SportsStandingRow]
 func eventDetail(league:eventId:) async throws -> SportsEventDetail?
 ```
 
-`ESPNClient` is the only conformer today. It hits ESPN's public, keyless site API
-and needs no `.env` secret (`isConfigured == true` always). Scoreboards are
-fetched with `?dates=YYYYMM` (a whole month) or `?dates=YYYYMMDD` (a single day);
-ESPN date **ranges** return zero events, so they are never used. Every request
-degrades to an empty result plus a `Logger.network` warning on a non-2xx or a
-decode failure, so one bad league can't abort a multi-league refresh — the
-resilience is the client's job, not the caller's.
+There are two conformers behind `SportsProviderRouter`, the default everywhere,
+which hands each league to the client of its `SportsLeague.source`: `ESPNClient`
+or `EuroLeagueClient`. The source is also the prefix of every league and team id
+(`espn:basketball/nba`, `euroleague:basketball/euroleague`), and follows sync
+those ids, so they never change. Neither API needs a key or an `.env` secret.
+Every request degrades to an empty result plus a `Logger.network` warning on a
+non-2xx or a decode failure, so one bad league can't abort a multi-league refresh
+— the resilience is the client's job, not the caller's.
+
+`ESPNClient` fetches scoreboards with `?dates=YYYYMM` (a whole month) or
+`?dates=YYYYMMDD` (a single day). ESPN date **ranges** return zero events, so they
+are never used. **ESPN's day is a US Eastern day for every sport**, wherever the
+game is played: an NBA game at 00:30 UTC on the 17th is filed under the 16th.
+Cricket is the exception and sits under the date at the ground. So a day is always
+formatted from the kickoff instant in `dayTimeZone(for:)`, never from the viewer's
+local midnight and never in UTC, which would ask for the wrong date.
+
+## EuroLeague
+
+`EuroLeagueClient` talks to the league's public, keyless API. All paths but the
+last sit under `https://api-live.euroleague.net/{version}/competitions/E/`:
+
+| Data | Endpoint | Asked for |
+|---|---|---|
+| Season | `v2 seasons` | With the games; the season is never hardcoded |
+| Fixtures, teams | `v2 seasons/{season}/games` | Once per 2 h |
+| Standings | `v3 seasons/{season}/rounds/{round}/basicstandings` | When due, for the latest round with a game the list or a held live result calls finished |
+| Team stats | `v2 seasons/{season}/games/{code}/stats` | When a started game's detail is open |
+| Live score | `https://live.euroleague.net/api/Header?gamecode=…&seasoncode=…` | By the live poll, per game under way |
+
+The games list ignores its date filters and always returns the whole season, so
+`EuroLeagueSeasonCache` downloads it once and keeps it in memory for the two hours
+the API itself allows. Every month, day and team request is answered from it, and
+callers arriving during a download share it. A failure is never cached as an empty
+season; nothing is asked again for two minutes after one. The API rate-limits, so
+a 429 is never retried. Until a new season has games, the previous one is shown.
+
+That list only knows played and unplayed games and lags by up to two hours, so its
+score is used only once it calls a game `played`. Before that, a day request asks
+`Header` for each game past its tip-off without a known result, at most
+`overdueLookback` back. `EuroLeagueLiveScores` keeps the answers: a failed request
+falls back to the last known score, a game without one shows as in progress
+**without** a score, and a final result is remembered, so the game isn't asked for
+again while the list lags. Four hours past tip-off, a game `Header` shows no play
+for is asked for at most every five minutes. A month refresh adds held results without any request,
+so the client answers `monthFixturesIncludeLiveScores(for:)` with `false` and
+`pollTick` polls the day of a game under way even in the tick that just refreshed
+the league; an ESPN league is never asked twice in one tick.
+`Header` says `Live: false` both before and after a game, so that counts as final
+only with points on the board and 40 minutes played.
+
+A game's detail has the score and team stats only. Club names are the API's
+sponsor-free `abbreviatedName`, with a few overrides in the client.
+
+## When requests are allowed
+
+- **Without Lume Pro, never.** `SportsEntitlement.allowsRequests` is the one check.
+  `SportsSyncService` gets it as `isEntitled` and asks before every refresh and
+  poll. The league, team and game views ask the provider directly and check it
+  themselves: locked, they show what is cached and send nothing, and they load
+  once if the entitlement resolves while they are open (`SportsRequestKey`). In Settings › Sports, Manage Teams and Refresh Now
+  carry the crown and open the paywall instead; Hide Scores sends nothing and
+  stays free.
+- **Automatically, only while a sports surface is on screen**: the Home row, the
+  hub, a league or a game. Nothing is sent at launch, or on returning to the
+  foreground with none of them visible.
+- **Once, when the viewer asks for it**: opening a league or its teams, or
+  Settings › Sports › Refresh Now. These need Lume Pro too.
+- A game's detail is requested only once the game is live or final
+  (`SportsFixtureState.hasEventDetail`), including one that starts while its sheet
+  is open. League and team views read the disk cache before asking.
+
+The next section has the intervals. `SportsRequestEconomyTests` and
+`SportsSyncGatingTests` count requests against a recording provider, so a change
+that sends more of them fails there.
 
 ## `SportsCacheStore`
 
@@ -82,14 +162,29 @@ catalog store, because it is disposable.
 `SportsStore` (`@MainActor @Observable`) is the in-memory front of the cache and
 the single source every sports view reads. `SportsSyncService` fills it. There
 is no refresh schedule: a snapshot is fresh for `freshness` (5 min), and every
-surface that shows sports data — the Home rail, the hub, the app returning to the
-foreground, a follow change — calls `refreshIfStale()`, which re-fetches the
-months and standings of each followed league past that age. While a sports
+surface that shows sports data (the Home rail, the hub) calls `refreshIfStale()`
+as it appears, which re-fetches the months of each followed league past that age.
+Standings are only re-fetched when missing, an hour old, or after one of the
+league's games turned final. The app returning to the foreground, a follow change and Lume Pro
+resolving after launch go through `refreshIfVisible()`, which does the same only
+while a sports surface is on screen. A request arriving during a refresh waits for
+it, then fetches only the leagues it did not cover that are still stale and not
+backing off. There is no launch refresh: a Home rail with
+no fixtures renders nothing and so never appears, and `HomeView.warmSports` asks
+for it while Home is on screen. Without Lume Pro (`isEntitled` in `configure`) the
+service sends nothing at all. While a sports
 surface is visible a 60 s loop (paused during playback) does the same, and also
-re-fetches by day the leagues holding a live or overdue game. The day poll leaves
-`fetchedAt` alone, so it never postpones a league's full refresh. A league that
+re-fetches, for each league holding a live or overdue game, only those games'
+days, one request per provider day. The day poll leaves
+`fetchedAt` alone, so it never postpones a league's full refresh. Neither refresh
+moves a fixture backwards (final to live, live to scheduled) unless its kickoff
+changed or it was postponed, so a lagging source can't undo a result. A live copy
+without a score keeps the cached live score, period and clock, which is what
+carries a EuroLeague score over a relaunch when `Header` fails. A league that
 answers empty — ESPN's shape for both a failure and an off-season league — stays
-stale but is retried at most once a minute.
+stale but is retried at most once a minute. If no fixture of the requested months
+is cached either, it is probably off-season, and the wait doubles with each empty
+answer up to 15 minutes. A missing table (a cup has none) backs off the same way.
 
 ## Tennis
 
@@ -169,7 +264,9 @@ match `score`, then on proximity to kickoff:
 
 A team is "present" when any distinctive token from `SportsMatcher.tokens(for:)`
 (aliases from the bundled `SportsTeamAliases.json`) appears as a whole word in a
-`SportsMatcher.normalize`d haystack.
+`SportsMatcher.normalize`d haystack. EuroLeague clubs match on whole names
+("real madrid", not "real" or "madrid") and never on their abbreviation, so
+another club's football fixture isn't taken for their game.
 
 ### Race sessions
 
@@ -196,8 +293,11 @@ session words are read, so the "1" of "Formel 1 Training" isn't practice 1.
 single channel holds the strongest matched tier alone. If two or more channels
 tie at the best rank, none is confident. This is the one case a live card offers
 one-tap playback (a play glyph); otherwise the card opens a channel picker.
+For a EuroLeague game, `SportsMatcher.allowsOneTap` also withholds it from a
+programme that looks like football, or that names the clubs only in its
+description, unless the programme or channel names basketball.
 
-## Adding a second provider
+## Adding another provider
 
 1. Write a `nonisolated struct` conforming to `SportsDataProvider`, mapping the
    source's JSON to the shared value types in `SportsModels.swift` through
@@ -205,8 +305,9 @@ one-tap playback (a play glyph); otherwise the card opens a channel picker.
    never throw across a whole refresh.
 2. Encode the league id as `"{source}:{sport}/{slug}"` so snapshots, follows and
    picks stay namespaced per source. Add its leagues to `SportsCatalog`.
-3. Inject it where `ESPNClient.shared` is used (`SportsSyncService`) — nothing in
-   the hub, the store, the resolver or the views touches ESPN directly, so no UI
-   changes are needed.
+3. Add a `SportsSource` case and route it in `SportsProviderRouter`, the default
+   provider of `SportsSyncService` and the detail views. Nothing in the hub, the
+   store, the resolver or the views touches a client directly, so no UI changes
+   are needed.
 4. Team/league/venue names from any provider are shown **verbatim** and are not
    localised.

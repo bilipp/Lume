@@ -182,11 +182,19 @@ nonisolated enum SportsMatcher {
     /// its aliases, each tokenized and folded, unioned into one set. A tennis
     /// player is matched on the surname their short name keeps ("J. Sinner"):
     /// a first name — Maria, Alexander — would find every namesake in the guide.
+    ///
+    /// A EuroLeague club is matched on whole names instead of their words, and
+    /// never on its abbreviation. Its games share their evenings with football:
+    /// "madrid" alone would find Atlético's, and "par" and "bar" are plain words.
     static func tokens(for team: SportsTeam, aliases: SportsTeamAliases = .bundled) -> Set<String> {
         if team.leagueId.hasPrefix(SportsLeague.makeID(sport: "tennis", slug: "")) {
             return tokens(forName: team.shortName)
         }
         var names = [team.name, team.shortName]
+        if isEuroLeague(team.leagueId) {
+            names.append(contentsOf: aliases.aliases(for: names))
+            return Set(names.map { normalize($0).trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+        }
         if team.abbreviation.count >= 3 { names.append(team.abbreviation) }
         names.append(contentsOf: aliases.aliases(for: [team.name, team.shortName]))
 
@@ -251,6 +259,39 @@ nonisolated enum SportsMatcher {
     /// accent-free to match `normalize` output.
     private static let stopwords: Set<String> = [
         "afc", "ssc", "club", "calcio", "football", "fussball"
+    ]
+}
+
+// MARK: - One-tap confidence
+
+nonisolated extension SportsMatcher {
+    /// Whether a card may play `channel`, the fixture's best, in one tap. A EuroLeague pairing can
+    /// be two football clubs as well (Real Madrid – Bayern), so a match the guide
+    /// ties to football, or one found only in a programme's description (a
+    /// football conference lists a whole evening's clubs there), is left to the
+    /// picker unless the programme or channel names basketball.
+    static func allowsOneTap(_ channel: ResolvedChannel, for fixture: SportsFixture) -> Bool {
+        guard isEuroLeague(fixture.leagueId), channel.source != .userPick else { return true }
+        let text = normalize("\(channel.matchedTitle ?? "") \(channel.stream.name)")
+        if basketballPhrases.contains(where: { containsWord($0, in: text) }) { return true }
+        return channel.source != .epgDescription
+            && !footballPhrases.contains { containsWord($0, in: text) }
+    }
+
+    private static func isEuroLeague(_ leagueId: String) -> Bool {
+        SportsSource(id: leagueId) == .euroleague
+    }
+
+    private static let basketballPhrases = [
+        "euroleague", "euroliga", "eurolega", "euroligue", "eurolig",
+        "basketball", "basket", "baloncesto", "basquete", "basquetebol", "basketbal", "basketbol", "koszykowka"
+    ]
+
+    private static let footballPhrases = [
+        "football", "soccer", "fussball", "futbol", "futebol", "calcio", "voetbal", "pilka nozna",
+        "champions league", "europa league", "conference league", "ligue des champions", "liga de campeones",
+        "uefa", "laliga", "la liga", "bundesliga", "serie a", "premier league", "ligue 1", "super lig",
+        "copa del rey", "dfb pokal"
     ]
 }
 

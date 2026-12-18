@@ -11,6 +11,17 @@ import Foundation
 
 // MARK: - Event detail
 
+nonisolated extension SportsFixtureState {
+    /// Whether a game in this state can have a timeline, stats or lineups worth
+    /// requesting.
+    var hasEventDetail: Bool {
+        switch self {
+        case .inProgress, .final: true
+        case .scheduled, .postponed: false
+        }
+    }
+}
+
 nonisolated struct SportsKeyEvent: Codable, Hashable {
     /// Match clock display, e.g. "45'+2" or "12:03".
     let clock: String

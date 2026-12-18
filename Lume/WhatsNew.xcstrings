@@ -17260,6 +17260,96 @@
         }
       }
     },
+    "whatsNew.3_6.euroLeague.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبحت كرة السلة في EuroLeague متاحة الآن في مركز الرياضة. تابِع الدوري أو فريقك لمعرفة المباريات والنتائج والترتيب."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Basketball aus der EuroLeague ist jetzt im Sport-Hub. Folge der Liga oder deinem Team für Spielplan, Ergebnisse und Tabelle."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EuroLeague basketball is now in the Sports Hub. Follow the league or your team for fixtures, scores and standings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El baloncesto de la EuroLeague ya está en el Centro de deportes. Sigue la liga o a tu equipo para ver partidos, resultados y clasificación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le basket de l’EuroLeague arrive dans l’Espace sports. Suivez la ligue ou votre équipe pour retrouver les matchs, les scores et le classement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il basket dell’EuroLeague è ora nell’Hub Sport. Segui il campionato o la tua squadra per partite, risultati e classifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バスケットボールのEuroLeagueがスポーツハブに加わりました。リーグやチームをフォローすると、試合日程、スコア、順位表を確認できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 스포츠 허브에 EuroLeague 농구가 추가되었습니다. 리그나 팀을 팔로우하고 경기 일정, 스코어, 순위를 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EuroLeague-basketbal staat nu in de Sporthub. Volg de competitie of je team voor wedstrijden, uitslagen en standen."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Koszykarska EuroLeague jest już w Centrum sportu. Obserwuj ligę lub swoją drużynę, aby śledzić terminarz, wyniki i tabelę."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O basquetebol da EuroLeague já está na Central de Esportes. Siga a liga ou a sua equipa para ver jogos, resultados e classificação."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Баскетбольная EuroLeague теперь в Спорт-хабе. Подпишитесь на лигу или свою команду, чтобы видеть расписание, счёт и турнирную таблицу."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EuroLeague basketbolu artık Spor Merkezi’nde. Fikstür, skorlar ve puan durumu için ligi veya takımınızı takip edin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "EuroLeague 篮球赛事现已加入体育中心。关注联赛或你的球队，即可查看赛程、比分和积分榜。"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.guideHistory.summary" : {
       "comment" : "What’s New 3.6 highlight summary.",
       "extractionState" : "manual",

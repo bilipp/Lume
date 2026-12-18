@@ -103,6 +103,28 @@ struct SportsFollowServiceTests {
         #expect(service.followedTeamIds == ["espn:soccer/ger.1:132"])
     }
 
+    @Test func `a EuroLeague league and team follow persist and reload`() throws {
+        let container = try makeProfileTestContainer()
+        let defaults = freshDefaults()
+        let profile = UUID()
+        let saved = ActiveProfileStore.current
+        ActiveProfileStore.current = profile
+        defer { ActiveProfileStore.current = saved }
+
+        let service = makeService(container: container, defaults: defaults, profile: profile)
+        service.follow("euroleague:basketball/euroleague", kind: .league)
+        service.follow("euroleague:basketball/euroleague:ABC", kind: .team)
+
+        let reloaded = SportsFollowService(defaults: defaults)
+        reloaded.configure(container: container)
+        #expect(reloaded.followedLeagueIds == ["euroleague:basketball/euroleague"])
+        #expect(reloaded.followedTeamIds == ["euroleague:basketball/euroleague:ABC"])
+
+        reloaded.unfollow("euroleague:basketball/euroleague")
+        #expect(reloaded.followedLeagueIds.isEmpty)
+        #expect(reloaded.followedTeamIds == ["euroleague:basketball/euroleague:ABC"])
+    }
+
     @Test func `follows are isolated per profile`() throws {
         let container = try makeProfileTestContainer()
         let defaults = freshDefaults()

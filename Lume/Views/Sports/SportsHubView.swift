@@ -90,7 +90,7 @@ struct SportsHubView: View {
             .toolbar { if premium.isPremium { hubToolbar } }
             .sheet(isPresented: $showManageTeams) { ManageTeamsSheet() }
             .sheet(item: $selectedFixture, onDismiss: presentPendingMedia) { fixture in
-                GameDetailSheet(fixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)
+                GameDetailSheet(openedFixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)
             }
             .sheet(item: $pickerFixture, onDismiss: presentPendingMedia) { fixture in
                 ChannelPickerSheet(fixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)

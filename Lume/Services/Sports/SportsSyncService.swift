@@ -4,19 +4,22 @@
 //
 //  Owns the Sports Hub's refresh and its live-score polling. There is no schedule:
 //  sports data is a short-lived cache (`freshness`), re-fetched whenever a sports
-//  surface asks for it — the Home rail or hub appearing, the app returning to the
-//  foreground, and every tick of the live loop while one of them is on screen.
+//  surface asks for it — the Home rail or hub appearing, and, while one of them is
+//  on screen, the app returning to the foreground, a follow change, Lume Pro
+//  resolving and every tick of the live loop. With no surface on screen, or
+//  without Lume Pro, nothing is requested.
 //
 //  Two refresh shapes:
-//  - the full refresh (`refreshIfStale`): whole months plus standings (and teams
-//    once a week) for every followed league whose snapshot is older than
-//    `freshness`;
+//  - the full refresh (`refreshIfStale`): whole months (plus teams once a
+//    week, and standings when a game ended or they are an hour old)
+//    for every followed league whose snapshot is older than `freshness`;
 //  - the live poll (`beginLivePolling`): every 60 s while a sports surface is
 //    visible, the full refresh for any league gone stale plus the days of every
-//    live or overdue fixture.
+//    live or overdue fixture whose score that refresh does not bring.
 //
-//  A refresh hits ESPN (not the provider host), so the one-connection account cap
-//  that gates `EPGSyncService` does not apply here — the two never compete. The
+//  A refresh hits ESPN or the EuroLeague API, whichever `SportsProviderRouter`
+//  picks for the league, never the IPTV provider's host, so the one-connection
+//  account cap that gates `EPGSyncService` does not apply here. The
 //  fetching runs on a utility Task; only the finished, `Sendable` snapshots cross
 //  back to `SportsStore` on the main actor. A failure leaves the previous snapshot
 //  in place and flags `SportsStore.refreshError` rather than blanking the hub; the
@@ -30,28 +33,6 @@ import OSLog
     import UIKit
 #endif
 
-// MARK: - Follow source
-
-/// The set of leagues and teams the active profile follows. `SportsFollowService`
-/// (the per-profile iCloud mirror) is the production source, injected from
-/// `LumeApp` via `configure(followSource:)`; tests supply stubs.
-nonisolated protocol SportsFollowSource: Sendable {
-    var followedLeagueIds: [String] { get }
-    var followedTeamIds: [String] { get }
-}
-
-/// Follows nothing. The default until `configure(followSource:)` runs, so the
-/// shared instance is inert rather than refreshing leagues nobody follows.
-nonisolated struct EmptySportsFollowSource: SportsFollowSource {
-    var followedLeagueIds: [String] {
-        []
-    }
-
-    var followedTeamIds: [String] {
-        []
-    }
-}
-
 // MARK: - Sync service
 
 @Observable
@@ -62,23 +43,26 @@ final class SportsSyncService {
 
     private var provider: (any SportsDataProvider)?
     private var followSource: any SportsFollowSource
-    private let store: SportsStore
+    private var isEntitled: () -> Bool = { true }
+    let store: SportsStore
     private let crestTints: SportsCrestTintCache
     private let defaults: UserDefaults
-    private var task: Task<Void, Never>?
-    /// When each league was last sent a full refresh, successful or not. ESPN
-    /// answers a failure and an off-season league alike with nothing, and either
-    /// leaves the league stale — this keeps it from being re-asked on every
-    /// appearance of a surface (a tvOS Home rail appears on every scroll past it).
-    private var lastAttempt: [String: Date] = [:]
+    private var pass: (task: Task<Void, Never>, leagueIds: Set<String>)?
+    /// When each league was last sent a full refresh, successful or not, and how
+    /// often in a row it had no fixtures to give. ESPN answers a failure and an
+    /// off-season league alike with nothing, and either leaves the league stale —
+    /// this keeps it from being re-asked on every appearance of a surface (a tvOS
+    /// Home rail appears on every scroll past it).
+    private var attempts: [String: SportsBackoff] = [:]
+    private var standingsSchedule = SportsStandingsSchedule()
 
     /// Whether the app is foregrounded, updated from the scene-phase hook. Live
     /// polling pauses while the app is not active; coming back to the foreground
-    /// refreshes whatever went stale, so hours in the background never leave a
-    /// game "live" on the rail.
+    /// with a sports surface on screen refreshes whatever went stale, so hours in
+    /// the background never leave a game "live" on the rail.
     var isForeground = true {
         didSet {
-            if isForeground, !oldValue { refreshIfStale() }
+            if isForeground, !oldValue { refreshIfVisible() }
         }
     }
 
@@ -114,12 +98,16 @@ final class SportsSyncService {
     /// How often live scores re-poll while a sports surface is visible.
     static let livePollInterval: TimeInterval = 60
     /// How soon a league whose last full refresh came back empty is asked again.
-    static let retryInterval: TimeInterval = 60
+    nonisolated static let retryInterval: TimeInterval = 60
+    /// The longest wait `retryInterval` doubles up to while a league with no known
+    /// fixtures keeps coming back empty. A long outage looks the same, so this also
+    /// bounds how late such a league recovers from one.
+    nonisolated static let maxRetryInterval: TimeInterval = 15 * 60
     /// How far back a fixture still called "scheduled" or "live" past its kickoff
     /// keeps the poll going. Beyond this the month refresh owns it; the bound
     /// keeps a fixture the provider dropped from polling forever.
-    static let overdueLookback: TimeInterval = 3 * 24 * 60 * 60
-    /// How many leagues refresh at once — ESPN, not the capped provider host.
+    nonisolated static let overdueLookback: TimeInterval = 3 * 24 * 60 * 60
+    /// How many leagues refresh at once — ESPN and EuroLeague, not the capped provider host.
     private static let maxConcurrentLeagueRefreshes = 4
 
     init(
@@ -135,14 +123,31 @@ final class SportsSyncService {
     }
 
     /// Wires the data source and the follow service. Warms the store from disk
-    /// so the hub renders before the first network refresh.
+    /// so the hub renders before the first network refresh. `isEntitled` gates
+    /// every request; reading observable state in it lets a surface already on
+    /// screen fill as soon as the entitlement arrives.
     func configure(
-        provider: any SportsDataProvider = ESPNClient.shared,
-        followSource: (any SportsFollowSource)? = nil
+        provider: any SportsDataProvider = SportsProviderRouter.shared,
+        followSource: (any SportsFollowSource)? = nil,
+        isEntitled: @escaping () -> Bool = { true }
     ) {
         self.provider = provider
+        self.isEntitled = isEntitled
         if let followSource { self.followSource = followSource }
         store.loadCached(leagueIds: leaguesToRefresh())
+        observeEntitlement()
+    }
+
+    /// `withObservationTracking` fires once, so the change handler re-arms it.
+    private func observeEntitlement() {
+        withObservationTracking {
+            _ = isEntitled()
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.refreshIfVisible()
+                self?.observeEntitlement()
+            }
+        }
     }
 
     // MARK: - Triggers
@@ -153,40 +158,53 @@ final class SportsSyncService {
         Task { await refreshAll() }
     }
 
-    /// Surface-appear / foreground / follow-change trigger: refreshes every
-    /// followed league whose snapshot is missing or older than `freshness`. Cheap
-    /// to call as often as a view likes — with everything fresh it sends nothing.
+    /// Surface-appear trigger: refreshes every followed league whose snapshot is
+    /// missing or older than `freshness`. Cheap to call as often as a view likes —
+    /// with everything fresh it sends nothing.
     func refreshIfStale() {
         Task { await refreshStale() }
+    }
+
+    /// Foreground / follow-change / entitlement trigger: `refreshIfStale()`, but
+    /// only while a sports surface is on screen. A Home row still without fixtures
+    /// is not one; `HomeView.warmSports` asks for it.
+    func refreshIfVisible() {
+        guard liveClients > 0, isForeground else { return }
+        refreshIfStale()
     }
 
     /// One full refresh over the followed leagues. Awaitable so callers (and tests)
     /// can sequence work after it; `syncNow()` wraps it in a fire-and-forget Task.
     func refreshAll() async {
-        await refresh(leagueIds: leaguesToRefresh().filter { SportsCatalog.league(id: $0) != nil })
+        guard isEntitled() else { return }
+        let ids = leaguesToRefresh().filter { SportsCatalog.league(id: $0) != nil }
+        for id in ids {
+            standingsSchedule.reset(id)
+        }
+        await refresh(leagueIds: ids, now: Date())
     }
 
     /// One refresh over the stale followed leagues. Awaitable so tests can
     /// sequence on it (and move the clock); `refreshIfStale()` wraps it in a
     /// fire-and-forget Task.
     func refreshStale(now: Date = Date()) async {
-        await refresh(leagueIds: staleLeagueIds(now: now))
+        guard isEntitled() else { return }
+        await refresh(leagueIds: staleLeagueIds(now: now), now: now)
     }
 
     /// Followed leagues with no snapshot, or one older than `freshness`, that were
-    /// not already tried within `retryInterval`. Warms the store from disk first,
+    /// not already tried within their retry interval. Warms the store from disk first,
     /// so a snapshot that is merely not loaded yet is judged by its own age. A
     /// league the catalogue doesn't know can never be fetched, so it is never
     /// counted stale.
-    private func staleLeagueIds(now: Date = Date()) -> [String] {
+    private func staleLeagueIds(now: Date) -> [String] {
         let ids = leaguesToRefresh()
         store.loadCached(leagueIds: ids)
         return ids.filter { id in
             guard SportsCatalog.league(id: id) != nil, !Self.isFresh(store.snapshot(for: id), now: now) else {
                 return false
             }
-            guard let attempted = lastAttempt[id] else { return true }
-            return now.timeIntervalSince(attempted) >= Self.retryInterval
+            return attempts[id]?.allowsRetry(now: now) ?? true
         }
     }
 
@@ -197,25 +215,35 @@ final class SportsSyncService {
     }
 
     /// Runs one full refresh of the given leagues. A refresh already in flight is
-    /// joined rather than doubled — it was started moments ago by another surface
-    /// and covers the same followed set.
-    private func refresh(leagueIds: [String]) async {
+    /// joined rather than doubled; afterwards only the leagues it did not cover are
+    /// fetched, and only those still stale.
+    private func refresh(leagueIds: [String], now: Date) async {
         guard provider != nil else { return }
-        if let task {
-            await task.value
-            return
+        var leagueIds = leagueIds
+        var joined = false
+        while let running = pass {
+            joined = true
+            await running.task.value
+            leagueIds.removeAll { running.leagueIds.contains($0) }
+            if leagueIds.isEmpty { return }
+        }
+        if joined {
+            guard isEntitled() else { return }
+            let stale = Set(staleLeagueIds(now: now))
+            leagueIds.removeAll { !stale.contains($0) }
         }
         guard !leagueIds.isEmpty else { return }
-        let months = Self.monthsToFetch(for: Date())
-        let pass = Task(priority: .utility) { [weak self] in
+        let months = Self.monthsToFetch(for: now)
+        let task = Task(priority: .utility) { [weak self, leagueIds] in
             guard let self else { return }
-            await performRefresh(leagueIds: leagueIds, months: months)
+            await performRefresh(leagueIds: leagueIds, months: months, now: now)
+            // Cleared before the task ends: a caller that joined it may resume first.
+            pass = nil
+            isSyncing = false
         }
-        task = pass
+        pass = (task, Set(leagueIds))
         isSyncing = true
-        await pass.value
-        task = nil
-        isSyncing = false
+        await task.value
     }
 
     /// The last successful refresh timestamp, for display in Settings. `nil` until
@@ -267,39 +295,42 @@ final class SportsSyncService {
     }
 
     /// One pass of the live loop: a full refresh for every league gone stale while
-    /// the surface stayed open, then the days of the live or overdue fixtures of
-    /// the rest — the full refresh already brought those leagues' days.
-    private func pollTick() async {
-        let stale = staleLeagueIds()
-        await refresh(leagueIds: stale)
-        let rest = leaguesToRefresh().filter { !stale.contains($0) }
-        let days = Self.pollDays(fixtures: store.fixtures(inLeagues: rest), now: Date())
-        if !days.isEmpty {
-            await refreshDays(leagueIds: rest, days: days)
+    /// the surface stayed open and, alongside it, for each of the rest, the days of
+    /// its own live or overdue fixtures. A league being refreshed waits for that to
+    /// finish, and a stale one is then polled only if its full refresh brings no
+    /// live scores (`monthFixturesIncludeLiveScores(for:)`).
+    /// Internal so tests can await a pass and set the clock.
+    func pollTick(now: Date = Date()) async {
+        guard isEntitled(), let provider else { return }
+        let stale = staleLeagueIds(now: now)
+        let refreshing = (pass?.leagueIds ?? []).union(stale)
+        async let settledPoll = pollLiveDays(now: now, provider: provider) { !refreshing.contains($0.id) }
+        await refresh(leagueIds: stale, now: now)
+        await pollLiveDays(now: now, provider: provider) {
+            refreshing.contains($0.id) && (!stale.contains($0.id) || !provider.monthFixturesIncludeLiveScores(for: $0))
         }
+        // Scores that arrived outrank a refresh that failed after them.
+        if await settledPoll { store.refreshError = false }
     }
 
-    /// A game is worth polling while the snapshot calls it live — or still
-    /// "scheduled" for a kickoff that has passed, which is what a stale snapshot
-    /// looks like once the day's games have started. Both are bounded by
-    /// `overdueLookback`: a game "live" since last night is polled (and its own
-    /// day fetched) until the provider closes it out; one from last week is
-    /// left to the month refresh.
-    nonisolated static func isOverdue(_ fixture: SportsFixture, now: Date) -> Bool {
-        switch fixture.status.state {
-        case .inProgress, .scheduled:
-            fixture.startDate <= now && fixture.startDate > now.addingTimeInterval(-overdueLookback)
-        case .final, .postponed:
-            false
-        }
-    }
-
-    /// The calendar days the live poll fetches: the day of every overdue fixture.
-    /// Empty when nothing is live or overdue, so an idle hub costs no requests.
-    /// Sorted and unique so a day is never fetched twice per pass.
-    nonisolated static func pollDays(fixtures: [SportsFixture], now: Date, calendar: Calendar = .current) -> [Date] {
-        let overdue = fixtures.lazy.filter { isOverdue($0, now: now) }.map { calendar.startOfDay(for: $0.startDate) }
-        return Array(Set(overdue)).sorted()
+    /// Returns whether any fixture came back.
+    @discardableResult
+    private func pollLiveDays(
+        now: Date,
+        provider: any SportsDataProvider,
+        where includes: @Sendable (SportsLeague) -> Bool
+    ) async -> Bool {
+        let requests = leaguesToRefresh()
+            .compactMap { SportsCatalog.league(id: $0) }
+            .filter(includes)
+            .flatMap { league in
+                Self.pollDays(
+                    fixtures: store.snapshot(for: league.id)?.fixtures ?? [],
+                    now: now,
+                    timeZone: provider.dayTimeZone(for: league)
+                ).map { (league: league, day: $0) }
+            }
+        return await refreshDays(requests, provider: provider)
     }
 
     // MARK: - Refresh
@@ -308,23 +339,22 @@ final class SportsSyncService {
     /// with something — the caller's evidence of which fetches succeeded, as
     /// opposed to which were merely attempted.
     @discardableResult
-    private func performRefresh(leagueIds: [String], months: [DateComponents]) async -> Set<String> {
+    private func performRefresh(leagueIds: [String], months: [DateComponents], now: Date) async -> Set<String> {
         let leagues = leagueIds.compactMap { SportsCatalog.league(id: $0) }
-        let startedAt = Date()
         for league in leagues {
-            lastAttempt[league.id] = startedAt
+            attempts[league.id, default: SportsBackoff(attemptedAt: now)].attemptedAt = now
         }
         let refreshed = await withTaskGroup(of: (String, Bool).self) { group in
             var iterator = leagues.makeIterator()
             for _ in 0 ..< Self.maxConcurrentLeagueRefreshes {
                 guard let league = iterator.next() else { break }
-                group.addTask { await (league.id, self.refreshLeague(league, months: months)) }
+                group.addTask { await (league.id, self.refreshLeague(league, months: months, now: now)) }
             }
             var succeeded: Set<String> = []
             while let (leagueId, success) = await group.next() {
                 if success { succeeded.insert(leagueId) }
                 if let league = iterator.next() {
-                    group.addTask { await (league.id, self.refreshLeague(league, months: months)) }
+                    group.addTask { await (league.id, self.refreshLeague(league, months: months, now: now)) }
                 }
             }
             return succeeded
@@ -333,79 +363,99 @@ final class SportsSyncService {
         // one off-season league that answered empty is not an outage while the
         // other leagues refreshed a minute ago.
         if refreshed.isEmpty {
-            let now = Date()
             if !leaguesToRefresh().contains(where: { Self.isFresh(store.snapshot(for: $0), now: now) }) {
                 store.markRefreshFailed()
             }
         } else {
-            lastRefreshDate = Date()
+            lastRefreshDate = now
         }
         return refreshed
     }
 
-    /// Fetches one league's months, teams (reusing the weekly roster cache) and
-    /// standings, then publishes a merged snapshot. Returns whether anything fresh
-    /// arrived; on a total failure it leaves the existing snapshot untouched.
-    private func refreshLeague(_ league: SportsLeague, months: [DateComponents]) async -> Bool {
+    /// Fetches one league's months, teams (reusing the weekly roster cache) and,
+    /// when due, standings, then publishes a merged snapshot. Returns whether
+    /// anything fresh arrived; on a total failure it leaves the existing snapshot
+    /// untouched.
+    private func refreshLeague(_ league: SportsLeague, months: [DateComponents], now: Date) async -> Bool {
         guard let provider else { return false }
-        let existing = store.snapshot(for: league.id)
-        let teamsCacheFresh = Self.teamsCacheIsFresh(existing)
+        let held = store.snapshot(for: league.id)
+        let teamsCacheFresh = Self.teamsCacheIsFresh(held, now: now)
+        let standingsDue = standingsSchedule.isDue(held, leagueId: league.id, now: now)
 
         async let fetchedMonths = Self.fetchFixtures(provider: provider, league: league, months: months)
         async let fetchedTeams = teamsCacheFresh ? [] : ((try? provider.teams(league: league)) ?? [])
-        async let fetchedStandings = (try? provider.standings(league: league)) ?? []
+        async let dueStandings = standingsDue ? fetchStandings(league, provider: provider, now: now) : []
 
         let (monthFixtures, gotFixtures) = await fetchedMonths
         let teamsResult = await fetchedTeams
-        let standingsResult = await fetchedStandings
+        var standingsResult = await dueStandings
 
-        var fixturesById: [String: SportsFixture] = [:]
-        if let existing {
-            for fixture in existing.fixtures {
-                fixturesById[fixture.id] = fixture
+        noteAnswer(gotFixtures: gotFixtures, league: league, months: months, timeZone: provider.dayTimeZone(for: league))
+        if !standingsDue {
+            let current = store.snapshot(for: league.id)
+            standingsSchedule.noteResults(monthFixtures, snapshot: current, leagueId: league.id)
+            // With no fixtures, the standings tell an off-season league from an outage.
+            if !gotFixtures || standingsSchedule.isDue(current, leagueId: league.id, now: now) {
+                standingsResult = await fetchStandings(league, provider: provider, now: now)
             }
         }
-        for fixture in monthFixtures {
-            fixturesById[fixture.id] = fixture
+
+        guard gotFixtures || !teamsResult.isEmpty || !standingsResult.isEmpty else { return false }
+
+        await publish(for: league.id) { snapshot in
+            snapshot.fetchedAt = now
+            snapshot.mergeFixtures(monthFixtures)
+            if !standingsResult.isEmpty {
+                snapshot.standings = standingsResult
+                snapshot.standingsFetchedAt = now
+            }
+            if !teamsResult.isEmpty {
+                snapshot.teams = teamsResult
+                snapshot.teamsFetchedAt = now
+            }
         }
-
-        let teams: [SportsTeam]
-        let teamsFetchedAt: Date?
-        var gotTeams = false
-        if teamsCacheFresh {
-            teams = existing?.teams ?? []
-            teamsFetchedAt = existing?.teamsFetchedAt
-        } else if teamsResult.isEmpty {
-            teams = existing?.teams ?? []
-            teamsFetchedAt = existing?.teamsFetchedAt
-        } else {
-            teams = teamsResult
-            teamsFetchedAt = Date()
-            gotTeams = true
-        }
-
-        let standings = standingsResult.isEmpty ? (existing?.standings ?? []) : standingsResult
-
-        guard gotFixtures || gotTeams || !standingsResult.isEmpty else { return false }
-
-        let snapshot = SportsLeagueSnapshot(
-            fetchedAt: Date(),
-            fixtures: Array(fixturesById.values),
-            standings: standings,
-            teams: teams,
-            teamsFetchedAt: teamsFetchedAt
-        )
-        await publish(snapshot, for: league.id)
         return true
     }
 
-    /// Stores a snapshot with every colourless team tinted from its crest. Tints
-    /// already known go in at once; crests never analysed are fetched after the
-    /// snapshot is on screen, then merged into whatever the store holds by then.
-    private func publish(_ snapshot: SportsLeagueSnapshot, for leagueId: String) async {
-        let crests = snapshot.crestsNeedingTint
+    /// Updates the league's retry interval. An empty answer only counts towards a
+    /// longer one when no fixture of those months is held: otherwise it can't be
+    /// the off-season, so the request failed.
+    private func noteAnswer(gotFixtures: Bool, league: SportsLeague, months: [DateComponents], timeZone: TimeZone) {
+        let expectedFixtures = store.snapshot(for: league.id)?.hasFixtures(in: months, timeZone: timeZone) ?? false
+        if gotFixtures || expectedFixtures {
+            attempts[league.id]?.emptyAnswers = 0
+        } else {
+            attempts[league.id]?.emptyAnswers += 1
+        }
+    }
+
+    private func fetchStandings(_ league: SportsLeague, provider: any SportsDataProvider, now: Date) async -> [SportsStandingRow] {
+        standingsSchedule.willFetch(league.id)
+        let rows = await (try? provider.standings(league: league)) ?? []
+        standingsSchedule.didFetch(rows, leagueId: league.id, now: now)
+        return rows
+    }
+
+    /// Applies `change` to the league's snapshot and stores it with every
+    /// colourless team tinted from its crest. Tints already known go in at once;
+    /// crests never analysed are fetched after the snapshot is on screen, then
+    /// merged into whatever the store holds by then.
+    ///
+    /// A month refresh and a day poll can overlap, so `change` is applied again
+    /// when the store's snapshot moved on during the tint lookup.
+    private func publish(for leagueId: String, _ change: (inout SportsLeagueSnapshot) -> Void) async {
+        func changed(_ held: SportsLeagueSnapshot?) -> SportsLeagueSnapshot {
+            var snapshot = held ?? SportsLeagueSnapshot(fetchedAt: .distantPast)
+            change(&snapshot)
+            return snapshot
+        }
+        let held = store.snapshot(for: leagueId)
+        var merged = changed(held)
+        let crests = merged.crestsNeedingTint
         let known = await crestTints.cachedTints(for: crests)
-        store.update(snapshot.withCrestTints(from: known), for: leagueId)
+        let current = store.snapshot(for: leagueId)
+        if current != held { merged = changed(current) }
+        store.update(merged.withCrestTints(from: known), for: leagueId)
 
         let unseen = await crestTints.unseen(crests)
         guard !unseen.isEmpty else { return }
@@ -415,11 +465,11 @@ final class SportsSyncService {
     }
 
     /// Whether the cached roster is present and still within its week-long life.
-    private nonisolated static func teamsCacheIsFresh(_ existing: SportsLeagueSnapshot?) -> Bool {
+    nonisolated static func teamsCacheIsFresh(_ existing: SportsLeagueSnapshot?, now: Date) -> Bool {
         guard let existing, !existing.teams.isEmpty, let fetchedAt = existing.teamsFetchedAt else {
             return false
         }
-        return Date().timeIntervalSince(fetchedAt) < teamCacheLifetime
+        return now.timeIntervalSince(fetchedAt) < teamCacheLifetime
     }
 
     /// Fetches a league's months concurrently and merges them in month order, so
@@ -450,21 +500,22 @@ final class SportsSyncService {
         }
     }
 
-    /// Re-fetches the given days by day for every league and merges the fresh
-    /// fixtures into each league's snapshot, leaving the rest of the month intact.
+    /// Re-fetches each league's given days and merges the fresh fixtures into the
+    /// league's snapshot, leaving the rest of the month intact.
     /// A league whose every day came back empty is left untouched (that is what a
     /// failed request looks like). `fetchedAt` is left alone: it dates the last
     /// full refresh, and a live game polled all afternoon must not keep the rest
-    /// of its league's schedule from ever counting as stale.
-    private func refreshDays(leagueIds: [String], days: [Date]) async {
-        guard let provider, !days.isEmpty else { return }
-        let leagues = leagueIds.compactMap { SportsCatalog.league(id: $0) }
+    /// of its league's schedule from ever counting as stale. Returns whether any
+    /// fixture came back.
+    private func refreshDays(
+        _ requests: [(league: SportsLeague, day: Date)],
+        provider: any SportsDataProvider
+    ) async -> Bool {
+        guard !requests.isEmpty else { return false }
         let fetchedByLeague = await withTaskGroup(of: (String, [SportsFixture]).self) { group in
-            for league in leagues {
-                for day in days {
-                    group.addTask {
-                        await (league.id, (try? provider.fixtures(league: league, day: day)) ?? [])
-                    }
+            for (league, day) in requests {
+                group.addTask {
+                    await (league.id, (try? provider.fixtures(league: league, day: day)) ?? [])
                 }
             }
             var out: [String: [SportsFixture]] = [:]
@@ -477,16 +528,12 @@ final class SportsSyncService {
         var updated = false
         for (leagueId, fetched) in fetchedByLeague {
             guard !fetched.isEmpty else { continue }
-            var snapshot = store.snapshot(for: leagueId) ?? SportsLeagueSnapshot(fetchedAt: .distantPast)
-            var byId = Dictionary(snapshot.fixtures.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
-            for fixture in fetched {
-                byId[fixture.id] = fixture
-            }
-            snapshot.fixtures = Array(byId.values)
-            await publish(snapshot, for: leagueId)
+            standingsSchedule.noteResults(fetched, snapshot: store.snapshot(for: leagueId), leagueId: leagueId)
+            await publish(for: leagueId) { $0.mergeFixtures(fetched) }
             updated = true
         }
         if updated { store.noteLiveScoreUpdate() }
+        return updated
     }
 
     // MARK: - Helpers

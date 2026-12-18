@@ -84,7 +84,8 @@ nonisolated struct ResolvedChannel: Codable, Hashable, Identifiable {
     let score: Int
     let source: ResolvedChannelSource
     /// True only when this is the single channel at the strongest tier for its
-    /// fixture — the one case a live card offers one-tap playback.
+    /// fixture and `SportsMatcher.allowsOneTap` agrees — the one case a live card
+    /// offers one-tap playback.
     var isConfident: Bool
 
     var id: String {
@@ -315,7 +316,7 @@ nonisolated enum SportsChannelResolver {
         guard let home = fixture.home?.team, let away = fixture.away?.team else {
             // A race session has no two teams; it matches on series and session.
             let race = resolveRace(fixture: fixture, channels: channels, guide: guide, pickIndex: pickIndex)
-            return ranked(race, kickoff: fixture.startDate)
+            return ranked(race, for: fixture)
         }
         let homeTokens = SportsMatcher.tokens(for: home)
         let awayTokens = SportsMatcher.tokens(for: away)
@@ -336,12 +337,14 @@ nonisolated enum SportsChannelResolver {
             }
         }
 
-        return ranked(resolved, kickoff: context.kickoff)
+        return ranked(resolved, for: fixture)
     }
 
     /// Orders channels by tier, then score, then proximity to kickoff, and marks
-    /// the leader confident only when it holds the strongest tier alone.
-    private static func ranked(_ channels: [ResolvedChannel], kickoff: Date) -> [ResolvedChannel] {
+    /// the leader confident only when it holds the strongest tier alone and
+    /// `SportsMatcher.allowsOneTap` has no doubt about it.
+    private static func ranked(_ channels: [ResolvedChannel], for fixture: SportsFixture) -> [ResolvedChannel] {
+        let kickoff = fixture.startDate
         var resolved = channels.sorted { lhs, rhs in
             if lhs.source.rank != rhs.source.rank { return lhs.source.rank < rhs.source.rank }
             if lhs.score != rhs.score { return lhs.score > rhs.score }
@@ -350,7 +353,7 @@ nonisolated enum SportsChannelResolver {
         if let best = resolved.first, best.source != .epgCompetition {
             let bestRank = best.source.rank
             let atBest = resolved.prefix { $0.source.rank == bestRank }.count
-            if atBest == 1 { resolved[0].isConfident = true }
+            if atBest == 1 { resolved[0].isConfident = SportsMatcher.allowsOneTap(best, for: fixture) }
         }
         return resolved
     }

@@ -129,7 +129,6 @@ final class SportsFollowService {
             sortOrder: nextOrder
         ))
         try? context.save()
-        // `reload()` fetches the newly followed league — see its comment.
         reload()
     }
 
@@ -209,10 +208,11 @@ final class SportsFollowService {
         publishSnapshot(loaded)
         // Follows that arrived from elsewhere — an iCloud reconcile landing
         // another device's teams, a profile switch, the first-run pre-follows —
-        // need their leagues fetched now. The Home rail hides itself while it
-        // has no fixtures, so it can never ask for them on its own.
+        // need their leagues fetched now if a sports surface is showing them.
+        // Otherwise the next surface to appear asks, and `HomeView.warmSports`
+        // does for a Home rail that hides itself while it has no fixtures.
         if !gained.isEmpty {
-            SportsSyncService.shared.refreshIfStale()
+            SportsSyncService.shared.refreshIfVisible()
         }
     }
 
@@ -294,5 +294,27 @@ extension SportsFollowService: SportsFollowSource {
 
     nonisolated var followedTeamIds: [String] {
         snapshot.withLock { $0.teams }
+    }
+}
+
+// MARK: - Follow source
+
+/// The set of leagues and teams the active profile follows. `SportsFollowService`
+/// (the per-profile iCloud mirror) is the production source, injected from
+/// `LumeApp` via `configure(followSource:)`; tests supply stubs.
+nonisolated protocol SportsFollowSource: Sendable {
+    var followedLeagueIds: [String] { get }
+    var followedTeamIds: [String] { get }
+}
+
+/// Follows nothing. The default until `configure(followSource:)` runs, so the
+/// shared instance is inert rather than refreshing leagues nobody follows.
+nonisolated struct EmptySportsFollowSource: SportsFollowSource {
+    var followedLeagueIds: [String] {
+        []
+    }
+
+    var followedTeamIds: [String] {
+        []
     }
 }
