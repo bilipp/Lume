@@ -89,6 +89,12 @@ Cricket is the exception and sits under the date at the ground. So a day is alwa
 formatted from the kickoff instant in `dayTimeZone(for:)`, never from the viewer's
 local midnight and never in UTC, which would ask for the wrong date.
 
+ESPN's `/standings` lists a group's entries in no table order for the NBA, NBL,
+NFL and MLB (the NBA's worst team comes first), and those leagues send no `rank`
+stat, only `playoffSeed`. A row's rank is `rank`, else `RK`, else `playoffSeed`,
+else its position, and every group is sorted by it, keeping ESPN's order on ties.
+For the NFL and MLB the seed puts division winners first, as the leagues do.
+
 ## EuroLeague
 
 `EuroLeagueClient` talks to the league's public, keyless API. All paths but the

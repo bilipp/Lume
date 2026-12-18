@@ -317,12 +317,19 @@ nonisolated extension ESPNClient {
         for group in groups {
             let kind = standingKind(childName: group.name)
             let groupName = groups.count > 1 ? group.name : nil
+            var groupRows: [SportsStandingRow] = []
             for (index, entry) in group.entries.enumerated() {
                 let resolvedKind = kind == .team && entry.team == nil && entry.athlete != nil ? .driver : kind
                 if let row = mapStandingEntry(entry, kind: resolvedKind, fallbackRank: index + 1, group: groupName) {
-                    rows.append(row)
+                    groupRows.append(row)
                 }
             }
+            // The NBA, NBL, NFL and MLB list their entries in no table order
+            // (the NBA's worst team first), so each group is put in rank order.
+            // The sort is stable: tied ranks keep ESPN's order.
+            rows += groupRows.enumerated()
+                .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
+                .map(\.element)
         }
         return rows
     }
@@ -374,11 +381,14 @@ nonisolated extension ESPNClient {
             return nil
         }
 
+        /// The NBA, NBL, NFL and MLB send no rank, only `playoffSeed`, which is
+        /// their table order (division winners first where the league seeds them).
         func rankStat() -> Int? {
             if let rank = intStat("rank") { return rank }
             if let stat = byAbbreviation["RK"], let value = stat.value ?? stat.displayValue.flatMap({ Double($0) }) {
                 return Int(value)
             }
+            if let seed = intStat("playoffSeed"), seed > 0 { return seed }
             return nil
         }
 

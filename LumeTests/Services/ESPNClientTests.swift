@@ -301,6 +301,47 @@ struct ESPNClientTests {
         #expect(SportsStandingRow.grouped(rows).count == 1)
     }
 
+    @Test func `a table without ranks is ordered by playoff seed`() async throws {
+        // The NBA's shape: no rank stat, entries worst-first, a seed per team.
+        let body = """
+        {"children": [
+          {"name": "Eastern Conference", "standings": {"entries": [
+            {"team": {"id": "15", "displayName": "Milwaukee Bucks"}, "stats": [{"name": "playoffSeed", "value": 3}]},
+            {"team": {"id": "2", "displayName": "Boston Celtics"}, "stats": [{"name": "playoffSeed", "value": 1}]},
+            {"team": {"id": "20", "displayName": "Philadelphia 76ers"}, "stats": [{"name": "playoffSeed", "value": 2}]}
+          ]}},
+          {"name": "Western Conference", "standings": {"entries": [
+            {"team": {"id": "23", "displayName": "Sacramento Kings"}, "stats": [{"name": "playoffSeed", "value": 2}]},
+            {"team": {"id": "24", "displayName": "San Antonio Spurs"}, "stats": [{"name": "playoffSeed", "value": 1}]}
+          ]}}
+        ]}
+        """
+        StubURLProtocol.register(host: webHost, pathSuffix: "/basketball/nba/standings", response: .init(body: body))
+        let client = ESPNClient(session: StubURLProtocol.makeSession())
+
+        let rows = try await client.standings(league: league(sport: "basketball", slug: "nba"))
+
+        #expect(rows.map(\.teamId) == ["2", "20", "15", "24", "23"])
+        #expect(rows.map(\.rank) == [1, 2, 3, 1, 2])
+        #expect(rows.map(\.group) == Array(repeating: "Eastern Conference", count: 3) + ["Western Conference", "Western Conference"])
+    }
+
+    @Test func `a rank stat wins over the playoff seed`() async throws {
+        let body = """
+        {"children": [{"name": "Premier League", "standings": {"entries": [
+          {"team": {"id": "1", "displayName": "Arsenal"}, "stats": [{"name": "rank", "value": 1}, {"name": "playoffSeed", "value": 9}]},
+          {"team": {"id": "2", "displayName": "Chelsea"}, "stats": [{"name": "rank", "value": 2}, {"name": "playoffSeed", "value": 1}]}
+        ]}}]}
+        """
+        StubURLProtocol.register(host: webHost, pathSuffix: "/soccer/eng.2/standings", response: .init(body: body))
+        let client = ESPNClient(session: StubURLProtocol.makeSession())
+
+        let rows = try await client.standings(league: league(sport: "soccer", slug: "eng.2"))
+
+        #expect(rows.map(\.teamId) == ["1", "2"])
+        #expect(rows.map(\.rank) == [1, 2])
+    }
+
     // MARK: - Degrade to empty
 
     @Test func `garbage scoreboard JSON yields an empty list, not a throw`() async throws {
