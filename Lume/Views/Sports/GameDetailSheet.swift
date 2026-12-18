@@ -134,8 +134,12 @@ struct GameDetailSheet: View {
             } else {
                 Spacer().frame(maxWidth: .infinity)
             }
+            // The score goes first: the team columns would otherwise take two
+            // thirds of the row and cut "122 – 111" short. It stops at 170 pt
+            // so a long team name still gets room, and shrinks within that.
             centerStatus
-                .frame(minWidth: 96)
+                .frame(minWidth: 96, maxWidth: 170)
+                .layoutPriority(1)
             if let away = fixture.away {
                 teamColumn(away)
             } else {
@@ -278,9 +282,8 @@ struct GameDetailSheet: View {
     }
 
     /// The two-sided score; a race or fight night has none, so its header keeps
-    /// just the status line. It claims its width before the team columns do —
-    /// an HStack otherwise hands it a third of the row and a high-scoring game
-    /// truncates to "19…" — and shrinks rather than clips if even that is tight.
+    /// just the status line. It shrinks rather than clips when the width
+    /// `matchup` gives it is tight.
     @ViewBuilder
     private var scoreText: some View {
         if fixture.hasTeams, !hidesScores {
@@ -288,8 +291,7 @@ struct GameDetailSheet: View {
                 .font(.system(size: fixture.hasTextScores ? 26 : 44, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .layoutPriority(1)
+                .minimumScaleFactor(0.5)
         }
     }
 

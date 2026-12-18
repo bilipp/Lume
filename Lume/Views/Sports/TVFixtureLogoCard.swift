@@ -167,7 +167,8 @@
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        // "109 – 110" needs about 0.6 of its size in the 120 pt column.
+                        .minimumScaleFactor(0.5)
                 } else {
                     Text("vs")
                         .font(.system(size: 30, weight: .semibold, design: .rounded))
