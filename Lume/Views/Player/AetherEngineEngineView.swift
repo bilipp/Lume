@@ -325,9 +325,9 @@ import SwiftUI
             #endif
         }
 
-        /// Raises the OpenSubtitles browser, or `nil` when this stream can't use it.
+        /// Raises the subtitle search, or `nil` when this stream can't use it.
         private var subtitleSearchAction: (() -> Void)? {
-            guard OpenSubtitlesService.supportsSearch(for: media) else { return nil }
+            guard SubtitleSources.supportsSearch(for: media) else { return nil }
             return { isSearchingSubtitles = true }
         }
 

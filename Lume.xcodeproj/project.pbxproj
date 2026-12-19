@@ -127,6 +127,7 @@
 		C6E0F1A52FE0000000000001 /* Exceptions for "LumeTests" folder in "LumeTests" target */ = {
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
+				Fixtures/Bazarr/README.md,
 				Fixtures/Hue/README.md,
 			);
 			target = C67C02D02F880F2400842DBA /* LumeTests */;

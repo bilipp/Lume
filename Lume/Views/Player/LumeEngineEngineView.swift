@@ -352,11 +352,11 @@ struct LumeEngineEngineView: View {
         #endif
     }
 
-    /// Raises the OpenSubtitles browser, or `nil` when this stream can't use it
-    /// (a live channel, no API key in the build, or an engine that can't
+    /// Raises the subtitle search, or `nil` when this stream can't use it
+    /// (a live channel, no subtitle source available, or an engine that can't
     /// side-load a subtitle file).
     private var subtitleSearchAction: (() -> Void)? {
-        guard OpenSubtitlesService.supportsSearch(for: media),
+        guard SubtitleSources.supportsSearch(for: media),
               coordinator.supportsExternalSubtitles else { return nil }
         return { isSearchingSubtitles = true }
     }

@@ -1,0 +1,27 @@
+{
+  "data": [
+    {
+      "alternativeTitles": [],
+      "audio_language": [{"name": "English", "code2": "en", "code3": "eng"}],
+      "created_at_timestamp": "2026-12-19 08:00:00.000000",
+      "episodeFileCount": 2,
+      "ended": false,
+      "episodeMissingCount": 0,
+      "fanart": "",
+      "imdbId": "tt9900002",
+      "lastAired": "2025-03-01",
+      "monitored": true,
+      "overview": "A fabricated series used only in tests.",
+      "path": "/tv/Example Series",
+      "poster": "",
+      "profileId": null,
+      "seriesType": "standard",
+      "sonarrSeriesId": 7,
+      "tags": [],
+      "title": "Example Series",
+      "tvdbId": 990001,
+      "year": "2023"
+    }
+  ],
+  "total": 1
+}

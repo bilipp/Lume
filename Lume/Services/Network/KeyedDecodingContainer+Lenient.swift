@@ -14,6 +14,13 @@ nonisolated extension KeyedDecodingContainer {
         return nil
     }
 
+    /// `lenientString`, with an empty or all-blank value read as absent.
+    func lenientNonBlankString(forKey key: Key) -> String? {
+        guard let string = lenientString(forKey: key),
+              !string.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+        return string
+    }
+
     func lenientInt(forKey key: Key) -> Int? {
         if let int = try? decodeIfPresent(Int.self, forKey: key) { return int }
         if let string = try? decodeIfPresent(String.self, forKey: key) { return Int(string) }

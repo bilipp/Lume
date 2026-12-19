@@ -17,6 +17,8 @@
         /// The in-player overlay raises this above the search results, where a
         /// two-paragraph preamble pushes what the viewer came for off-screen.
         var isCompact = false
+        /// Off in the in-player sheet, which already labels the block OpenSubtitles.
+        var showsLabel = true
 
         @State private var service = OpenSubtitlesService.shared
         @State private var username = ""
@@ -24,7 +26,9 @@
 
         var body: some View {
             VStack(alignment: .leading, spacing: 8) {
-                TVSettingsSectionLabel("OpenSubtitles")
+                if showsLabel {
+                    TVSettingsSectionLabel("OpenSubtitles")
+                }
 
                 if service.isSignedIn {
                     signedIn
