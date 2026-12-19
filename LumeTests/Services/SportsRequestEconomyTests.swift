@@ -149,6 +149,20 @@ struct SportsRequestEconomyTests {
         #expect(await provider.otherCalls == 0)
     }
 
+    @Test func `a darts league is never day-polled, whatever its matches say`() async {
+        let darts = "pdc:darts/world-championship"
+        let now = date("2026-12-17T21:00:00Z")
+        let sync = service(now: now, games: [
+            darts: [("2026-12-17T19:30:00Z", .scheduled), ("2026-12-17T20:15:00Z", .inProgress)],
+            Self.nba: [("2026-12-17T20:30:00Z", .inProgress)]
+        ])
+
+        await sync.pollTick(now: now)
+
+        #expect(await provider.dayCalls == [.init(leagueId: Self.nba, day: date("2026-12-17T20:30:00Z"))])
+        #expect(await provider.otherCalls == 0)
+    }
+
     @Test func `the poll follows the clock past a kickoff`() async {
         let kickoff = "2026-12-17T19:30:00Z"
         let before = date("2026-12-17T19:29:00Z")
@@ -210,10 +224,10 @@ struct SportsDetailRequestTests {
         directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     ))
 
-    private func game(_ state: SportsFixtureState) -> SportsFixture {
+    private func game(_ state: SportsFixtureState, leagueId: String = "espn:soccer/ger.1") -> SportsFixture {
         SportsFixture(
             id: "1",
-            leagueId: "espn:soccer/ger.1",
+            leagueId: leagueId,
             leagueName: "Test League",
             leagueAbbreviation: "TEST",
             startDate: date("2026-12-17T19:30:00Z"),
@@ -230,6 +244,15 @@ struct SportsDetailRequestTests {
         #expect(SportsFixtureState.final.hasEventDetail)
         #expect(!SportsFixtureState.scheduled.hasEventDetail)
         #expect(!SportsFixtureState.postponed.hasEventDetail)
+    }
+
+    @Test func `a darts match's detail is requested only once it is over`() {
+        let darts = "pdc:darts/world-championship"
+        #expect(game(.final, leagueId: darts).hasEventDetail)
+        #expect(!game(.inProgress, leagueId: darts).hasEventDetail)
+        #expect(!game(.scheduled, leagueId: darts).hasEventDetail)
+        #expect(!game(.postponed, leagueId: darts).hasEventDetail)
+        #expect(game(.inProgress, leagueId: "euroleague:basketball/euroleague").hasEventDetail)
     }
 
     @Test func `a game that starts while its sheet is open becomes due for detail`() {
@@ -392,10 +415,10 @@ struct SportsRefreshEconomyTests {
         directory: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
     ))
 
-    private func service(_ provider: SeasonProvider) -> SportsSyncService {
+    private func service(_ provider: SeasonProvider, leagueId: String? = nil) -> SportsSyncService {
         let sync = SportsSyncService(
             store: store,
-            followSource: FollowedLeagues(followedLeagueIds: [leagueId]),
+            followSource: FollowedLeagues(followedLeagueIds: [leagueId ?? self.leagueId]),
             defaults: UserDefaults(suiteName: "sports.test." + UUID().uuidString)!
         )
         sync.configure(provider: provider)
@@ -425,6 +448,15 @@ struct SportsRefreshEconomyTests {
         let sync = service(provider)
 
         // Minutes 0, 1, 3, 7, 15, 30 and 45.
+        await refreshEveryMinute(sync, minutes: 0 ..< 60)
+
+        #expect(await provider.monthPasses == 7)
+    }
+
+    @Test func `a darts series between its events is asked ever less often`() async {
+        let provider = SeasonProvider()
+        let sync = service(provider, leagueId: "pdc:darts/world-matchplay")
+
         await refreshEveryMinute(sync, minutes: 0 ..< 60)
 
         #expect(await provider.monthPasses == 7)

@@ -2,7 +2,8 @@
 //  SportsSyncService+LivePoll.swift
 //  Lume
 //
-//  Which games, and so which days, the live poll asks for.
+//  Which games, and so which days, the live poll asks for. A league of a
+//  results-only source (`SportsSource.reportsLiveScores`, darts) is never asked.
 //
 
 import Foundation

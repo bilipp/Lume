@@ -42,4 +42,21 @@ struct SportsSpokenScoreTests {
         let set = SportsSetScore(games: 3, tiebreak: nil)
         #expect(liveGame(home: side("A", score: 0, sets: [set]), away: side("B", score: 0, sets: [set])).hasSpokenScore)
     }
+
+    @Test func `a darts score is read with what it counts`() {
+        let sets = SportsFixture(
+            id: "1", leagueId: "pdc:darts/world-championship", leagueName: "", leagueAbbreviation: "",
+            startDate: Date(timeIntervalSince1970: 0), status: SportsFixtureStatus(state: .final),
+            home: side("A", score: 3), away: side("B", score: 1), scoreUnit: .sets
+        )
+        #expect(sets.hasSpokenScore)
+        #expect(sets.spokenScore == "3 to 1 in sets")
+        let legs = SportsFixture(
+            id: "2", leagueId: "pdc:darts/premier-league", leagueName: "", leagueAbbreviation: "",
+            startDate: Date(timeIntervalSince1970: 0), status: SportsFixtureStatus(state: .final),
+            home: side("A", score: 6), away: side("B", score: 4), scoreUnit: .legs
+        )
+        #expect(legs.spokenScore == "6 to 4 in legs")
+        #expect(liveGame(home: side("A", score: 2), away: side("B", score: 1)).spokenScore == "2 to 1")
+    }
 }

@@ -160,7 +160,8 @@ nonisolated enum SportsMatcher {
         "lacrosse",
         "motorsport", "racing", "formel", "formula", "formule", "nascar", "indycar",
         "mma", "ufc", "kampfsport", "boxing", "boxen",
-        "tennis", "tenis", "atp", "wta"
+        "tennis", "tenis", "atp", "wta",
+        "darts", "pdc"
     ]
 
     /// How many of a team's distinctive tokens appear in the normalized text.
@@ -183,11 +184,14 @@ nonisolated enum SportsMatcher {
     /// player is matched on the surname their short name keeps ("J. Sinner"):
     /// a first name — Maria, Alexander — would find every namesake in the guide.
     ///
+    /// A darts player likewise, on the surname the short name is; the resolver
+    /// takes that only from a guide or channel that mentions darts.
+    ///
     /// A EuroLeague club is matched on whole names instead of their words, and
     /// never on its abbreviation. Its games share their evenings with football:
     /// "madrid" alone would find Atlético's, and "par" and "bar" are plain words.
     static func tokens(for team: SportsTeam, aliases: SportsTeamAliases = .bundled) -> Set<String> {
-        if team.leagueId.hasPrefix(SportsLeague.makeID(sport: "tennis", slug: "")) {
+        if SportsLeague.isAthleteSport(SportsLeague.sport(ofID: team.leagueId)) {
             return tokens(forName: team.shortName)
         }
         var names = [team.name, team.shortName]
@@ -270,7 +274,11 @@ nonisolated extension SportsMatcher {
     /// ties to football, or one found only in a programme's description (a
     /// football conference lists a whole evening's clubs there), is left to the
     /// picker unless the programme or channel names basketball.
+    ///
+    /// Never for darts: its guide names the session, not the match, so a
+    /// channel is only ever a suggestion.
     static func allowsOneTap(_ channel: ResolvedChannel, for fixture: SportsFixture) -> Bool {
+        if isDarts(fixture.leagueId) { return false }
         guard isEuroLeague(fixture.leagueId), channel.source != .userPick else { return true }
         let text = normalize("\(channel.matchedTitle ?? "") \(channel.stream.name)")
         if basketballPhrases.contains(where: { containsWord($0, in: text) }) { return true }
@@ -281,6 +289,18 @@ nonisolated extension SportsMatcher {
     private static func isEuroLeague(_ leagueId: String) -> Bool {
         SportsSource(id: leagueId) == .euroleague
     }
+
+    static func isDarts(_ leagueId: String) -> Bool {
+        SportsLeague.isDarts(SportsLeague.sport(ofID: leagueId))
+    }
+
+    /// Whether `normalized` text (see `normalize`) names darts. A darts player's
+    /// surname is a common word or name, so it counts only beside this.
+    static func mentionsDarts(_ normalized: String) -> Bool {
+        dartsWords.contains { containsWord($0, in: normalized) }
+    }
+
+    static let dartsWords = ["darts", "pdc"]
 
     private static let basketballPhrases = [
         "euroleague", "euroliga", "eurolega", "euroligue", "eurolig",

@@ -111,7 +111,8 @@ nonisolated enum SportsPeriodFamily: Hashable {
     case cricket
     /// Tennis: "2nd Set".
     case sets
-    /// Race weekends, golf, fights: no period structure to label.
+    /// Race weekends, golf, fights, and darts, whose feed reports no set or
+    /// leg while a match is on: no period structure to label.
     case none
 
     /// Sport slug plus league slug, since college basketball plays halves where
@@ -453,8 +454,8 @@ nonisolated extension SportsTeamStat {
     }
 
     /// ESPN's boxscore stat keys for soccer, American football, basketball and
-    /// ice hockey; a key shared by two sports ("interceptions", "turnovers")
-    /// gets the label that reads right in both.
+    /// ice hockey, then the PDC's for darts; a key shared by two sports
+    /// ("interceptions", "turnovers") gets the label that reads right in both.
     private static let labelsByKey: [String: LocalizedStringResource] = [
         "foulsCommitted": "Fouls",
         "fouls": "Fouls",
@@ -543,6 +544,27 @@ nonisolated extension SportsTeamStat {
         "faceoffsWon": "Faceoffs won",
         "faceoffPercent": "Faceoff win %",
         "penalties": "Penalties",
-        "penaltyMinutes": "Penalty minutes"
+        "penaltyMinutes": "Penalty minutes",
+        "threeDartAverage": "3-dart average",
+        "score180": "180s",
+        "checkoutPercentage": "Checkout %",
+        "highestCheckout": "Highest checkout"
     ]
+}
+
+nonisolated extension SportsLeague {
+    var competitorsTitle: LocalizedStringResource {
+        isAthleteSport ? "Players" : "Teams"
+    }
+
+    var loadingCompetitorsText: LocalizedStringResource {
+        isAthleteSport ? "Loading players…" : "Loading teams…"
+    }
+
+    var noCompetitorsText: LocalizedStringResource {
+        if listsPlayersElsewhere { return "Follow darts players under PDC Players." }
+        return isAthleteSport
+            ? "This league's players aren't available right now."
+            : "This league's teams aren't available right now."
+    }
 }

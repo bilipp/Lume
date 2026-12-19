@@ -28,13 +28,20 @@ struct LeagueTeamsView: View {
                     if isLoading {
                         HStack(spacing: 10) {
                             ProgressView()
-                            Text("Loading teams…").foregroundStyle(.secondary)
+                            Text(league.loadingCompetitorsText)
+                                .foregroundStyle(.secondary)
                         }
+                    } else if league.isAthleteSport {
+                        ContentUnavailableView(
+                            "No Players",
+                            systemImage: "person.2",
+                            description: Text(league.noCompetitorsText)
+                        )
                     } else {
                         ContentUnavailableView(
                             "No Teams",
                             systemImage: "person.3",
-                            description: Text("This league's teams aren't available right now.")
+                            description: Text(league.noCompetitorsText)
                         )
                     }
                 }
@@ -56,7 +63,7 @@ struct LeagueTeamsView: View {
                 let following = follows.isFollowing(team.id)
                 Image(systemName: following ? "star.fill" : "star")
                     .foregroundStyle(following ? Color.yellow : Color.secondary)
-                TeamCrest(team: team, size: 26)
+                SportsPlayerPhoto(team: team, size: 26)
                 Text(team.name)
                     .foregroundStyle(.primary)
                     .lineLimit(1)

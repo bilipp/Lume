@@ -13,6 +13,8 @@
 //  response's, so a card reads "NRL", not "Rugby League". Rugby and cricket slugs
 //  are ESPN's numeric competition ids; cricket was re-probed on 2026-09-23 (its
 //  scoreboards are two-sided with text scores, and bilateral tours have no feed).
+//  Darts comes from the PDC's own feed (`PDCClient`): one league per TV series,
+//  plus the PDC Players league that players are followed under.
 //
 
 import Foundation
@@ -21,7 +23,7 @@ nonisolated extension SportsCatalog {
     /// The full curated league table, in browse order (grouped by `region`).
     static let leagues: [SportsLeague] = germany + ukAndIreland + spain + italy + france + netherlands + portugal
         + europe + clubCompetitions + nationalTeams + womensFootball + americas + restOfWorld
-        + americanFootball + basketball + iceHockey + baseball + rugby + australianFootball + cricket + tennis + lacrosse
+        + americanFootball + basketball + iceHockey + baseball + rugby + australianFootball + cricket + tennis + darts + lacrosse
         + motorsport + combat
 
     private static func soccer(_ slug: String, _ name: String, _ abbreviation: String, _ region: SportsRegion) -> SportsLeague {
@@ -248,6 +250,27 @@ nonisolated extension SportsCatalog {
     private static let tennis: [SportsLeague] = [
         SportsLeague(sport: "tennis", slug: "atp", name: "ATP Tour", abbreviation: "ATP", region: .tennis),
         SportsLeague(sport: "tennis", slug: "wta", name: "WTA Tour", abbreviation: "WTA", region: .tennis)
+    ]
+
+    private static func darts(_ slug: String, _ name: String, _ abbreviation: String) -> SportsLeague {
+        SportsLeague(source: .pdc, sport: "darts", slug: slug, name: name, abbreviation: abbreviation, region: .darts)
+    }
+
+    /// The PDC Players league lists only the matches of the players followed
+    /// under it, so following it alone shows nothing.
+    private static let darts: [SportsLeague] = [
+        darts(PDCSeries.playersSlug, "PDC Players", "PDC"),
+        darts("world-championship", "PDC World Championship", "WORLD CHAMPS"),
+        darts(PDCSeries.premierLeagueSlug, "Premier League Darts", "PL DARTS"),
+        darts("world-matchplay", "World Matchplay", "MATCHPLAY"),
+        darts("world-grand-prix", "World Grand Prix", "GRAND PRIX"),
+        darts("grand-slam", "Grand Slam of Darts", "GRAND SLAM"),
+        darts("uk-open", "UK Open", "UK OPEN"),
+        darts("players-championship-finals", "Players Championship Finals", "PC FINALS"),
+        darts("european-championship", "European Championship", "EURO CHAMPS"),
+        darts("world-masters", "World Masters", "MASTERS"),
+        darts("world-series", "World Series of Darts", "WORLD SERIES"),
+        darts("world-cup", "World Cup of Darts", "WORLD CUP")
     ]
 
     private static let motorsport: [SportsLeague] = [

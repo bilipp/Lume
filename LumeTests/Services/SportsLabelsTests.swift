@@ -209,6 +209,51 @@ struct SportsLabelsTests {
         #expect(SportsRoundLabel.localized("Round Robin") == "Round Robin")
     }
 
+    @Test func `darts rounds normalise their hyphens and name the players left`() {
+        #expect(SportsRoundLabel.localized("Quarter-Final") == "Quarterfinal")
+        #expect(SportsRoundLabel.localized("Semi-Final") == "Semifinal")
+        #expect(SportsRoundLabel.localized("Semi Final") == "Semifinal")
+        #expect(SportsRoundLabel.localized("Final") == "Final")
+        #expect(SportsRoundLabel.localized("Last 128") == "Last 128")
+        #expect(SportsRoundLabel.localized("Last 16") == "Last 16")
+        #expect(SportsRoundLabel.localized("Group Stage") == "Group Stage")
+    }
+
+    @Test func `darts has no periods, and its stoppages read as such`() {
+        let darts = fixture(leagueId: "pdc:darts/world-championship")
+        #expect(darts.sport == "darts")
+        #expect(darts.periodFamily == .none)
+        #expect(darts.isAthleteSport)
+        #expect(fixture(leagueId: "espn:tennis/atp").isAthleteSport)
+        #expect(!fixture(leagueId: "espn:soccer/eng.1").isAthleteSport)
+
+        let live = SportsFixtureStatus(state: .inProgress, typeName: "STATUS_IN_PROGRESS")
+        #expect(live.localizedLiveDetail(family: darts.periodFamily) == nil)
+        let result = SportsFixtureStatus(state: .final, typeName: "STATUS_FINAL")
+        #expect(result.phase == .final)
+        #expect(result.localizedEndingQualifier(family: darts.periodFamily) == nil)
+        let abandoned = SportsFixtureStatus(state: .postponed, typeName: "STATUS_ABANDONED")
+        #expect(abandoned.phase == .abandoned)
+        #expect(abandoned.localizedStoppage == "Abandoned")
+    }
+
+    @Test func `a darts card shows its tournament and round, and no sets line`() {
+        let team = { (id: String, last: String) in
+            SportsTeam(leagueId: "pdc:darts/players", teamId: id, name: "Test \(last)", shortName: last, abbreviation: "")
+        }
+        let match = SportsFixture(
+            id: "1", leagueId: "pdc:darts/world-championship", leagueName: "World Championship",
+            leagueAbbreviation: "WC", startDate: Date(), status: SportsFixtureStatus(state: .final),
+            home: SportsCompetitor(team: team("1", "Fernwood"), score: 3, isWinner: true),
+            away: SportsCompetitor(team: team("2", "Halvorsen"), score: 1),
+            name: "Fictional Darts Championship", round: "Last 64", scoreUnit: .sets
+        )
+        #expect(match.tournamentLine == "Fictional Darts Championship · Last 64")
+        #expect(match.setsLine == nil)
+        #expect(!match.hasSetScores)
+        #expect(match.scoreLine == "3 – 1")
+    }
+
     @Test func `a text score drops its overs parenthetical on cards`() {
         let team = SportsTeam(leagueId: "espn:cricket/8052", teamId: "1", name: "", shortName: "", abbreviation: "")
         #expect(SportsCompetitor(team: team, scoreText: "244 & 335/5 (91 ov, target 334)").displayScore == "244 & 335/5")

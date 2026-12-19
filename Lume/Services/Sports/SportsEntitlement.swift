@@ -2,8 +2,9 @@
 //  SportsEntitlement.swift
 //  Lume
 //
-//  Whether the app may call a sports provider at all: only with Lume Pro.
-//  `SportsSyncService` and every surface that leads to a sports request ask here.
+//  Whether the app may call a sports provider at all: only with Lume Pro. One
+//  check for every source (ESPN, EuroLeague, PDC); `SportsSyncService` and every
+//  surface that leads to a sports request ask here.
 //
 
 import Foundation

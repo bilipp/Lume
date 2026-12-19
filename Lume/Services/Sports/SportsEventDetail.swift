@@ -22,6 +22,15 @@ nonisolated extension SportsFixtureState {
     }
 }
 
+nonisolated extension SportsFixture {
+    /// Whether this game can have detail worth requesting: a results-only
+    /// source has it for a finished game alone.
+    var hasEventDetail: Bool {
+        let reportsLiveScores = SportsSource(id: leagueId)?.reportsLiveScores ?? true
+        return reportsLiveScores ? status.state.hasEventDetail : status.state == .final
+    }
+}
+
 nonisolated struct SportsKeyEvent: Codable, Hashable {
     /// Match clock display, e.g. "45'+2" or "12:03".
     let clock: String
@@ -91,14 +100,29 @@ nonisolated struct SportsLineup: Codable, Hashable {
     let starters: [SportsLineupPlayer]
 }
 
+/// One period of a match by its parts: a darts set's legs won by each player.
+nonisolated struct SportsPeriodScore: Codable, Hashable {
+    let home: Int
+    let away: Int
+}
+
 nonisolated struct SportsEventDetail: Codable, Hashable {
     let keyEvents: [SportsKeyEvent]
     let teamStats: [SportsTeamStat]
     let lineups: [SportsLineup]
+    /// A darts match's legs per set, in set order; `nil` for every other sport
+    /// and for a match played in legs only.
+    let periodScores: [SportsPeriodScore]?
 
-    init(keyEvents: [SportsKeyEvent] = [], teamStats: [SportsTeamStat] = [], lineups: [SportsLineup] = []) {
+    init(
+        keyEvents: [SportsKeyEvent] = [],
+        teamStats: [SportsTeamStat] = [],
+        lineups: [SportsLineup] = [],
+        periodScores: [SportsPeriodScore]? = nil
+    ) {
         self.keyEvents = keyEvents
         self.teamStats = teamStats
         self.lineups = lineups
+        self.periodScores = periodScores
     }
 }

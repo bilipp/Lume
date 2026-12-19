@@ -28,7 +28,7 @@ struct SportsCatalogTests {
 
     @Test func `the EuroLeague is the one league from its own source`() throws {
         let league = try #require(SportsCatalog.league(id: "euroleague:basketball/euroleague"))
-        #expect(SportsCatalog.leagues.filter { $0.source != .espn } == [league])
+        #expect(SportsCatalog.leagues.filter { $0.source == .euroleague } == [league])
         #expect(league.source == .euroleague)
         #expect(league.sport == "basketball")
         #expect(league.slug == "euroleague")
@@ -61,6 +61,54 @@ struct SportsCatalogTests {
         #expect(fixture.sport == "basketball")
         #expect(fixture.leagueSlug == "euroleague")
         #expect(fixture.periodFamily == .quarters)
+    }
+
+    // MARK: - Darts
+
+    @Test func `PDC league ids never change`() {
+        let ids = SportsCatalog.leagues.filter { $0.source == .pdc }.map(\.id)
+        #expect(ids == Self.frozenPDCLeagueIDs)
+    }
+
+    @Test func `darts leagues come from the PDC, PDC Players first`() throws {
+        let darts = SportsCatalog.leagues(in: .darts)
+        #expect(darts == SportsCatalog.leagues.filter { $0.source == .pdc })
+        #expect(darts.allSatisfy { $0.sport == "darts" })
+        let players = try #require(darts.first)
+        #expect(players.id == "pdc:darts/players")
+        #expect(players.name == "PDC Players")
+        #expect(players.abbreviation == "PDC")
+        #expect(SportsCatalog.league(id: "espn:darts/players") == nil)
+    }
+
+    @MainActor
+    @Test func `a darts player key resolves to the PDC Players league`() throws {
+        let leagueId = "pdc:darts/players"
+        let playerKey = SportsTeam.makeID(leagueId: leagueId, teamId: "4711")
+        #expect(playerKey == "pdc:darts/players:4711")
+        #expect(SportsSyncService.leagueId(fromTeamID: playerKey) == leagueId)
+        #expect(SportsHubView.leagueId(fromTeamKey: playerKey) == leagueId)
+        #expect(SportsSource(id: playerKey) == .pdc)
+        let league = try #require(SportsCatalog.league(id: leagueId))
+        #expect(league.listsFollowedPlayers)
+    }
+
+    @Test func `darts is never pre-followed`() {
+        let codes = ["GB", "IE", "NL", "DE", "US", "AU"]
+        for region in codes.map({ Locale.Region($0) }) + [nil] {
+            #expect(!SportsCatalog.regionPreFollows(for: region).contains { $0.hasPrefix("pdc:") })
+        }
+    }
+
+    @Test func `darts leads the browse order only in GB, IE, NL and DE`() {
+        for code in ["GB", "IE", "NL", "DE"] {
+            #expect(SportsCatalog.browseRegions(for: Locale.Region(code)).first == .darts, "\(code)")
+        }
+        for code in ["US", "AT", "ES", "AU"] {
+            #expect(SportsCatalog.browseRegions(for: Locale.Region(code)).first != .darts, "\(code)")
+        }
+        #expect(SportsCatalog.browseRegions(for: Locale.Region("DE"))[1] == .germany)
+        #expect(SportsCatalog.browseRegions(for: Locale.Region("NL"))[1] == .netherlands)
     }
 
     @Test func `catalog league ids are unique`() {
@@ -138,7 +186,7 @@ struct SportsCatalogTests {
         let sports = Set(SportsCatalog.leagues.map(\.sport))
         let expected = [
             "soccer", "football", "basketball", "hockey", "baseball", "rugby", "rugby-league",
-            "australian-football", "cricket", "tennis", "lacrosse", "racing", "mma"
+            "australian-football", "cricket", "tennis", "darts", "lacrosse", "racing", "mma"
         ]
         for sport in expected {
             #expect(sports.contains(sport), "\(sport)")
@@ -169,8 +217,9 @@ struct SportsCatalogTests {
         #expect(unitedStates.count == base.count)
 
         let britain = SportsCatalog.browseRegions(for: Locale.Region("GB"))
-        #expect(britain.first == .ukAndIreland)
-        #expect(britain[1] == .germany)
+        #expect(britain.first == .darts)
+        #expect(britain[1] == .ukAndIreland)
+        #expect(britain[2] == .germany)
 
         #expect(SportsCatalog.browseRegions(for: Locale.Region("ZZ")) == base)
         #expect(SportsCatalog.browseRegions(for: nil) == base)
@@ -178,6 +227,22 @@ struct SportsCatalogTests {
 }
 
 private extension SportsCatalogTests {
+    /// Synced in `SyncedSportsFollow`, so these never change.
+    static let frozenPDCLeagueIDs = [
+        "pdc:darts/players",
+        "pdc:darts/world-championship",
+        "pdc:darts/premier-league",
+        "pdc:darts/world-matchplay",
+        "pdc:darts/world-grand-prix",
+        "pdc:darts/grand-slam",
+        "pdc:darts/uk-open",
+        "pdc:darts/players-championship-finals",
+        "pdc:darts/european-championship",
+        "pdc:darts/world-masters",
+        "pdc:darts/world-series",
+        "pdc:darts/world-cup"
+    ]
+
     /// The shipped ESPN league ids, written out literally: follows sync by these
     /// strings, so add entries for new leagues but never edit one.
     static let frozenESPNLeagueIDs = [

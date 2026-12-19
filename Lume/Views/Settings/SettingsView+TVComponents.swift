@@ -224,10 +224,13 @@ import SwiftUI
                     TVSettingsValueRow("Last Refreshed", value: lastRefreshText)
                 }
 
-                Text("Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings come from ESPN and EuroLeague, and each game links to a channel in your playlists.")
-                    .font(.system(size: 20))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Follow leagues and teams to build your Sports Hub. Each game links to a channel in your playlists.")
+                    Text("Scores and schedules provided by \(SportsSource.creditList)")
+                }
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
             }
             .fullScreenCover(isPresented: $showManageTeams) {
                 TVManageTeamsPane()

@@ -13,19 +13,23 @@ nonisolated struct SportsProviderRouter: SportsDataProvider {
 
     private let espn: any SportsDataProvider
     private let euroleague: any SportsDataProvider
+    private let pdc: any SportsDataProvider
 
     init(
         espn: any SportsDataProvider = ESPNClient.shared,
-        euroleague: any SportsDataProvider = EuroLeagueClient.shared
+        euroleague: any SportsDataProvider = EuroLeagueClient.shared,
+        pdc: any SportsDataProvider = PDCClient.shared
     ) {
         self.espn = espn
         self.euroleague = euroleague
+        self.pdc = pdc
     }
 
     private func provider(for league: SportsLeague) -> any SportsDataProvider {
         switch league.source {
         case .espn: espn
         case .euroleague: euroleague
+        case .pdc: pdc
         }
     }
 

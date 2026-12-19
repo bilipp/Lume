@@ -15,9 +15,11 @@
 //    for every followed league whose snapshot is older than `freshness`;
 //  - the live poll (`beginLivePolling`): every 60 s while a sports surface is
 //    visible, the full refresh for any league gone stale plus the days of every
-//    live or overdue fixture whose score that refresh does not bring.
+//    live or overdue fixture whose score that refresh does not bring. Darts is
+//    results-only (`SportsSource.reportsLiveScores`): its leagues get the full
+//    refresh alone, never a day or per-match request.
 //
-//  A refresh hits ESPN or the EuroLeague API, whichever `SportsProviderRouter`
+//  A refresh hits ESPN, the EuroLeague API or the PDC's, whichever `SportsProviderRouter`
 //  picks for the league, never the IPTV provider's host, so the one-connection
 //  account cap that gates `EPGSyncService` does not apply here. The
 //  fetching runs on a utility Task; only the finished, `Sendable` snapshots cross
@@ -55,6 +57,9 @@ final class SportsSyncService {
     /// Home rail appears on every scroll past it).
     private var attempts: [String: SportsBackoff] = [:]
     private var standingsSchedule = SportsStandingsSchedule()
+    /// The followed players each `listsFollowedPlayers` league was last asked
+    /// for. Its feed changes with them, so a different set makes it stale.
+    private var playerFeeds: [String: Set<String>] = [:]
 
     /// Whether the app is foregrounded, updated from the scene-phase hook. Live
     /// polling pauses while the app is not active; coming back to the foreground
@@ -107,7 +112,7 @@ final class SportsSyncService {
     /// keeps the poll going. Beyond this the month refresh owns it; the bound
     /// keeps a fixture the provider dropped from polling forever.
     nonisolated static let overdueLookback: TimeInterval = 3 * 24 * 60 * 60
-    /// How many leagues refresh at once — ESPN and EuroLeague, not the capped provider host.
+    /// How many leagues refresh at once — the sports sources, not the capped provider host.
     private static let maxConcurrentLeagueRefreshes = 4
 
     init(
@@ -201,9 +206,9 @@ final class SportsSyncService {
         let ids = leaguesToRefresh()
         store.loadCached(leagueIds: ids)
         return ids.filter { id in
-            guard SportsCatalog.league(id: id) != nil, !Self.isFresh(store.snapshot(for: id), now: now) else {
-                return false
-            }
+            guard let league = SportsCatalog.league(id: id) else { return false }
+            if league.listsFollowedPlayers, playerFeeds[id] != followedPlayers(in: id) { return true }
+            guard !Self.isFresh(store.snapshot(for: id), now: now) else { return false }
             return attempts[id]?.allowsRetry(now: now) ?? true
         }
     }
@@ -322,7 +327,7 @@ final class SportsSyncService {
     ) async -> Bool {
         let requests = leaguesToRefresh()
             .compactMap { SportsCatalog.league(id: $0) }
-            .filter(includes)
+            .filter { $0.source.reportsLiveScores && includes($0) }
             .flatMap { league in
                 Self.pollDays(
                     fixtures: store.snapshot(for: league.id)?.fixtures ?? [],
@@ -343,6 +348,7 @@ final class SportsSyncService {
         let leagues = leagueIds.compactMap { SportsCatalog.league(id: $0) }
         for league in leagues {
             attempts[league.id, default: SportsBackoff(attemptedAt: now)].attemptedAt = now
+            if league.listsFollowedPlayers { playerFeeds[league.id] = followedPlayers(in: league.id) }
         }
         let refreshed = await withTaskGroup(of: (String, Bool).self) { group in
             var iterator = leagues.makeIterator()
@@ -400,11 +406,17 @@ final class SportsSyncService {
             }
         }
 
-        guard gotFixtures || !teamsResult.isEmpty || !standingsResult.isEmpty else { return false }
+        // An unfollowed player's matches go even when nothing new came.
+        let players = league.listsFollowedPlayers ? followedPlayers(in: league.id) : nil
+        let prunes = players.map { keys in
+            store.snapshot(for: league.id)?.fixtures.contains { !$0.involves(anyOf: keys) } == true
+        } ?? false
+        guard gotFixtures || prunes || !teamsResult.isEmpty || !standingsResult.isEmpty else { return false }
 
         await publish(for: league.id) { snapshot in
             snapshot.fetchedAt = now
             snapshot.mergeFixtures(monthFixtures)
+            if let players { snapshot.fixtures.removeAll { !$0.involves(anyOf: players) } }
             if !standingsResult.isEmpty {
                 snapshot.standings = standingsResult
                 snapshot.standingsFetchedAt = now
@@ -551,6 +563,11 @@ final class SportsSyncService {
             if seen.insert(leagueId).inserted { ids.append(leagueId) }
         }
         return ids
+    }
+
+    /// The followed team keys under `leagueId`.
+    private func followedPlayers(in leagueId: String) -> Set<String> {
+        Set(followSource.followedTeamIds.filter { Self.leagueId(fromTeamID: $0) == leagueId })
     }
 
     /// The league id embedded in a team id ("espn:soccer/ger.1:132" → "espn:soccer/ger.1").

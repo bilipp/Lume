@@ -48,7 +48,8 @@ nonisolated struct SportsFollow: Identifiable, Codable, Hashable {
 @MainActor
 @Observable
 final class SportsFollowService {
-    static let shared = SportsFollowService()
+    /// Nonisolated so `PDCClient` can read the followed players off the main actor.
+    nonisolated static let shared = SportsFollowService()
 
     /// The active profile's follows, ordered — the first few lead the Home shelf.
     private(set) var follows: [SportsFollow] = []
@@ -66,7 +67,7 @@ final class SportsFollowService {
         var teams: [String] = []
     }
 
-    init(defaults: UserDefaults = .standard) {
+    nonisolated init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
     }
 
@@ -204,14 +205,19 @@ final class SportsFollowService {
         }
         guard loaded != follows else { return }
         let gained = Set(loaded.map(\.key)).subtracting(follows.map(\.key))
+        let lost = Set(follows.map(\.key)).subtracting(loaded.map(\.key))
         follows = loaded
         publishSnapshot(loaded)
         // Follows that arrived from elsewhere — an iCloud reconcile landing
         // another device's teams, a profile switch, the first-run pre-follows —
         // need their leagues fetched now if a sports surface is showing them.
         // Otherwise the next surface to appear asks, and `HomeView.warmSports`
-        // does for a Home rail that hides itself while it has no fixtures.
-        if !gained.isEmpty {
+        // does for a Home rail that hides itself while it has no fixtures. A
+        // league that lists only followed players changes with either.
+        let feedLost = lost.contains { key in
+            SportsSyncService.leagueId(fromTeamID: key).flatMap(SportsCatalog.league(id:))?.listsFollowedPlayers == true
+        }
+        if !gained.isEmpty || feedLost {
             SportsSyncService.shared.refreshIfVisible()
         }
     }

@@ -3,7 +3,7 @@
 //  Lume
 //
 //  The parts of a card's spoken summary the iOS and tvOS fixture cards share:
-//  whether there is a score to read, and the kickoff.
+//  whether there is a score to read, the score itself, and the kickoff.
 //
 
 import Foundation
@@ -16,6 +16,18 @@ nonisolated extension SportsFixture {
             guard let side else { return false }
             if let sets = side.sets { return !sets.isEmpty }
             return side.score != nil || side.scoreText != nil
+        }
+    }
+
+    /// The score as a card reads it out: "2 to 1", or for a darts match with
+    /// what it counts, "3 to 1 in sets".
+    var spokenScore: String {
+        let home = home?.displayScore ?? "0"
+        let away = away?.displayScore ?? "0"
+        switch scoreUnit {
+        case .sets: return String(localized: "\(home) to \(away) in sets")
+        case .legs: return String(localized: "\(home) to \(away) in legs")
+        case nil: return String(localized: "\(home) to \(away)")
         }
     }
 

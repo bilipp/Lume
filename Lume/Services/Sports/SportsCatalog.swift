@@ -4,7 +4,7 @@
 //
 //  The curated, offline list of leagues the Sports Hub can follow, so the browse
 //  picker and the per-region default follows work before (or without) any network
-//  call. Sport keys are ESPN's, and so are the slugs of its leagues; display
+//  call. Sport keys are ESPN's (darts is the PDC's), and so are the slugs of its leagues; display
 //  names are shown verbatim and are not localised. The table lives in `SportsCatalog+Leagues.swift`; this file is
 //  the lookups, the browse order and the per-region defaults. Static,
 //  `nonisolated` data only.
@@ -41,7 +41,8 @@ nonisolated enum SportsCatalog {
 
     /// The browse order for a viewer in `region`: the sections closest to home
     /// (a German viewer's Bundesliga block, a US viewer's four big leagues) are
-    /// lifted to the top, the rest keep the curated order.
+    /// lifted to the top, the rest keep the curated order. Darts leads where it
+    /// is most watched, but is never pre-followed.
     static func browseRegions(for region: Locale.Region?) -> [SportsRegion] {
         guard let code = region?.identifier.uppercased(), let lifted = homeSections[code] else {
             return regionsInOrder
@@ -53,9 +54,9 @@ nonisolated enum SportsCatalog {
         var map: [String: [SportsRegion]] = [
             "US": [.americanFootball, .basketball, .baseball, .iceHockey, .americas],
             "CA": [.iceHockey, .americas, .americanFootball, .basketball],
-            "DE": [.germany], "AT": [.germany, .europe], "CH": [.germany, .europe],
-            "GB": [.ukAndIreland], "IE": [.ukAndIreland],
-            "ES": [.spain], "IT": [.italy], "FR": [.france], "NL": [.netherlands], "PT": [.portugal],
+            "DE": [.darts, .germany], "AT": [.germany, .europe], "CH": [.germany, .europe],
+            "GB": [.darts, .ukAndIreland], "IE": [.darts, .ukAndIreland],
+            "ES": [.spain], "IT": [.italy], "FR": [.france], "NL": [.darts, .netherlands], "PT": [.portugal],
             "AU": [.australianFootball, .rugby, .cricket, .restOfWorld, .basketball],
             "IN": [.cricket, .restOfWorld], "PK": [.cricket], "LK": [.cricket], "BD": [.cricket],
             "NZ": [.rugby, .restOfWorld],

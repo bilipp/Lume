@@ -276,7 +276,8 @@ nonisolated extension SportsTeam {
             logoURL: logoURL,
             darkLogoURL: darkLogoURL,
             colorHex: tint,
-            alternateColorHex: alternateColorHex
+            alternateColorHex: alternateColorHex,
+            photoURL: photoURL
         )
     }
 }
@@ -315,7 +316,8 @@ nonisolated extension SportsFixture {
             sessionKind: sessionKind,
             leagueLogoURL: leagueLogoURL,
             round: round,
-            startTimeIsTentative: startTimeIsTentative
+            startTimeIsTentative: startTimeIsTentative,
+            scoreUnit: scoreUnit
         )
     }
 }

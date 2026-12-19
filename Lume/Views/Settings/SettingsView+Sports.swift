@@ -99,7 +99,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Fixtures, live scores and standings refresh whenever you open Home or the Sports tab, and every minute while they're on screen.")
                     Text(lastRefreshText)
-                    Text("Scores and schedules provided by ESPN and EuroLeague")
+                    Text("Scores and schedules provided by \(SportsSource.creditList)")
                 }
             }
         }

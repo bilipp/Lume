@@ -88,17 +88,18 @@ struct SportsSyncGatingTests {
     ))
     private let provider = RecordingProvider()
 
-    private func service(entitlement: Entitlement) -> SportsSyncService {
+    private func service(entitlement: Entitlement, leagueId: String? = nil) -> SportsSyncService {
         let sync = SportsSyncService(
             store: store,
-            followSource: FollowedLeague(followedLeagueIds: [leagueId]),
+            followSource: FollowedLeague(followedLeagueIds: [leagueId ?? self.leagueId]),
             defaults: UserDefaults(suiteName: "sports.test." + UUID().uuidString)!
         )
         sync.configure(provider: provider, isEntitled: { entitlement.isPremium })
         return sync
     }
 
-    private func holdOverdueGame(fetchedAt: Date = Date()) {
+    private func holdOverdueGame(fetchedAt: Date = Date(), leagueId: String? = nil) {
+        let leagueId = leagueId ?? self.leagueId
         store.update(
             SportsLeagueSnapshot(
                 fetchedAt: fetchedAt,
@@ -120,8 +121,9 @@ struct SportsSyncGatingTests {
         try? await Task.sleep(for: .milliseconds(150))
     }
 
-    @Test func `without Lume Pro no trigger reaches the provider`() async {
-        let sync = service(entitlement: Entitlement(false))
+    @Test(arguments: ["espn:soccer/ger.1", "euroleague:basketball/euroleague", "pdc:darts/world-championship"])
+    func `without Lume Pro no trigger reaches the provider`(leagueId: String) async {
+        let sync = service(entitlement: Entitlement(false), leagueId: leagueId)
         sync.beginLivePolling()
         defer { sync.endLivePolling() }
 
@@ -130,7 +132,7 @@ struct SportsSyncGatingTests {
         sync.syncNow()
         sync.isForeground = false
         sync.isForeground = true
-        holdOverdueGame()
+        holdOverdueGame(leagueId: leagueId)
         await sync.pollTick()
         await settle()
 
@@ -144,6 +146,16 @@ struct SportsSyncGatingTests {
         await sync.pollTick()
 
         #expect(provider.calls.count == 1)
+    }
+
+    @Test func `with Lume Pro a darts match past its start costs no poll`() async {
+        let darts = "pdc:darts/world-championship"
+        let sync = service(entitlement: Entitlement(true), leagueId: darts)
+        holdOverdueGame(leagueId: darts)
+
+        await sync.pollTick()
+
+        #expect(provider.calls.count == 0)
     }
 
     @Test func `an entitlement arriving while a surface is visible fetches`() async {

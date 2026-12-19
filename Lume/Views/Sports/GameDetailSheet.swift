@@ -375,7 +375,9 @@ struct GameDetailSheet: View {
 
     @ViewBuilder
     private var detailTabsSection: some View {
-        if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
+        if let darts = DartsMatchSummary(detail: loader.eventDetail, fixture: fixture, hidingScores: hidesScores) {
+            DartsMatchSection(summary: darts)
+        } else if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
             GameDetailTabs(
                 detail: eventDetail,
                 fixture: fixture,
@@ -410,8 +412,14 @@ struct GameDetailSheet: View {
     }
 
     private var standingsRows: [SportsStandingRow] {
-        loader.standings(for: fixture)
+        let rows = loader.standings(for: fixture)
+        guard fixture.isDarts else { return rows }
+        return SportsStandingRow.capped(rows, limit: Self.dartsStandingsLimit, followedTeamIds: follows.followedKeys)
     }
+
+    /// The Order of Merit runs to ~250 players, each with a portrait; the full
+    /// ranking is one tap away on the league screen.
+    private static let dartsStandingsLimit = 50
 
     // MARK: - Loading
 

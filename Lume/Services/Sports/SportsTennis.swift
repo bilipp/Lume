@@ -21,9 +21,39 @@ nonisolated struct SportsSetScore: Codable, Hashable {
     }
 }
 
+/// What a darts match's score counts: sets in a sets-format event, legs
+/// otherwise.
+nonisolated enum SportsScoreUnit: String, Codable, Hashable {
+    case sets
+    case legs
+}
+
 nonisolated extension SportsLeague {
     var isTennis: Bool {
         sport == "tennis"
+    }
+
+    var isDarts: Bool {
+        Self.isDarts(sport)
+    }
+
+    static func isDarts(_ sport: String) -> Bool {
+        sport == "darts"
+    }
+
+    /// One player a side rather than a team: tennis and darts.
+    var isAthleteSport: Bool {
+        Self.isAthleteSport(sport)
+    }
+
+    static func isAthleteSport(_ sport: String) -> Bool {
+        sport == "tennis" || isDarts(sport)
+    }
+
+    /// A darts series lists no players of its own: every darts player is
+    /// followed under PDC Players, whichever series the match is in.
+    var listsPlayersElsewhere: Bool {
+        isDarts && id != PDCSeries.playersLeagueID
     }
 
     /// The tour's own singles draw — the ATP's men's, the WTA's women's — the one
@@ -38,6 +68,14 @@ nonisolated extension SportsLeague {
 }
 
 nonisolated extension SportsFixture {
+    var isAthleteSport: Bool {
+        SportsLeague.isAthleteSport(sport)
+    }
+
+    var isDarts: Bool {
+        SportsLeague.isDarts(sport)
+    }
+
     /// A tennis match set by set from the first-listed player's side, tiebreaks
     /// in brackets: "6-4 6-7(5) 7-5". `nil` for other sports and before play.
     var setsLine: String? {
@@ -50,10 +88,10 @@ nonisolated extension SportsFixture {
         }.joined(separator: " ")
     }
 
-    /// The tournament and its stage for a tennis match — "China Open ·
-    /// Quarterfinal" — which the tour name alone doesn't say.
+    /// The tournament and its stage for a tennis or darts match — "China Open ·
+    /// Quarterfinal" — which the tour or series name alone doesn't say.
     var tournamentLine: String? {
-        guard sport == "tennis", let name else { return nil }
+        guard isAthleteSport, let name else { return nil }
         guard let round else { return name }
         return "\(name) · \(SportsRoundLabel.localized(round))"
     }
@@ -62,13 +100,19 @@ nonisolated extension SportsFixture {
 // MARK: - Tournament rounds
 
 nonisolated enum SportsRoundLabel {
-    /// ESPN's English round names ("Round 2", "Quarterfinal"), localised; an
-    /// unknown name is shown as sent.
+    /// ESPN's and the PDC's English round names ("Round 2", "Quarterfinal",
+    /// "Quarter-Final", "Last 64"), localised; an unknown name is shown as sent.
     static func localized(_ round: String) -> String {
         let lower = round.lowercased()
-        if let fixed = fixedRounds[lower] { return String(localized: fixed) }
+            .replacingOccurrences(of: "-", with: " ")
+            .split(separator: " ")
+            .joined(separator: " ")
+        if let fixed = fixedRounds[lower.replacingOccurrences(of: " ", with: "")] { return String(localized: fixed) }
         if lower.hasPrefix("round "), let number = Int(lower.dropFirst("round ".count)) {
             return String(localized: "Round \(number)")
+        }
+        if lower.hasPrefix("last "), let number = Int(lower.dropFirst("last ".count)) {
+            return String(localized: "Last \(number)")
         }
         return round
     }

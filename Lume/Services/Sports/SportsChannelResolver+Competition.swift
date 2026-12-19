@@ -51,8 +51,12 @@ nonisolated extension SportsChannelResolver {
 /// Words naming a whole competition in a guide headline, for the leagues whose
 /// broadcasts cover it as one block rather than match by match.
 nonisolated enum SportsCompetitionMatcher {
+    /// Every darts phrase names darts or the PDC: "Premier League" alone is
+    /// football's, and a darts block's other words ("World Championship",
+    /// "Grand Slam") are other sports' too.
     static func phrases(leagueId: String) -> [String] {
-        switch leagueId {
+        if SportsMatcher.isDarts(leagueId) { return SportsMatcher.dartsWords }
+        return switch leagueId {
         case SportsLeague.makeID(sport: "tennis", slug: "atp"): ["atp", "atp tour", "atp masters"]
         case SportsLeague.makeID(sport: "tennis", slug: "wta"): ["wta", "wta tour"]
         default: []

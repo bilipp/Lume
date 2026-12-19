@@ -39,11 +39,17 @@ private actor RecordingProvider: SportsDataProvider {
 }
 
 struct SportsProviderRouterTests {
-    @Test(arguments: [SportsSource.espn, .euroleague])
+    static let darts = SportsLeague(
+        source: .pdc, sport: "darts", slug: "world-championship",
+        name: "World Championship", abbreviation: "WC", region: .darts
+    )
+
+    @Test(arguments: [SportsSource.espn, .euroleague, .pdc])
     func `every request goes to the league's own source only`(source: SportsSource) async throws {
         let espn = RecordingProvider()
         let euroleague = RecordingProvider()
-        let router = SportsProviderRouter(espn: espn, euroleague: euroleague)
+        let pdc = RecordingProvider()
+        let router = SportsProviderRouter(espn: espn, euroleague: euroleague, pdc: pdc)
         let league = SportsLeague(
             source: source,
             sport: "basketball",
@@ -68,6 +74,7 @@ struct SportsProviderRouterTests {
         ]
         #expect(await espn.calls == (source == .espn ? expected : []))
         #expect(await euroleague.calls == (source == .euroleague ? expected : []))
+        #expect(await pdc.calls == (source == .pdc ? expected : []))
     }
 
     @Test func `the router answers with the day zone of the league's client`() throws {
@@ -77,6 +84,7 @@ struct SportsProviderRouterTests {
 
         #expect(router.dayTimeZone(for: nba).identifier == "America/New_York")
         #expect(router.dayTimeZone(for: euroleague) == .autoupdatingCurrent)
+        #expect(router.dayTimeZone(for: Self.darts).identifier == "Europe/London")
     }
 
     @Test func `the router says whose month requests carry live scores`() throws {
@@ -86,5 +94,6 @@ struct SportsProviderRouterTests {
 
         #expect(router.monthFixturesIncludeLiveScores(for: nba))
         #expect(!router.monthFixturesIncludeLiveScores(for: euroleague))
+        #expect(router.monthFixturesIncludeLiveScores(for: Self.darts))
     }
 }

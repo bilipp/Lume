@@ -50,8 +50,9 @@ final class GameDetailLoader {
     /// Runs again whenever the game changes state or Lume Pro resolves. A failed or
     /// superseded request keeps the detail already on screen.
     func loadEventDetail(for fixture: SportsFixture, provider: any SportsDataProvider) async {
-        isLoadingDetail = SportsEntitlement.allowsRequests && fixture.status.state.hasEventDetail
-        guard isLoadingDetail, let league = SportsCatalog.league(id: fixture.leagueId) else { return }
+        let league = SportsCatalog.league(id: fixture.leagueId)
+        isLoadingDetail = SportsEntitlement.allowsRequests && fixture.hasEventDetail
+        guard isLoadingDetail, let league else { return }
         let detail = try? await provider.eventDetail(league: league, eventId: fixture.eventId)
         guard !Task.isCancelled else { return }
         isLoadingDetail = false

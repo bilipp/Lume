@@ -86,9 +86,12 @@ nonisolated extension SportsLeagueSnapshot {
 
 nonisolated extension SportsFixture {
     /// Whether this copy puts the event at an earlier stage than `held` does. A
-    /// postponement or a new kickoff is news, so neither counts.
+    /// postponement or a new kickoff is news, so neither counts — except against
+    /// a result from a results-only source, whose result replaces the estimated
+    /// start with the actual one, so a lagging copy differs in its start too.
     func isOutdated(comparedTo held: SportsFixture) -> Bool {
-        guard startDate == held.startDate else { return false }
+        let reportsLiveScores = SportsSource(id: leagueId)?.reportsLiveScores ?? true
+        guard startDate == held.startDate || (!reportsLiveScores && held.status.state == .final) else { return false }
         return switch (held.status.state, status.state) {
         case (.final, .inProgress), (.final, .scheduled):
             true

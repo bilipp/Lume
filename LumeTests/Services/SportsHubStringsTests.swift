@@ -54,9 +54,7 @@ struct SportsHubStringsTests {
         "Follow %@",
         "Follow Your Teams",
         "Follow leagues and teams below to build your Sports Hub.",
-        "Follow leagues and teams to build your Sports Hub.",
-        "Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings "
-            + "come from ESPN and EuroLeague, and each game links to a channel in your playlists.",
+        "Follow leagues and teams to build your Sports Hub. Each game links to a channel in your playlists.",
         "Follow leagues and teams to see fixtures, live scores and standings here.",
         "Follow your leagues and teams — fixtures, live scores, standings and one tap to the "
             + "channel that's carrying the game.",
@@ -118,7 +116,7 @@ struct SportsHubStringsTests {
         "Refresh Now",
         "Refreshing…",
         "Scope",
-        "Scores and schedules provided by ESPN and EuroLeague",
+        "Scores and schedules provided by %@",
         "Scores unavailable — showing your saved data.",
         "Search every league",
         "See All",
@@ -145,7 +143,31 @@ struct SportsHubStringsTests {
         "Unlock Sports Hub",
         "Updating guide…",
         "Yesterday",
-        "★ My Teams"
+        "★ My Teams",
+        "Darts",
+        "Players",
+        "No Players",
+        "Loading players…",
+        "This league's players aren't available right now.",
+        "Follow darts players under PDC Players.",
+        "Last %lld",
+        "%@ to %@ in sets",
+        "%@ to %@ in legs",
+        "Set %lld",
+        "%@, set %lld",
+        "%lld legs",
+        "Legs per Set",
+        "Match Stats",
+        "3-dart average",
+        "180s",
+        "Checkout %",
+        "Highest checkout",
+        "Prize Money",
+        "Prize money %@",
+        "England",
+        "Scotland",
+        "Wales",
+        "Northern Ireland"
     ]
 
     @Test func `sports literals resolve to A non empty string`() {

@@ -69,6 +69,40 @@ struct StandingsLayoutTests {
         #expect(layout.columns == [.points])
     }
 
+    private func player(_ id: String, prizeMoney: Int? = nil, points: Int? = nil) -> SportsStandingRow {
+        SportsStandingRow(
+            id: id, kind: .player, teamId: id, name: "Player \(id)", rank: Int(id) ?? 1, points: points,
+            extra: prizeMoney.map { [SportsStandingRow.prizeMoneyKey: String($0)] } ?? [:]
+        )
+    }
+
+    @Test func `the darts Order of Merit ranks on prize money, never points`() {
+        let rows = [player("1", prizeMoney: 1_250_000), player("2", prizeMoney: 980_500)]
+        let layout = StandingsLayout(rows: rows, sport: "darts")
+        #expect(layout.isChampionship)
+        #expect(layout.columns == [.prizeMoney])
+        #expect(!layout.columns.contains(.points))
+    }
+
+    @Test func `the Premier League darts table ranks on points`() {
+        let layout = StandingsLayout(rows: [player("1", points: 24), player("2", points: 18)], sport: "darts")
+        #expect(layout.columns == [.points])
+    }
+
+    @Test func `prize money reads as whole pounds sterling`() {
+        let formatted = SportsStandingRow.formattedPrizeMoney(1_250_000)
+        #expect(formatted.contains("£"))
+        #expect(formatted.filter(\.isNumber) == "1250000")
+    }
+
+    @Test func `a long ranking is cut to its top rows but keeps followed players`() {
+        let rows = (1 ... 40).map { player("\($0)", prizeMoney: 1000 - $0) }
+        let followed: Set = ["pdc:darts/players:37"]
+        let capped = SportsStandingRow.capped(rows, limit: 32, followedTeamIds: followed)
+        #expect(capped.map(\.id) == (1 ... 32).map(String.init) + ["37"])
+        #expect(SportsStandingRow.capped(Array(rows.prefix(10)), limit: 32, followedTeamIds: followed).count == 10)
+    }
+
     @Test func `win fraction reads both provider spellings and else counts the games`() throws {
         #expect(try abs(#require(row(winPercent: "76.5%").winFraction) - 0.765) < 0.0001)
         #expect(row(winPercent: ".179").winFraction == 0.179)

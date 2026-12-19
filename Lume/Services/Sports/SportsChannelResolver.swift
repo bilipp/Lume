@@ -103,6 +103,7 @@ nonisolated enum SportsChannelResolver {
         let summary: ResolvedStreamSummary
         let playlistID: UUID
         let nameHaystack: String
+        let namesDarts: Bool
         /// `SportsChannelPicks.channelKey`, folded once here rather than per
         /// fixture.
         let key: String
@@ -229,6 +230,7 @@ nonisolated enum SportsChannelResolver {
         var channelIds: Set<String> = []
         for stream in streams {
             guard let playlistID = UUID(uuidString: String(stream.id.prefix(36))) else { continue }
+            let haystack = SportsMatcher.normalize(stream.name)
             channels.append(Channel(
                 summary: ResolvedStreamSummary(
                     id: stream.id,
@@ -237,7 +239,8 @@ nonisolated enum SportsChannelResolver {
                     epgChannelId: stream.epgChannelId
                 ),
                 playlistID: playlistID,
-                nameHaystack: SportsMatcher.normalize(stream.name),
+                nameHaystack: haystack,
+                namesDarts: SportsMatcher.mentionsDarts(haystack),
                 key: SportsChannelPicks.channelKey(epgChannelId: stream.epgChannelId, name: stream.name)
             ))
             if let cid = stream.epgChannelId, !cid.isEmpty { channelIds.insert(cid) }
@@ -253,6 +256,7 @@ nonisolated enum SportsChannelResolver {
         let normalizedTitle: String
         let normalizedSubtitle: String
         let normalizedDescription: String
+        let mentionsDarts: Bool
         let start: Date
         let end: Date
     }
@@ -278,13 +282,15 @@ nonisolated enum SportsChannelResolver {
         }
         var guide: [String: [NormalizedCandidate]] = [:]
         for listing in listings {
+            let title = SportsMatcher.normalize(listing.title)
+            let subtitle = SportsMatcher.normalize(listing.subtitle ?? "")
+            let description = SportsMatcher.normalize(String(listing.listingDescription.prefix(descriptionScanLength)))
             guide[listing.channelId, default: []].append(NormalizedCandidate(
                 title: listing.title,
-                normalizedTitle: SportsMatcher.normalize(listing.title),
-                normalizedSubtitle: SportsMatcher.normalize(listing.subtitle ?? ""),
-                normalizedDescription: SportsMatcher.normalize(
-                    String(listing.listingDescription.prefix(descriptionScanLength))
-                ),
+                normalizedTitle: title,
+                normalizedSubtitle: subtitle,
+                normalizedDescription: description,
+                mentionsDarts: SportsMatcher.mentionsDarts(title + subtitle + description),
                 start: listing.start,
                 end: listing.end
             ))
@@ -382,10 +388,14 @@ nonisolated enum SportsChannelResolver {
             SportsChannelPicks.compositeKey(competitionKey: context.competitionKey, channelKey: channel.key)
         ] != nil
 
+        let needsDartsMention = SportsMatcher.isDarts(context.competitionKey)
+            && !channel.namesDarts
         let epg = channel.summary.epgChannelId
             .flatMap { guide[$0] }
+            .map { needsDartsMention ? $0.filter(\.mentionsDarts) : $0 }
             .flatMap { bestEPGHit(in: $0, homeTokens: homeTokens, awayTokens: awayTokens, kickoff: context.kickoff) }
-        let nameMatched = teamPresent(homeTokens, in: channel.nameHaystack)
+        let nameMatched = !needsDartsMention
+            && teamPresent(homeTokens, in: channel.nameHaystack)
             && teamPresent(awayTokens, in: channel.nameHaystack)
 
         let source: ResolvedChannelSource

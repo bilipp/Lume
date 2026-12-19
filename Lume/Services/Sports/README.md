@@ -1,8 +1,8 @@
 # Sports
 
 The Sports Hub (#34): followed leagues' and teams' fixtures, live scores,
-standings and game detail from ESPN and, for the EuroLeague, the league's own
-API, each fixture resolved to a channel already in the viewer's own playlists via
+standings and game detail from ESPN and, for the EuroLeague and darts, the
+EuroLeague's and the PDC's own APIs, each fixture resolved to a channel already in the viewer's own playlists via
 the EPG so one tap starts playback.
 
 Sports is a **Lume Pro** feature (`PremiumFeature.sportsHub`) and ships behind
@@ -17,9 +17,10 @@ Services/Sports/
 ├── SportsModels.swift        Value types: SportsFixture / Competitor / Team /
 │                             League / StandingRow / F1 sessions
 ├── SportsEventDetail.swift   Game-detail value types: key events, stats, lineups
-├── SportsTennis.swift        Set scores, the tour's singles draw, round labels
+├── SportsTennis.swift        Set scores, the tour's singles draw, round labels;
+│                             which sports are athlete sports (tennis, darts)
 ├── SportsDataProvider.swift  The source-agnostic protocol (below)
-├── SportsHTTP.swift          The JSON fetch both clients share: one retry, nil on failure
+├── SportsHTTP.swift          The JSON fetch every client shares: one retry, nil on failure
 ├── SportsProviderRouter.swift  The default provider: picks the client by league.source
 ├── ESPNClient.swift          v1 provider — ESPN's keyless site/web API
 ├── ESPNClient+Tennis.swift   Tennis's tournament/draw shape and the rankings
@@ -27,8 +28,11 @@ Services/Sports/
 ├── EuroLeagueClient.swift    EuroLeague provider and its season cache (below)
 ├── EuroLeagueLiveScores.swift  Live scores of games under way, one by one
 ├── EuroLeagueDTOs.swift      All-optional Codable DTOs for the EuroLeague JSON
+├── PDCClient.swift           Darts provider, its month cache and series table (below)
+├── PDCClient+Detail.swift    Order of Merit, Premier League table, Tour Card holders, timeline
+├── PDCDTOs.swift             All-optional Codable JSON:API DTOs for the PDC feeds
 ├── SportsCatalog.swift       League lookups, browse order, per-region defaults
-├── SportsCatalog+Leagues.swift  The curated table itself (~160 leagues, 23 sections)
+├── SportsCatalog+Leagues.swift  The curated table itself (~170 leagues, 25 sections)
 ├── SportsCacheStore.swift    On-disk JSON snapshot per league (below)
 ├── SportsCrestTint.swift     Fallback team colour read off the crest (below)
 ├── SportsStore.swift         @MainActor @Observable — what the UI reads
@@ -41,7 +45,7 @@ Services/Sports/
 ├── SportsMatcher.swift       Pure team-token matching (+ SportsTeamAliases.json)
 ├── SportsChannelResolver.swift  Fixture → channel resolve (below)
 ├── SportsChannelResolver+Racing.swift  Race sessions: series + session words
-├── SportsChannelResolver+Competition.swift  Tour-wide blocks (tennis)
+├── SportsChannelResolver+Competition.swift  Tour-wide blocks (tennis, darts)
 └── SportsChannelPicks.swift  Device-local remembered channel picks
 ```
 
@@ -72,11 +76,12 @@ func standings(league:)      async throws -> [SportsStandingRow]
 func eventDetail(league:eventId:) async throws -> SportsEventDetail?
 ```
 
-There are two conformers behind `SportsProviderRouter`, the default everywhere,
-which hands each league to the client of its `SportsLeague.source`: `ESPNClient`
-or `EuroLeagueClient`. The source is also the prefix of every league and team id
-(`espn:basketball/nba`, `euroleague:basketball/euroleague`), and follows sync
-those ids, so they never change. Neither API needs a key or an `.env` secret.
+There are three conformers behind `SportsProviderRouter`, the default everywhere,
+which hands each league to the client of its `SportsLeague.source`: `ESPNClient`,
+`EuroLeagueClient` or `PDCClient`. The source is also the prefix of every league
+and team id (`espn:basketball/nba`, `euroleague:basketball/euroleague`,
+`pdc:darts/world-championship`), and follows sync those ids, so they never
+change. No API needs a key or an `.env` secret.
 Every request degrades to an empty result plus a `Logger.network` warning on a
 non-2xx or a decode failure, so one bad league can't abort a multi-league refresh
 — the resilience is the client's job, not the caller's.
@@ -132,6 +137,78 @@ only with points on the board and 40 minutes played.
 A game's detail has the score and team stats only. Club names are the API's
 sponsor-free `abbreviatedName`, with a few overrides in the client.
 
+## PDC (darts)
+
+`PDCClient` reads the undocumented, keyless JSON:API behind the PDC website. It
+sends a plain `Accept: application/json`, no browser User-Agent. Every answer is
+`{data: [{type, id, attributes}], meta.totalCount, links.next}`; ids arrive as
+strings and scores may be `null`. Paging is `page.size` (at most 1000) plus
+`page.number`; filters are `filter=field:op:value` (`eq`, `in`, `gte`, `lte`),
+repeated filters AND, and `sort=` is ignored.
+
+| Data | Endpoint | Asked for |
+|---|---|---|
+| Fixtures | `fixtures.darts.web.gc.pdcservices.co.uk/v2?page.size=1000&filter=startDate:gte:…&filter=startDate:lte:…` | One calendar month, paged while `meta.totalCount` says there is more |
+| Match detail | `fixtures…/v2/{id}/timeline` | Only on the game page of a finished match |
+| Order of Merit | `rankings.darts.web.gc.pdcservices.co.uk/v2/2YEAR?page.size=250` | PDC Players standings; the value is prize money in GBP |
+| Premier League table | `rankings…/v2/PL-{year}` | Premier League standings (points only); last year's until this year's has entries |
+| Players | `participants.darts.web.gc.pdcservices.co.uk/v2/?page.size=250&filter=isCurrentTourCardHolder:eq:1` | The followable players (~128 Tour Card holders) |
+| Images | `images.gc.pdcservices.co.uk/fit-in/200x200/{file}` | Photos and logos, always resized: the originals run to megabytes |
+
+**Times are UK wall clock with no zone.** `startDate` (`YYYY-MM-DD`) and
+`startTime` (`HH:mm:ss`) are converted from `Europe/London`, which is also
+`dayTimeZone(for:)`, so BST and GMT days both cut right. Before play the time
+is an estimate that moves during a session; after play it is the actual start.
+A match without a time sits at the start of its day as tentative.
+
+One download per month serves every darts league (`PDCMonthCache`): it is held
+for four minutes, under `SportsSyncService.freshness`, so each full refresh sees
+new results while one refresh's leagues share a single request. Callers arriving
+during a download wait for it; a failure is never cached as an empty month, and
+that month is not asked again for a minute. A 429 is never retried
+(`SportsHTTP`). An empty month is `[]`, so `SportsRefreshBackoff` applies.
+
+| Feed `status` | Shown as |
+|---|---|
+| `Fixture` | Scheduled |
+| `Live` | In progress (the feed has never been seen sending it) |
+| `Result` | Final |
+| `Postponed` | Postponed |
+| `Abandoned` | Called off (`STATUS_ABANDONED`), not final |
+
+**Results only.** Polled every two minutes through a World Championship session
+(2026-12-18), the feed never reported `Live`: a match goes from `Fixture 0-0`
+straight to `Result` when it ends, and the timeline stays empty during play. So
+darts has no live poll, no live-score store and no per-match request on refresh
+(`SportsSource.reportsLiveScores` is `false`).
+
+The score is sets for a sets-format stage, else legs (`SportsFixture.scoreUnit`);
+the card never shows legs per set, which only the timeline has. A draw not yet
+made (`N/A vs N/A`, or either side unknown) is hidden until both players are
+known. A World Cup of Darts side is a country's pair and is shown as the country.
+
+Leagues are `pdc:darts/<slug>`, one per TV series, by `tournamentTypeID`
+(`PDCSeries.slugsByType`; the slugs are synced, never rename them):
+
+| Slug | Types |
+|---|---|
+| `world-championship` | 1 |
+| `premier-league` | 3 (league nights), 54 (finals) |
+| `world-matchplay` | 15 |
+| `world-grand-prix` | 6 |
+| `grand-slam` | 9 |
+| `uk-open` | 4 |
+| `players-championship-finals` | 30 |
+| `european-championship` | 7 |
+| `world-masters` | 19 |
+| `world-series` | 18 (every World Series event) |
+| `world-cup` | 17 |
+| `players` (PDC Players) | Followed players only: all of the above plus floor events 29 (Players Championship) and 14 (European Tour) |
+
+A player is followed as `pdc:darts/players:<participantID>` (kind `team`). Every
+other type (qualifiers, Challenge and Development Tour, Women's Series, Q-School,
+Youth…) is never shown.
+
 ## When requests are allowed
 
 - **Without Lume Pro, never.** `SportsEntitlement.allowsRequests` is the one check.
@@ -149,6 +226,12 @@ sponsor-free `abbreviatedName`, with a few overrides in the client.
 - A game's detail is requested only once the game is live or final
   (`SportsFixtureState.hasEventDetail`), including one that starts while its sheet
   is open. League and team views read the disk cache before asking.
+- **Darts is results-only.** The PDC feed never reports a match as live: it goes
+  from `Fixture` to `Result` when the match ends. `SportsSource.reportsLiveScores`
+  is `false` for `.pdc`, so the live poll never asks for a darts day, a refresh
+  never asks for a single match, and the game page asks for the timeline only of
+  a finished match (`SportsFixture.hasEventDetail`). The 5-minute `freshness` picks up
+  results and moved start times; an empty month backs off like any other league.
 
 The next section has the intervals. `SportsRequestEconomyTests` and
 `SportsSyncGatingTests` count requests against a recording provider, so a change
@@ -184,7 +267,9 @@ re-fetches, for each league holding a live or overdue game, only those games'
 days, one request per provider day. The day poll leaves
 `fetchedAt` alone, so it never postpones a league's full refresh. Neither refresh
 moves a fixture backwards (final to live, live to scheduled) unless its kickoff
-changed or it was postponed, so a lagging source can't undo a result. A live copy
+changed or it was postponed, so a lagging source can't undo a result. A darts
+result also replaces the estimated start with the actual one, so against a held
+result from a results-only source a copy with another start is no news either. A live copy
 without a score keeps the cached live score, period and clock, which is what
 carries a EuroLeague score over a relaunch when `Header` fails. A league that
 answers empty — ESPN's shape for both a failure and an off-season league — stays
@@ -215,6 +300,36 @@ Tennis channels mostly air a tour-wide block for hours ("Live ATP & WTA: Die
 Topspiele des Tages"), so a match with a real time slot also picks up any
 programme naming its tour that is on air at its start, as the lowest tier
 (`epgCompetition`), ranked by the tournament name ("Chengdu") in the headline.
+
+## Darts follows
+
+Darts has one league per PDC TV series plus **PDC Players** (`pdc:darts/players`),
+the only league players are followed under: every darts competitor, whatever
+series the match is in, is a team of that league, so a player is one synced key
+(`pdc:darts/players:<participantID>`, kind `team`) everywhere. Its feed is the
+followed players' matches across the TV series and the floor events (Players
+Championship, European Tour), which appear nowhere else; following the league
+alone, with no players, shows nothing. Because that feed changes with the
+follows (`SportsLeague.listsFollowedPlayers`), `SportsSyncService` treats it as
+stale whenever the followed players differ from those of its last pass, and
+drops an unfollowed player's matches from the snapshot. Darts is never
+pre-followed; the Darts section leads the browse order in GB, IE, NL and DE.
+
+Darts players are matched on their surname, like tennis players, but only in a
+programme or on a channel that mentions darts or the PDC. Darts guides mostly
+name the session, not the match, so any programme naming darts or the PDC that
+is on air at a match's start is offered as `epgCompetition`. Every darts phrase
+contains "darts" or "pdc", so football's "Premier League" never matches the
+darts one. `SportsFixture.scoreUnit` says whether the score counts sets or legs
+(read off the stage, else the series: the World Championship and the World Grand
+Prix are played in sets); the card's spoken summary says it.
+
+A finished darts match's game page shows `DartsMatchSection` (legs per set, then
+each player's 3-dart average, 180s, checkout % and highest checkout) in place of
+the Timeline / Stats / Lineup tabs; with scores hidden it shows nothing. The
+Order of Merit ranks on prize money (`StandingsColumn.prizeMoney`, GBP without
+pence), the Premier League table on points. tvOS has no league page, so its
+game page cuts a table to the top 32 plus any followed player below.
 
 ## Team colours and the crest fallback
 
@@ -266,7 +381,7 @@ match `score`, then on proximity to kickoff:
 | 2 | `epgSingleField` | The EPG programme names both teams, but split across the title and sub-title. |
 | 3 | `epgDescription` | Both teams appear only in the programme's description — a multi-game conference whose title says nothing about this fixture. |
 | 4 | `channelName` | No EPG match; the channel's own name names both teams (`"DAZN 5 | Bayern vs Dortmund"`). |
-| 5 | `epgCompetition` | A tour-wide block on air at the start that names no match (`"Live ATP & WTA: Die Topspiele des Tages"`) — tennis only, see `SportsChannelResolver+Competition`. Never confident: the block may not show this match. |
+| 5 | `epgCompetition` | A tour-wide block on air at the start that names no match (`"Live ATP & WTA: Die Topspiele des Tages"`) — tennis and darts, see `SportsChannelResolver+Competition`. Never confident: the block may not show this match. |
 
 A team is "present" when any distinctive token from `SportsMatcher.tokens(for:)`
 (aliases from the bundled `SportsTeamAliases.json`) appears as a whole word in a
@@ -302,17 +417,22 @@ one-tap playback (a play glyph); otherwise the card opens a channel picker.
 For a EuroLeague game, `SportsMatcher.allowsOneTap` also withholds it from a
 programme that looks like football, or that names the clubs only in its
 description, unless the programme or channel names basketball.
+A darts match is never confident: the card always opens the picker.
 
 ## Adding another provider
 
 1. Write a `nonisolated struct` conforming to `SportsDataProvider`, mapping the
    source's JSON to the shared value types in `SportsModels.swift` through
    all-optional DTOs (see `ESPNDTOs.swift`) — degrade to `[]`/`nil` on failure,
-   never throw across a whole refresh.
+   never throw across a whole refresh, never retry a 429 and never cache a
+   failure as empty. Check the API for live scores before building a live
+   poll: the PDC's has none.
 2. Encode the league id as `"{source}:{sport}/{slug}"` so snapshots, follows and
    picks stay namespaced per source. Add its leagues to `SportsCatalog`.
-3. Add a `SportsSource` case and route it in `SportsProviderRouter`, the default
-   provider of `SportsSyncService` and the detail views. Nothing in the hub, the
+3. Add a `SportsSource` case (with its `reportsLiveScores` and `creditName`) and
+   route it in `SportsProviderRouter`, the default provider of
+   `SportsSyncService` and the detail views. `SportsEntitlement` gates it like
+   the others; add the name to the Settings credit through `creditName`. Nothing in the hub, the
    store, the resolver or the views touches a client directly, so no UI changes
    are needed.
 4. Team/league/venue names from any provider are shown **verbatim** and are not

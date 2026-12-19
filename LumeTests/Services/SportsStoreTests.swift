@@ -223,6 +223,34 @@ struct SportsStoreTests {
         #expect(result?.startDate == day(2026, 9, 19, hour: 20))
     }
 
+    @Test func `a darts result stays when a lagging copy brings back its estimated start`() {
+        func match(_ state: SportsFixtureState, hour: Int) -> SportsFixture {
+            SportsFixture(
+                id: "1", leagueId: "pdc:darts/world-championship", leagueName: "L", leagueAbbreviation: "L",
+                startDate: day(2026, 12, 18, hour: hour), status: SportsFixtureStatus(state: state)
+            )
+        }
+        #expect(merged(match(.final, hour: 20), with: match(.scheduled, hour: 19)) == match(.final, hour: 20))
+        #expect(merged(match(.scheduled, hour: 19), with: match(.scheduled, hour: 20)) == match(.scheduled, hour: 20))
+        #expect(merged(match(.scheduled, hour: 19), with: match(.final, hour: 20)) == match(.final, hour: 20))
+        #expect(merged(match(.final, hour: 20), with: match(.postponed, hour: 19)) == match(.postponed, hour: 19))
+    }
+
+    @Test func `a darts snapshot round-trips and an unreadable one is a cache miss`() throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let cache = SportsCacheStore(directory: dir)
+        let leagueId = "pdc:darts/players"
+        let snapshot = SportsLeagueSnapshot(
+            fetchedAt: day(2026, 12, 18),
+            fixtures: [fixture(id: "1", leagueId: leagueId, start: day(2026, 12, 18))]
+        )
+        cache.save(snapshot, for: leagueId)
+        #expect(cache.load(leagueId: leagueId) == snapshot)
+
+        try Data(#"{"fetchedAt": "yesterday"}"#.utf8).write(to: dir.appendingPathComponent("pdc_darts_players.json"))
+        #expect(cache.load(leagueId: leagueId) == nil)
+    }
+
     @Test func `a race weekend is scheduled again between sessions`() {
         func weekend(_ state: SportsFixtureState) -> SportsFixture {
             SportsFixture(
