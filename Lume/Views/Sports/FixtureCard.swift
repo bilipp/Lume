@@ -187,7 +187,7 @@ struct FixtureCard: View {
 
     private func teamRow(_ competitor: SportsCompetitor) -> some View {
         HStack(spacing: 8) {
-            TeamCrest(team: competitor.team, size: 22)
+            SportsPlayerPhoto(team: competitor.team, size: 22)
             Text(competitor.team.name)
                 .font(.subheadline)
                 .fontWeight(rowWeight(competitor))
@@ -319,7 +319,7 @@ struct FixtureCard: View {
     }
 
     private var scoreSpokenLine: String {
-        fixture.setsLine ?? String(localized: "\(fixture.home?.displayScore ?? "0") to \(fixture.away?.displayScore ?? "0")")
+        fixture.setsLine ?? fixture.spokenScore
     }
 
     // MARK: - Context menu

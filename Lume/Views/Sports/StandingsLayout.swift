@@ -17,6 +17,8 @@ nonisolated enum StandingsColumn: Hashable {
     case difference
     case points
     case winPercentage
+    /// A darts Order of Merit ranks on prize money, never on points.
+    case prizeMoney
 }
 
 nonisolated struct StandingsLayout: Equatable {
@@ -35,7 +37,7 @@ nonisolated struct StandingsLayout: Equatable {
         countsPointDifference = sport == "basketball"
         isChampionship = !rows.isEmpty && rows.allSatisfy { $0.kind != .team }
         guard !isChampionship else {
-            columns = [.points]
+            columns = rows.contains { $0.prizeMoney != nil } ? [.prizeMoney] : [.points]
             return
         }
         guard sport != "soccer" else {
@@ -70,5 +72,19 @@ nonisolated extension SportsStandingRow {
         let games = wins + losses + draws
         guard games > 0 else { return nil }
         return (Double(wins) + Double(draws) / 2) / Double(games)
+    }
+}
+
+nonisolated extension SportsStandingRow {
+    /// A long ranking cut to its top `limit` rows, keeping any followed row
+    /// below the cut so a followed player never drops out of the table.
+    static func capped(_ rows: [SportsStandingRow], limit: Int, followedTeamIds: Set<String>) -> [SportsStandingRow] {
+        guard rows.count > limit else { return rows }
+        return Array(rows.prefix(limit)) + rows.dropFirst(limit).filter { followedTeamIds.containsFollowedTeam(for: $0) }
+    }
+
+    /// Prize money as pounds sterling without pence: "£2,947,500".
+    static func formattedPrizeMoney(_ pounds: Int) -> String {
+        pounds.formatted(.currency(code: "GBP").precision(.fractionLength(0)))
     }
 }

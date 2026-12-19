@@ -44,7 +44,7 @@
                 if let sessionKind { parts.append(String(localized: sessionKind.displayName)) }
                 parts.append(eventTitle)
             }
-            let score = String(localized: "\(home?.displayScore ?? "0") to \(away?.displayScore ?? "0")")
+            let score = spokenScore
             switch status.state {
             case .scheduled:
                 parts.append(spokenKickoff(showsDate: headlineIsOnAnotherDay || !headlineIsToday))
@@ -137,13 +137,14 @@
             .frame(minHeight: 26)
         }
 
-        /// A team's crest; a tennis player's flag with their name under it, since
-        /// two players from one country would otherwise look alike.
+        /// A team's crest; a tennis or darts player's flag (a darts player's
+        /// portrait when known) with their name under it, since two players
+        /// from one country would otherwise look alike.
         @ViewBuilder
         private func side(_ competitor: SportsCompetitor) -> some View {
-            if fixture.hasSetScores {
+            if fixture.isAthleteSport || fixture.hasSetScores {
                 VStack(spacing: 8) {
-                    TeamCrest(team: competitor.team, size: 60)
+                    SportsPlayerPhoto(team: competitor.team, size: 60)
                     Text(verbatim: competitor.team.shortName)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)

@@ -11,9 +11,10 @@ import SwiftData
 /// them in.
 ///
 /// `key` is prefixed with its `SportsSource` and identifies the followed thing
-/// across devices: `"espn:soccer/ger.1"` or `"euroleague:basketball/euroleague"`
-/// for a league, `"espn:soccer/ger.1:132"` or
-/// `"euroleague:basketball/euroleague:BAR"` for a team. Synced, so never renamed.
+/// across devices: `"espn:soccer/ger.1"`, `"euroleague:basketball/euroleague"` or
+/// `"pdc:darts/world-championship"` for a league, `"espn:soccer/ger.1:132"`,
+/// `"euroleague:basketball/euroleague:BAR"` or `"pdc:darts/players:123"` (a
+/// darts player, only ever under PDC Players) for a team. Synced, so never renamed.
 /// `kindRaw` is `"league"` or `"team"`. Follows are per-profile (`profileID`) and
 /// ordered (`sortOrder`) — the first few lead the Home shelf.
 ///

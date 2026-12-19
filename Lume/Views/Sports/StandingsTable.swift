@@ -9,7 +9,8 @@
 //  heights).
 //  A followed team's row is starred and washed with a subtle highlight band.
 //  A championship table of drivers or constructors (F1, IndyCar, NASCAR) has
-//  no games-played figures, so it collapses to rank, name and points.
+//  no games-played figures, so it collapses to rank, name and points — or
+//  prize money, for the darts Order of Merit.
 //
 //  It stays deliberately dumb: it takes a flat `[SportsStandingRow]` plus the
 //  set of followed team ids and an optional tap callback. The caller decides
@@ -102,6 +103,7 @@ struct StandingsTable: View {
         case .difference: "GD"
         case .points: "PTS"
         case .winPercentage: "PCT"
+        case .prizeMoney: "Prize Money"
         }
     }
 
@@ -124,6 +126,8 @@ struct StandingsTable: View {
             rankingCell(row.points.map { "\($0)" }, followed: followed)
         case .winPercentage:
             rankingCell(row.winFraction.map(Self.percentage), followed: followed)
+        case .prizeMoney:
+            rankingCell(row.prizeMoney.map(SportsStandingRow.formattedPrizeMoney), followed: followed)
         }
     }
 
@@ -147,6 +151,8 @@ struct StandingsTable: View {
             if let fraction = row.winFraction {
                 value += ", " + String(localized: "Win percentage \(Self.percentage(fraction))")
             }
+        } else if layout.columns.contains(.prizeMoney), let prizeMoney = row.prizeMoney {
+            value += ", " + String(localized: "Prize money \(SportsStandingRow.formattedPrizeMoney(prizeMoney))")
         } else if layout.columns.contains(.points), let points = row.points {
             value += ", " + String(localized: "\(points) points")
         }
@@ -173,6 +179,9 @@ struct StandingsTable: View {
                 Image(systemName: "star.fill")
                     .font(.caption2)
                     .foregroundStyle(.yellow)
+            }
+            if let player = row.portraitPlayer {
+                SportsPlayerPhoto(team: player, size: portraitSize)
             }
             Text(verbatim: row.name)
                 .fontWeight(followed ? .semibold : .regular)
@@ -220,6 +229,14 @@ struct StandingsTable: View {
 
     private var cellPadding: CGFloat {
         8
+    }
+
+    private var portraitSize: CGFloat {
+        #if os(tvOS)
+            32
+        #else
+            20
+        #endif
     }
 }
 

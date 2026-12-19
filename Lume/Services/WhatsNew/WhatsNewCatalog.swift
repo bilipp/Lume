@@ -62,8 +62,8 @@ nonisolated enum WhatsNewCatalog {
                     "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
                 ),
                 text(
-                    "whatsNew.3_6.euroLeague.note",
-                    "EuroLeague basketball is now in the Sports Hub. Follow the league or your team for fixtures, scores and standings."
+                    "whatsNew.3_6.sportsHub.note",
+                    "Darts and EuroLeague basketball are now in the Sports Hub."
                 )
             ]
         ),

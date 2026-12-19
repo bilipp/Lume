@@ -152,7 +152,7 @@
                                 .foregroundStyle(.secondary)
                         }
                         Spacer(minLength: 0)
-                        Text("Teams")
+                        Text(league.competitorsTitle)
                             .font(.system(size: TVSettingsMetrics.secondaryFontSize, weight: .medium))
                         Image(systemName: "chevron.forward")
                             .font(.system(size: 22, weight: .semibold))
@@ -211,12 +211,13 @@
                         if isLoading {
                             HStack(spacing: 12) {
                                 ProgressView()
-                                Text("Loading teams…").foregroundStyle(.secondary)
+                                Text(league.loadingCompetitorsText)
+                                    .foregroundStyle(.secondary)
                             }
                             .font(.system(size: TVSettingsMetrics.statusFontSize))
                             .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                         } else {
-                            Text("This league's teams aren't available right now.")
+                            Text(league.noCompetitorsText)
                                 .tvSettingsSecondaryText()
                         }
                     } else {
@@ -244,7 +245,7 @@
                     Image(systemName: following ? "star.fill" : "star")
                         .foregroundStyle(following ? .yellow : .secondary)
                         .font(.system(size: 24, weight: .semibold))
-                    TeamCrest(team: team, size: 34)
+                    SportsPlayerPhoto(team: team, size: 34)
                         .accessibilityHidden(true)
                     Text(verbatim: team.name)
                         .lineLimit(1)

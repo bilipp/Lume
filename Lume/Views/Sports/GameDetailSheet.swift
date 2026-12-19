@@ -210,11 +210,16 @@ struct GameDetailSheet: View {
 
     private func teamColumn(_ competitor: SportsCompetitor) -> some View {
         VStack(spacing: 8) {
-            TeamCrest(team: competitor.team, size: 64)
+            if fixture.isAthleteSport {
+                SportsPlayerPhoto(team: competitor.team, size: 64)
+            } else {
+                TeamCrest(team: competitor.team, size: 64)
+            }
             Text(verbatim: competitor.team.name)
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+            SportsCountryLabel(team: competitor.team)
             if showsRecordAndForm {
                 if let record = competitor.record, !record.isEmpty {
                     Text(verbatim: record)
@@ -375,7 +380,9 @@ struct GameDetailSheet: View {
 
     @ViewBuilder
     private var detailTabsSection: some View {
-        if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
+        if let darts = DartsMatchSummary(detail: loader.eventDetail, fixture: fixture, hidingScores: hidesScores) {
+            DartsMatchSection(summary: darts)
+        } else if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
             GameDetailTabs(
                 detail: eventDetail,
                 fixture: fixture,
@@ -410,8 +417,14 @@ struct GameDetailSheet: View {
     }
 
     private var standingsRows: [SportsStandingRow] {
-        loader.standings(for: fixture)
+        let rows = loader.standings(for: fixture)
+        guard fixture.isDarts else { return rows }
+        return SportsStandingRow.capped(rows, limit: Self.dartsStandingsLimit, followedTeamIds: follows.followedKeys)
     }
+
+    /// The Order of Merit runs to ~250 players, each with a portrait; the full
+    /// ranking is one tap away on the league screen.
+    private static let dartsStandingsLimit = 50
 
     // MARK: - Loading
 

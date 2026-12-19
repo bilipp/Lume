@@ -62,7 +62,7 @@
                     if fixture.status.state != .final {
                         watchSection
                     }
-                    detailTabsSection
+                    matchDetailSection
                     standingsSection
                 }
                 .frame(maxWidth: 1500)
@@ -445,11 +445,14 @@
                                 .padding(.horizontal, 12)
                         }
                         let layout = StandingsLayout(rows: group.rows, sport: fixture.sport)
+                        let shownRows = fixture.isDarts
+                            ? SportsStandingRow.capped(group.rows, limit: Self.standingsLimit, followedTeamIds: follows.followedKeys)
+                            : group.rows
                         // Focus, not touch, scrolls a tvOS ScrollView: a 32-row table
                         // as one focusable block would leave its tail unreachable, so
                         // it is dealt out in screen-sized focusable chunks.
                         VStack(spacing: 4) {
-                            ForEach(Array(group.rows.chunked(into: Self.standingsChunk).enumerated()), id: \.offset) { index, chunk in
+                            ForEach(Array(shownRows.chunked(into: Self.standingsChunk).enumerated()), id: \.offset) { index, chunk in
                                 StandingsTable(
                                     rows: chunk,
                                     layout: layout,
@@ -467,6 +470,18 @@
         }
 
         private static let standingsChunk = 8
+        /// The Order of Merit runs to ~250 players, one focus stop per chunk;
+        /// there is no tvOS league page to see the rest on.
+        private static let standingsLimit = 32
+
+        @ViewBuilder
+        private var matchDetailSection: some View {
+            if let darts = DartsMatchSummary(detail: loader.eventDetail, fixture: fixture, hidingScores: hidesScores) {
+                TVDartsMatchSection(summary: darts)
+            } else {
+                detailTabsSection
+            }
+        }
 
         private var leagueLogoURL: URL? {
             fixture.leagueLogoURL ?? SportsCatalog.league(id: fixture.leagueId)?.logoURL
@@ -483,13 +498,20 @@
 
         private func teamColumn(_ competitor: SportsCompetitor) -> some View {
             VStack(spacing: 14) {
-                TeamCrest(team: competitor.team, size: 130)
-                    .accessibilityHidden(true)
+                Group {
+                    if fixture.isAthleteSport {
+                        SportsPlayerPhoto(team: competitor.team, size: 130)
+                    } else {
+                        TeamCrest(team: competitor.team, size: 130)
+                    }
+                }
+                .accessibilityHidden(true)
                 Text(verbatim: competitor.team.name)
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                SportsCountryLabel(team: competitor.team)
                 if showsRecordAndForm {
                     if let record = competitor.record, !record.isEmpty {
                         Text(verbatim: record)
