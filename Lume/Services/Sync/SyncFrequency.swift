@@ -23,10 +23,13 @@ import SwiftUI
 // MARK: - SyncFrequency
 
 enum SyncFrequency: String, CaseIterable, Identifiable {
+    case twoHours
     case sixHours
     case daily
     case everyThreeDays
     case weekly
+    /// Only Sync Now, plus the first import of a playlist that never synced.
+    case manual
 
     /// `@AppStorage` key holding the selected raw value.
     static let storageKey = "lume.syncFrequency"
@@ -48,28 +51,50 @@ enum SyncFrequency: String, CaseIterable, Identifiable {
     /// and eligible for an automatic re-sync.
     var interval: TimeInterval {
         switch self {
+        case .twoHours: 2 * 60 * 60
         case .sixHours: 6 * 60 * 60
         case .daily: 24 * 60 * 60
         case .everyThreeDays: 3 * 24 * 60 * 60
         case .weekly: 7 * 24 * 60 * 60
+        case .manual: .infinity
         }
     }
 
     var label: LocalizedStringResource {
         switch self {
+        case .twoHours: "Every 2 Hours"
         case .sixHours: "Every 6 Hours"
         case .daily: "Every Day"
         case .everyThreeDays: "Every 3 Days"
         case .weekly: "Every Week"
+        case .manual: "Manual"
         }
     }
 
     /// Whether a playlist whose last successful sync was `lastSyncDate` is due
     /// for an automatic re-sync now. A playlist that has never synced is always
-    /// due, so first launch triggers the initial sync.
+    /// due, so first launch triggers the initial sync — under Manual too.
     func isDue(lastSyncDate: Date?, now: Date = Date()) -> Bool {
         guard let lastSyncDate else { return true }
         return now.timeIntervalSince(lastSyncDate) >= interval
+    }
+
+    /// The longest a playlist waits to retry after a sync that finished with a
+    /// content phase failed.
+    static let partialFailureRetryCeiling: TimeInterval = 60 * 60
+
+    /// Whether a sync that finished with a phase failed at `partialFailureAt`
+    /// is due for another try: after the interval, or an hour, whichever is
+    /// sooner. Never under Manual.
+    func isRetryDue(partialFailureAt: Date?, now: Date = Date()) -> Bool {
+        guard self != .manual, let partialFailureAt else { return false }
+        return now.timeIntervalSince(partialFailureAt) >= min(interval, Self.partialFailureRetryCeiling)
+    }
+
+    /// Whether a playlist is due for an automatic sync: its interval has
+    /// passed, or a partly failed sync is due for another try.
+    func isDue(lastSyncDate: Date?, partialFailureAt: Date?, now: Date = Date()) -> Bool {
+        isDue(lastSyncDate: lastSyncDate, now: now) || isRetryDue(partialFailureAt: partialFailureAt, now: now)
     }
 }
 
@@ -80,9 +105,6 @@ extension SyncFrequency {
     /// of the content sync frequency, since guide data changes far more often
     /// than the catalog.
     static let epgStorageKey = "lume.epgSyncFrequency"
-
-    /// EPG defaults to a daily refresh.
-    static let epgDefaultValue: SyncFrequency = .daily
 
     /// UserDefaults key holding the last successful full EPG sync as a unix
     /// timestamp. EPG sync is global (all sources at once), so the timestamp
@@ -98,10 +120,44 @@ extension SyncFrequency {
     /// The guide-schema version this build ingests. A stored value below this
     /// forces one EPG refresh; see `EPGSyncService.isDue`.
     static let epgCurrentSchemaVersion = 2
+}
 
-    /// Resolves a stored raw value to a case, falling back to the EPG default.
-    static func resolveEPG(_ raw: String) -> SyncFrequency {
-        SyncFrequency(rawValue: raw) ?? epgDefaultValue
+/// The guide refresh's interval, stored under `SyncFrequency.epgStorageKey`
+/// with the catalog's raw values; the catalog-only ones (every two hours,
+/// manual) are not among its cases.
+enum EPGSyncFrequency: String, CaseIterable, Identifiable {
+    case sixHours
+    case daily
+    case everyThreeDays
+    case weekly
+
+    /// EPG defaults to a daily refresh.
+    static let defaultValue: EPGSyncFrequency = .daily
+
+    /// Resolves a stored raw value to a case, falling back to the default.
+    static func resolve(_ raw: String) -> EPGSyncFrequency {
+        EPGSyncFrequency(rawValue: raw) ?? defaultValue
+    }
+
+    var id: String {
+        rawValue
+    }
+
+    private var frequency: SyncFrequency {
+        switch self {
+        case .sixHours: .sixHours
+        case .daily: .daily
+        case .everyThreeDays: .everyThreeDays
+        case .weekly: .weekly
+        }
+    }
+
+    var label: LocalizedStringResource {
+        frequency.label
+    }
+
+    func isDue(lastSyncDate: Date?, now: Date = Date()) -> Bool {
+        frequency.isDue(lastSyncDate: lastSyncDate, now: now)
     }
 }
 
@@ -150,6 +206,8 @@ enum AutoSync {
         /// Whether the viewer added it on this device since launch — see
         /// `addedThisSession`.
         let wasAddedThisSession: Bool
+        /// When its last sync finished with a content phase failed, if it did.
+        var lastPartialFailureDate: Date?
     }
 
     /// Playlists the viewer added on this device since launch, recorded by the
@@ -189,7 +247,7 @@ enum AutoSync {
             && candidate.status != .syncing
             && !alreadyStarted
             && (candidate.isActive || candidate.wasAddedThisSession)
-            && frequency.isDue(lastSyncDate: candidate.lastSyncDate, now: now)
+            && frequency.isDue(lastSyncDate: candidate.lastSyncDate, partialFailureAt: candidate.lastPartialFailureDate, now: now)
     }
 }
 
@@ -226,8 +284,24 @@ extension AutoSync {
         now: Date = Date()
     ) -> [Playlist] {
         let idle = members.filter { $0.syncStatus != .syncing }
-        let due = idle.filter { frequency.isDue(lastSyncDate: $0.lastSyncDate, now: now) }
+        let due = idle.filter {
+            frequency.isDue(lastSyncDate: $0.lastSyncDate, partialFailureAt: $0.lastPartialFailureDate, now: now)
+        }
         return due.isEmpty ? idle : due
+    }
+
+    /// The scope members a tap on the library's Sync queues: only those
+    /// `shouldSync` finds due, so a tap right after an import only shows it.
+    /// Under Manual nothing is due once the first import has finished.
+    static func dueOnScreen(
+        _ members: [Playlist],
+        scope: CatalogScope,
+        frequency: SyncFrequency,
+        now: Date = Date()
+    ) -> [Playlist] {
+        members.filter {
+            shouldSync($0.autoSyncCandidate(in: scope), frequency: frequency, alreadyStarted: false, now: now)
+        }
     }
 }
 
@@ -241,22 +315,38 @@ extension AutoSync {
     /// finished, so a fresh one is kicked — held off a few seconds so loading
     /// the embedding model and the per-chunk saves don't fight the first
     /// browse of the catalog just synced.
+    @discardableResult
     static func runSync(
         _ playlist: Playlist,
         container: ModelContainer,
         progress: SyncProgress? = nil,
         full: Bool = false
-    ) async throws {
+    ) async throws -> SyncOutcome {
         let epgSync = EPGSyncService.shared
         epgSync.contentSyncDidStart()
         var succeeded = false
         defer { epgSync.contentSyncDidFinish(succeeded: succeeded) }
         let syncManager = ContentSyncManager(modelContainer: container)
-        try await BackgroundActivity.perform("Playlist sync") {
-            try await syncManager.syncPlaylist(playlist, progress: progress, full: full)
+        let profiles = profileHiddenStateSource()
+        let outcome = try await BackgroundActivity.perform("Playlist sync") {
+            try await syncManager.syncPlaylist(playlist, progress: progress, full: full, profiles: profiles)
         }
         succeeded = true
         ContentIndexingService.shared.kick(after: .seconds(3))
+        return outcome
+    }
+
+    /// The store holding every profile's Content Management state. Set by the
+    /// app once the sync coordinator exists; nil under tests, where only the
+    /// catalog's own hidden flags count.
+    static var profileMirror: (@MainActor () -> ModelContainer?)?
+
+    static func profileHiddenStateSource() -> ProfileHiddenStateSource? {
+        guard let mirror = profileMirror?() else { return nil }
+        return ProfileHiddenStateSource(
+            mirrorContainer: mirror,
+            activeProfileID: ActiveProfileStore.current ?? UserProfile.defaultProfileID
+        )
     }
 }
 
@@ -277,7 +367,13 @@ extension Playlist {
             status: syncStatus,
             lastSyncDate: lastSyncDate,
             isActive: scope.playlistIDs.contains(id),
-            wasAddedThisSession: AutoSync.addedThisSession.contains(id)
+            wasAddedThisSession: AutoSync.addedThisSession.contains(id),
+            lastPartialFailureDate: lastPartialFailureDate
         )
+    }
+
+    /// When this device's last sync of it finished with a content phase failed.
+    var lastPartialFailureDate: Date? {
+        SyncPartialFailureStore.date(playlistId: id)
     }
 }

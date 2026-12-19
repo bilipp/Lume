@@ -50,6 +50,14 @@ nonisolated extension PerfSignpost {
     static let syncSeries = PerfSignpost("SyncSeries")
     static let syncLiveStreams = PerfSignpost("SyncLiveStreams")
 
+    /// One Xtream phase's write of a payload it already holds: upsert, title
+    /// group election and sweep, without the download. Nested inside its
+    /// SyncMovies/SyncSeries/SyncLiveStreams interval; absent when the payload
+    /// came back unchanged.
+    static let importMovies = PerfSignpost("ImportMovies")
+    static let importSeries = PerfSignpost("ImportSeries")
+    static let importLiveStreams = PerfSignpost("ImportLiveStreams")
+
     // Content sync sub-phases. Nested inside the SyncMovies/SyncSeries/
     // SyncLiveStreams intervals above, which stay as the outer boundary so
     // existing traces and benchmark baselines keep resolving.
@@ -70,6 +78,16 @@ nonisolated extension PerfSignpost {
     /// to respect a provider's one-connection cap — its absence in a trace is
     /// the signal that the spacing cost nothing.
     static let xtreamPhaseSpacing = PerfSignpost("XtreamPhaseSpacing")
+
+    /// What skipping hidden categories adds to an Xtream sweep: counting the
+    /// stored rows of the skipped categories for the coverage gate. Only
+    /// emitted when the sync skips categories of that kind.
+    static let xtreamSkipFilter = PerfSignpost("XtreamSkipFilter")
+
+    /// The next content phase's spacing and download, run while the current
+    /// phase is still being written. Absent when free memory kept the sync
+    /// sequential.
+    static let xtreamPrefetch = PerfSignpost("XtreamPrefetch")
 
     static let m3uDownload = PerfSignpost("M3UDownload")
     static let m3uImport = PerfSignpost("M3UImport")

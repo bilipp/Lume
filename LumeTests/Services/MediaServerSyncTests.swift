@@ -19,8 +19,9 @@ import Testing
 /// `ParentId` + `IncludeItemTypes` query items.
 ///
 /// Keyed by a per-test host so parallel suites can never collide. Registered
-/// only on the session handed to `JellyfinClient`, never globally.
-private final nonisolated class JellyfinServerStubProtocol: URLProtocol {
+/// only on the session handed to `JellyfinClient`, never globally. Shared with
+/// `MediaServerSkipSyncTests`.
+final nonisolated class JellyfinServerStubProtocol: URLProtocol {
     struct Reply {
         var status: Int
         var body: String
@@ -84,7 +85,7 @@ private final nonisolated class JellyfinServerStubProtocol: URLProtocol {
 
 // MARK: - Fixtures
 
-private func jellyfinMovie(id: String, name: String, tag: String = "tag1") -> String {
+func jellyfinMovie(id: String, name: String, tag: String = "tag1") -> String {
     """
     {"Id": "\(id)", "Name": "\(name)", "Type": "Movie", "CommunityRating": 7.5,
      "PremiereDate": "2007-07-07T22:00:00.0000000Z", "ProductionYear": 2007,
@@ -96,7 +97,7 @@ private func jellyfinMovie(id: String, name: String, tag: String = "tag1") -> St
     """
 }
 
-private func jellyfinSeries(id: String, name: String) -> String {
+func jellyfinSeries(id: String, name: String) -> String {
     """
     {"Id": "\(id)", "Name": "\(name)", "Type": "Series",
      "Overview": "Overview of \(name).", "Genres": ["Drama"],
@@ -121,7 +122,7 @@ private func jellyfinEpisode(id: String, name: String, seriesId: String, seriesN
     """
 }
 
-private func jellyfinPage(_ items: [String], total: Int) -> JellyfinServerStubProtocol.Reply {
+func jellyfinPage(_ items: [String], total: Int) -> JellyfinServerStubProtocol.Reply {
     JellyfinServerStubProtocol.Reply(status: 200, body: """
     {"Items": [\(items.joined(separator: ","))], "TotalRecordCount": \(total)}
     """)

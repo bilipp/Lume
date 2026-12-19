@@ -19,6 +19,7 @@ import SwiftUI
 struct ContentManagementView: View {
     @Query private var playlists: [Playlist]
     @Environment(\.catalogScope) private var catalogScope
+    @Environment(\.modelContext) private var modelContext
 
     @State private var selectedType: CategoryType = .live
 
@@ -81,7 +82,7 @@ struct ContentManagementView: View {
             refreshListedCategories()
         }
         .hideAllConfirmation("Hide All Categories?", isPresented: $showHideAllConfirmation) {
-            ContentOrganizer.hideAll(listedCategories)
+            changeHidden { ContentOrganizer.hideAll(listedCategories) }
         }
         #if os(tvOS)
         // tvOS pushes via NavigationLink(value:) from TVReorderableContentList.
@@ -209,10 +210,20 @@ struct ContentManagementView: View {
     /// would leave it half-ordered.
     private func resetCurrentType() {
         ContentOrganizer.resetOrder(categories)
-        ContentOrganizer.showAll(categories)
+        changeHidden { ContentOrganizer.showAll(categories) }
         // Clearing `customOrder` reverts the group to the playlist's own order,
         // which the cached list has to be rebuilt to show.
         refreshCategories()
+    }
+
+    /// Applies a change to the active playlist's hidden categories, noting
+    /// what it shows again that the sync skipped.
+    private func changeHidden(_ change: () -> Void) {
+        guard let playlistID = activePlaylist?.id else {
+            change()
+            return
+        }
+        ShownContentNotice.shared.recordHideChange(playlistID: playlistID, context: modelContext, change)
     }
 
     /// Drill-in provider for the reorderable list: only live categories expose a
@@ -261,6 +272,10 @@ struct ContentManagementView: View {
                         tvTypePicker
 
                         tvCategoryList(proxy: proxy)
+
+                        // Below the list, so appearing never moves the focused row.
+                        ShownContentSyncNote(playlist: activePlaylist)
+                            .disabled(isReordering)
                     }
                     .tvSettingsPaneContent()
                 }
@@ -300,7 +315,7 @@ struct ContentManagementView: View {
                 TVSettingsSectionLabel("Categories")
                 Spacer()
                 ContentBulkActionButtons(
-                    showAll: { ContentOrganizer.showAll(listedCategories) },
+                    showAll: { changeHidden { ContentOrganizer.showAll(listedCategories) } },
                     hideAll: { showHideAllConfirmation = true },
                     reset: resetCurrentType
                 )
@@ -326,7 +341,7 @@ struct ContentManagementView: View {
                     title: { $0.name },
                     isHidden: { $0.isHidden },
                     drillValue: categoryDrill,
-                    onToggleHidden: { $0.isHidden.toggle() },
+                    onToggleHidden: { category in changeHidden { category.isHidden.toggle() } },
                     onCommitOrder: commitReorder,
                     isReordering: $isReordering,
                     scrollProxy: proxy,
@@ -379,10 +394,12 @@ struct ContentManagementView: View {
                     .listRowBackground(Color.clear)
                 }
 
+                ShownContentSyncNote(playlist: activePlaylist)
+
                 if !categories.isEmpty {
                     Section {
                         ContentBulkActionsRow(
-                            showAll: { ContentOrganizer.showAll(listedCategories) },
+                            showAll: { changeHidden { ContentOrganizer.showAll(listedCategories) } },
                             hideAll: { showHideAllConfirmation = true },
                             reset: resetCurrentType
                         )
@@ -403,7 +420,7 @@ struct ContentManagementView: View {
                                 isHidden: category.isHidden,
                                 isRestricted: category.isRestricted,
                                 drillInValue: selectedType == .live ? category : nil,
-                                onToggleHidden: { category.isHidden.toggle() },
+                                onToggleHidden: { changeHidden { category.isHidden.toggle() } },
                                 onToggleRestricted: { category.isRestricted.toggle() },
                                 onDrillIn: { selectedCategory = $0 }
                             )

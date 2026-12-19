@@ -23,22 +23,37 @@ extension ContentSyncManager {
         for playlist: Playlist,
         playlistId: UUID,
         progress: SyncProgress? = nil,
-        reuseUnchanged: Bool = false
+        reuseUnchanged: Bool = false,
+        skip: SyncSkipSet = .none
     ) async throws {
         let interval = Perf.begin(.syncMovies)
         defer { Perf.end(interval) }
+        await progress?.start(XtreamDigestStore.Endpoint.movies.step)
+        let payload = try await fetchXtreamPhase(
+            .movies, playlist: playlist, playlistId: playlistId, reuseUnchanged: reuseUnchanged, skip: skip
+        )
+        try await importXtreamPhase(payload, playlistId: playlistId, progress: progress, skip: skip)
+    }
 
-        guard case .fetched(var movieDTOs, let digest) = try await beginXtreamPhase(
-            .movies, playlistId: playlistId, reuseUnchanged: reuseUnchanged, progress: progress,
-            fetch: { try await xtreamClient.getVODStreamsIfChanged(playlist: playlist, knownDigest: $0) }
-        ) else { return }
+    /// Writes a fetched movie payload in memory-bounded batches, then sweeps.
+    /// Rows in skipped categories are left exactly as stored.
+    func importMovies(
+        _ movieDTOs: inout [XtreamVODStream],
+        digest: String,
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        let interval = Perf.begin(.importMovies)
+        defer { Perf.end(interval) }
+
         let totalCount = movieDTOs.count
 
         let playlistPrefix = "\(playlistId.uuidString)-\(CategoryType.vod.rawValue)-"
 
         // Accumulated as the batches are written so the sweep no longer needs
         // the DTO array, which can then be released before the sweep runs.
-        var seenIds = Set<String>(minimumCapacity: totalCount)
+        var seen = XtreamSeenRows(capacity: totalCount, skip: skip, categoryPrefix: playlistPrefix)
         // Elected once after the last batch; see TitleGroupPrimaries.Deferred.
         var primaries = TitleGroupPrimaries.Deferred(playlistId: playlistId)
 
@@ -60,7 +75,7 @@ extension ContentSyncManager {
                     for movieDTO in batch {
                         guard let streamId = movieDTO.streamId else { continue }
                         let movieId = "\(playlistId.uuidString)-movie-\(streamId)"
-                        seenIds.insert(movieId)
+                        guard seen.admit(movieId, categoryId: movieDTO.categoryId) else { continue }
 
                         let movie: Movie
                         if let found = existing[movieId] {
@@ -93,8 +108,12 @@ extension ContentSyncManager {
         movieDTOs = []
 
         // Remove movies the provider has dropped (see pruneMovies for the guard).
-        await finishXtreamPhase(.movies, payload: (digest, totalCount), playlistId: playlistId, progress: progress) {
-            pruneMovies(playlistId: playlistId, seenIds: seenIds, fetchedCount: totalCount)
+        await finishXtreamPhase(
+            .movies, payload: (skip.combinedDigest(digest), totalCount), playlistId: playlistId, progress: progress
+        ) {
+            pruneMovies(
+                playlistId: playlistId, seenIds: seen.ids, fetchedCount: totalCount, frozen: seen.frozen(.vod, playlistId: playlistId)
+            )
         }
     }
 
@@ -103,22 +122,37 @@ extension ContentSyncManager {
         for playlist: Playlist,
         playlistId: UUID,
         progress: SyncProgress? = nil,
-        reuseUnchanged: Bool = false
+        reuseUnchanged: Bool = false,
+        skip: SyncSkipSet = .none
     ) async throws {
         let interval = Perf.begin(.syncSeries)
         defer { Perf.end(interval) }
+        await progress?.start(XtreamDigestStore.Endpoint.series.step)
+        let payload = try await fetchXtreamPhase(
+            .series, playlist: playlist, playlistId: playlistId, reuseUnchanged: reuseUnchanged, skip: skip
+        )
+        try await importXtreamPhase(payload, playlistId: playlistId, progress: progress, skip: skip)
+    }
 
-        guard case .fetched(var seriesDTOs, let digest) = try await beginXtreamPhase(
-            .series, playlistId: playlistId, reuseUnchanged: reuseUnchanged, progress: progress,
-            fetch: { try await xtreamClient.getSeriesIfChanged(playlist: playlist, knownDigest: $0) }
-        ) else { return }
+    /// Writes a fetched series payload in memory-bounded batches, then sweeps.
+    /// Rows in skipped categories are left exactly as stored.
+    func importSeries(
+        _ seriesDTOs: inout [XtreamSeries],
+        digest: String,
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        let interval = Perf.begin(.importSeries)
+        defer { Perf.end(interval) }
+
         let totalCount = seriesDTOs.count
 
         let playlistPrefix = "\(playlistId.uuidString)-\(CategoryType.series.rawValue)-"
 
         // Accumulated as the batches are written so the sweep no longer needs
         // the DTO array, which can then be released before the sweep runs.
-        var seenIds = Set<String>(minimumCapacity: totalCount)
+        var seen = XtreamSeenRows(capacity: totalCount, skip: skip, categoryPrefix: playlistPrefix)
         // Elected once after the last batch; see TitleGroupPrimaries.Deferred.
         var primaries = TitleGroupPrimaries.Deferred(playlistId: playlistId)
 
@@ -140,7 +174,7 @@ extension ContentSyncManager {
                     for seriesDTO in batch {
                         guard let seriesId = seriesDTO.seriesId else { continue }
                         let id = "\(playlistId.uuidString)-series-\(seriesId)"
-                        seenIds.insert(id)
+                        guard seen.admit(id, categoryId: seriesDTO.categoryId) else { continue }
 
                         let series: Series
                         if let found = existing[id] {
@@ -173,8 +207,12 @@ extension ContentSyncManager {
         seriesDTOs = []
 
         // Remove series the provider has dropped (episodes/cast cascade).
-        await finishXtreamPhase(.series, payload: (digest, totalCount), playlistId: playlistId, progress: progress) {
-            pruneSeries(playlistId: playlistId, seenIds: seenIds, fetchedCount: totalCount)
+        await finishXtreamPhase(
+            .series, payload: (skip.combinedDigest(digest), totalCount), playlistId: playlistId, progress: progress
+        ) {
+            pruneSeries(
+                playlistId: playlistId, seenIds: seen.ids, fetchedCount: totalCount, frozen: seen.frozen(.series, playlistId: playlistId)
+            )
         }
     }
 
@@ -183,22 +221,37 @@ extension ContentSyncManager {
         for playlist: Playlist,
         playlistId: UUID,
         progress: SyncProgress? = nil,
-        reuseUnchanged: Bool = false
+        reuseUnchanged: Bool = false,
+        skip: SyncSkipSet = .none
     ) async throws {
         let interval = Perf.begin(.syncLiveStreams)
         defer { Perf.end(interval) }
+        await progress?.start(XtreamDigestStore.Endpoint.live.step)
+        let payload = try await fetchXtreamPhase(
+            .live, playlist: playlist, playlistId: playlistId, reuseUnchanged: reuseUnchanged, skip: skip
+        )
+        try await importXtreamPhase(payload, playlistId: playlistId, progress: progress, skip: skip)
+    }
 
-        guard case .fetched(var streamDTOs, let digest) = try await beginXtreamPhase(
-            .live, playlistId: playlistId, reuseUnchanged: reuseUnchanged, progress: progress,
-            fetch: { try await xtreamClient.getLiveStreamsIfChanged(playlist: playlist, knownDigest: $0) }
-        ) else { return }
+    /// Writes a fetched live payload in memory-bounded batches, then sweeps.
+    /// Rows in skipped categories are left exactly as stored.
+    func importLiveStreams(
+        _ streamDTOs: inout [XtreamLiveStream],
+        digest: String,
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        let interval = Perf.begin(.importLiveStreams)
+        defer { Perf.end(interval) }
+
         let totalCount = streamDTOs.count
 
         let playlistPrefix = "\(playlistId.uuidString)-\(CategoryType.live.rawValue)-"
 
         // Accumulated as the batches are written so the sweep no longer needs
         // the DTO array, which can then be released before the sweep runs.
-        var seenIds = Set<String>(minimumCapacity: totalCount)
+        var seen = XtreamSeenRows(capacity: totalCount, skip: skip, categoryPrefix: playlistPrefix)
 
         do {
             let upsertInterval = Perf.begin(.upsertLiveStreams)
@@ -218,7 +271,7 @@ extension ContentSyncManager {
                     for streamDTO in batch {
                         guard let streamId = streamDTO.streamId else { continue }
                         let id = "\(playlistId.uuidString)-live-\(streamId)"
-                        seenIds.insert(id)
+                        guard seen.admit(id, categoryId: streamDTO.categoryId) else { continue }
 
                         let liveStream: LiveStream
                         if let found = existing[id] {
@@ -249,8 +302,12 @@ extension ContentSyncManager {
         streamDTOs = []
 
         // Remove live channels the provider has dropped.
-        await finishXtreamPhase(.live, payload: (digest, totalCount), playlistId: playlistId, progress: progress) {
-            pruneLiveStreams(playlistId: playlistId, seenIds: seenIds, fetchedCount: totalCount)
+        await finishXtreamPhase(
+            .live, payload: (skip.combinedDigest(digest), totalCount), playlistId: playlistId, progress: progress
+        ) {
+            pruneLiveStreams(
+                playlistId: playlistId, seenIds: seen.ids, fetchedCount: totalCount, frozen: seen.frozen(.live, playlistId: playlistId)
+            )
         }
     }
 }

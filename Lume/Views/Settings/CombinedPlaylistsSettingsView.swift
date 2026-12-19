@@ -83,6 +83,7 @@ import SwiftUI
                             .accessibilityLabel(Text("Include \(tab.spokenName) from \(playlist.name)"))
                     }
                 }
+                ShownContentSyncNote(playlist: playlist, isEmbedded: true)
             } header: {
                 Text(verbatim: playlist.name)
             }

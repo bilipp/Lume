@@ -91,10 +91,10 @@ struct LibraryToolbarModifier: ViewModifier {
     }
 }
 
-/// Starts a sync of the playlist on screen (every due member while Combined
-/// is) behind the library and opens the activity sheet; while one is running,
-/// or after one failed, it shows that and only opens the sheet. Its own view so the
-/// queue's state re-renders this button only.
+/// Opens the activity sheet, and starts a sync behind the library only when
+/// the playlist on screen (or a Combined member) is due; otherwise the sheet
+/// shows the last result and its own Sync Now. Its own view so the queue's
+/// state re-renders this button only.
 private struct LibrarySyncButton: View {
     let playlists: [Playlist]
     let scope: CatalogScope
@@ -105,7 +105,7 @@ private struct LibrarySyncButton: View {
 
     var body: some View {
         Button {
-            startIfIdle()
+            syncIfDue()
             showingSync = true
         } label: {
             if let running = autoSyncQueue?.running {
@@ -120,8 +120,8 @@ private struct LibrarySyncButton: View {
         }
     }
 
-    private func startIfIdle() {
-        autoSyncQueue?.syncOnScreenIfIdle(
+    private func syncIfDue() {
+        autoSyncQueue?.syncOnScreenIfDue(
             scope: scope,
             playlists: playlists,
             frequency: SyncFrequency.resolve(syncFrequencyRaw),

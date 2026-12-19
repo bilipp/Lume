@@ -24,6 +24,7 @@ nonisolated enum XtreamDigestStore {
     }
 
     struct Entry: Equatable {
+        /// `SyncSkipSet.combinedDigest` of the imported payload.
         let digest: String
         let rowCount: Int
     }
@@ -51,6 +52,26 @@ nonisolated enum XtreamDigestStore {
     static func removeAll(playlistId: UUID) {
         for endpoint in Endpoint.allCases {
             remove(playlistId: playlistId, endpoint: endpoint)
+            UserDefaults.standard.removeObject(forKey: payloadBytesKey(playlistId: playlistId, endpoint: endpoint))
         }
+    }
+
+    // MARK: Payload size
+
+    /// The size of the endpoint's last response body, which the next sync
+    /// budgets memory against before downloading it next to another phase.
+    /// Kept apart from the digest entry, which an import clears.
+    static func payloadBytesKey(playlistId: UUID, endpoint: Endpoint) -> String {
+        "sync.xtreamPayloadBytes.\(playlistId.uuidString).\(endpoint.rawValue)"
+    }
+
+    static func payloadBytes(playlistId: UUID, endpoint: Endpoint) -> Int? {
+        let bytes = UserDefaults.standard.integer(forKey: payloadBytesKey(playlistId: playlistId, endpoint: endpoint))
+        return bytes > 0 ? bytes : nil
+    }
+
+    static func storePayloadBytes(_ bytes: Int, playlistId: UUID, endpoint: Endpoint) {
+        guard bytes > 0, payloadBytes(playlistId: playlistId, endpoint: endpoint) != bytes else { return }
+        UserDefaults.standard.set(bytes, forKey: payloadBytesKey(playlistId: playlistId, endpoint: endpoint))
     }
 }

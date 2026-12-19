@@ -71,14 +71,21 @@ final class AutoSyncQueue {
     }
 
     /// What runs one sync. `AutoSync.runSync` in the app; tests supply their own.
-    typealias Runner = (_ playlist: Playlist, _ container: ModelContainer, _ progress: SyncProgress, _ full: Bool) async throws -> Void
+    typealias Runner = (
+        _ playlist: Playlist,
+        _ container: ModelContainer,
+        _ progress: SyncProgress,
+        _ full: Bool
+    ) async throws -> SyncOutcome
 
     @ObservationIgnored private let run: Runner
+    @ObservationIgnored private let shownContent: ShownContentNotice
 
-    init(run: Runner? = nil) {
+    init(run: Runner? = nil, shownContent: ShownContentNotice? = nil) {
         self.run = run ?? { playlist, container, progress, full in
             try await AutoSync.runSync(playlist, container: container, progress: progress, full: full)
         }
+        self.shownContent = shownContent ?? .shared
     }
 
     private(set) var running: RunningSync?
@@ -157,8 +164,8 @@ final class AutoSyncQueue {
         promoteNextIfIdle(container: context.container)
     }
 
-    /// The library toolbar's Sync while Combined is on screen: the due members
-    /// (or all of them when none is) through the same sequential queue.
+    /// Sync Now while Combined is on screen: the due members (or all of them
+    /// when none is) through the same sequential queue.
     func enqueueManualMembers(scope: CatalogScope, playlists: [Playlist], frequency: SyncFrequency, context: ModelContext) {
         for playlist in AutoSync.manualMemberSyncs(playlists.members(of: scope), frequency: frequency)
             where !isQueued(playlist.id)
@@ -169,12 +176,23 @@ final class AutoSyncQueue {
         promoteNextIfIdle(container: context.container)
     }
 
-    /// The viewer's Sync for whatever is on screen: the due Combined members,
-    /// or the one playlist. Does nothing while a sync is running or queued,
-    /// and leaves a failed one for the activity screen to show, with its own
-    /// Try Again.
-    func syncOnScreenIfIdle(scope: CatalogScope, playlists: [Playlist], frequency: SyncFrequency, context: ModelContext) {
+    /// A tap on the library's Sync, which always opens the activity sheet:
+    /// queues the playlists on screen that are due on their own (the one
+    /// playlist, or each due Combined member), and nothing when none is.
+    /// Does nothing while a sync is running or queued, and leaves a failed one
+    /// for the activity sheet to show, with its own Try Again.
+    func syncOnScreenIfDue(scope: CatalogScope, playlists: [Playlist], frequency: SyncFrequency, context: ModelContext) {
         guard !isBusy, recentFailure() == nil else { return }
+        for playlist in AutoSync.dueOnScreen(playlists.members(of: scope), scope: scope, frequency: frequency) {
+            attempted.insert(playlist.id)
+            pending.append(Entry(job: SyncJob(playlist, full: false, isManual: true), playlist: playlist))
+        }
+        promoteNextIfIdle(container: context.container)
+    }
+
+    /// The activity sheet's Sync Now for whatever is on screen, due or not:
+    /// the one playlist, or the Combined members `enqueueManualMembers` picks.
+    func syncOnScreenNow(scope: CatalogScope, playlists: [Playlist], frequency: SyncFrequency, context: ModelContext) {
         if scope.isCombined {
             enqueueManualMembers(scope: scope, playlists: playlists, frequency: frequency, context: context)
         } else if let playlist = playlists.primaryMember(of: scope) {
@@ -253,10 +271,11 @@ final class AutoSyncQueue {
             hasContent: AutoSync.hasContent(entry.job.id, in: container.mainContext)
         )
         task = Task(priority: priority) {
+            let shownBefore = shownContent.snapshot(entry.job.id)
             var errorMessage: String?
             var wasStopped = false
             do {
-                try await run(entry.playlist, container, progress, entry.job.full)
+                errorMessage = try await run(entry.playlist, container, progress, entry.job.full).partialFailureMessage
             } catch {
                 // A cancelled network request surfaces as a non-CancellationError.
                 if Task.isCancelled || error is CancellationError {
@@ -267,6 +286,9 @@ final class AutoSyncQueue {
             }
             task = nil
             running = nil
+            if !wasStopped, errorMessage == nil {
+                shownContent.syncSucceeded(entry.job.id, covering: shownBefore)
+            }
             if !wasStopped {
                 recent = FinishedSync(job: entry.job, progress: progress, errorMessage: errorMessage)
                 recentPlaylist = entry.playlist

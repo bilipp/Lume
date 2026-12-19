@@ -44,14 +44,28 @@ import SwiftUI
                             }
                         }
                         .buttonStyle(TVSettingsRowButtonStyle())
+                        .focused($autoSyncFocus, equals: frequency)
                     }
                 }
+                // The focus engine stops scrolling once the last row is on
+                // screen, which leaves the footer below it cut off.
+                .onChange(of: autoSyncFocus) { _, focused in
+                    guard focused == SyncFrequency.allCases.last else { return }
+                    Task { tvDetailScrollToEndRequest += 1 }
+                }
 
-                Text("Playlists refresh automatically in the background at this interval. Disable a specific playlist's sync in its details. The TV guide refreshes on its own schedule.")
-                    .font(.system(size: 20))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
-                    .padding(.top, 6)
+                VStack(alignment: .leading, spacing: 4) {
+                    if syncFrequency.wrappedValue == .manual {
+                        Text("Playlists update only when you tap Sync Now.")
+                        Text("The TV guide refreshes on its own schedule.")
+                    } else {
+                        Text("Playlists refresh automatically in the background at this interval. Disable a specific playlist's sync in its details. The TV guide refreshes on its own schedule.")
+                    }
+                }
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                .padding(.top, 6)
             }
         }
     }

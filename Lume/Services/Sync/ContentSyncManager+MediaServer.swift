@@ -66,7 +66,13 @@ extension ContentSyncManager {
         }
     }
 
-    func performMediaServerSync(playlist: Playlist, playlistId: UUID, flavor: MediaServerFlavor, progress: SyncProgress?) async throws {
+    func performMediaServerSync(
+        playlist: Playlist,
+        playlistId: UUID,
+        flavor: MediaServerFlavor,
+        progress: SyncProgress?,
+        skip: SyncSkipSet = .none
+    ) async throws {
         guard let base = URL(string: playlist.serverURL), base.scheme != nil, base.host != nil else {
             throw JellyfinError.invalidURL
         }
@@ -102,28 +108,63 @@ extension ContentSyncManager {
         try await syncJellyfinCategories(views: movieViews, type: .vod, playlistId: playlistId)
         try await syncJellyfinCategories(views: showViews, type: .series, playlistId: playlistId)
 
-        await progress?.start(.movies)
         let movieScopes = scopes(connection, playlistId: playlistId, views: movieViews, type: .vod)
-        let movies = try await walkJellyfinLibraries(movieScopes, progress: progress) { scope in
+        try await syncJellyfinMoviePhase(movieScopes, playlistId: playlistId, flavor: flavor, progress: progress, skip: skip)
+        let showScopes = scopes(connection, playlistId: playlistId, views: showViews, type: .series)
+        try await syncJellyfinShowPhase(showScopes, playlistId: playlistId, flavor: flavor, progress: progress, skip: skip)
+
+        markPlaylistUpdated(playlistId)
+    }
+
+    /// Reads every visible movie library and sweeps what they no longer
+    /// list. A hidden library is not read; its rows stay as stored.
+    private func syncJellyfinMoviePhase(
+        _ libraryScopes: [JellyfinViewScope],
+        playlistId: UUID,
+        flavor: MediaServerFlavor,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        guard !skip.skipsKind(.vod) else { return }
+        await progress?.start(.movies)
+        let scopes = libraryScopes.filter { !skip.skipsCategory($0.categoryId) }
+        let movies = try await walkJellyfinLibraries(scopes, progress: progress) { scope in
             try await self.syncJellyfinMovies(scope: scope)
         }
         let seenMovies = movies.values.reduce(into: Set<String>()) { $0.formUnion($1.seen) }
         let moviesComplete = movies.allRead && movies.values.allSatisfy(\.complete)
-        pruneJellyfinMovies(playlistId: playlistId, flavor: flavor, seenIds: seenMovies, fetched: !movieViews.isEmpty && moviesComplete)
+        pruneJellyfinMovies(
+            playlistId: playlistId, flavor: flavor, seenIds: seenMovies, fetched: !scopes.isEmpty && moviesComplete,
+            keep: Self.keepRows(in: skip.categoryIDs(of: .vod, playlistId: playlistId))
+        )
         await progress?.complete(.movies)
+    }
 
+    /// The show counterpart of `syncJellyfinMoviePhase`.
+    private func syncJellyfinShowPhase(
+        _ libraryScopes: [JellyfinViewScope],
+        playlistId: UUID,
+        flavor: MediaServerFlavor,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        guard !skip.skipsKind(.series) else { return }
         await progress?.start(.series)
-        let showScopes = scopes(connection, playlistId: playlistId, views: showViews, type: .series)
-        let showWalks = try await walkJellyfinLibraries(showScopes, progress: progress) { scope in
+        let scopes = libraryScopes.filter { !skip.skipsCategory($0.categoryId) }
+        let showWalks = try await walkJellyfinLibraries(scopes, progress: progress) { scope in
             try await self.syncJellyfinShows(scope: scope)
         }
         var shows = showWalks.values.reduce(into: JellyfinShowsSeen()) { $0.merge($1) }
         shows.complete = shows.complete && showWalks.allRead
-        pruneJellyfinSeries(playlistId: playlistId, flavor: flavor, seen: shows, fetched: !showViews.isEmpty && shows.complete)
-        persistResolvesSourcesOnDemand(!shows.episodesFetchedPerShow.isEmpty, playlistId: playlistId)
+        pruneJellyfinSeries(
+            playlistId: playlistId, flavor: flavor, seen: shows, fetched: !scopes.isEmpty && shows.complete,
+            keep: Self.keepRows(in: skip.categoryIDs(of: .series, playlistId: playlistId))
+        )
+        // A hidden library that resolves per show keeps the flag set.
+        if scopes.count == libraryScopes.count || !shows.episodesFetchedPerShow.isEmpty {
+            persistResolvesSourcesOnDemand(!shows.episodesFetchedPerShow.isEmpty, playlistId: playlistId)
+        }
         await progress?.complete(.series)
-
-        markPlaylistUpdated(playlistId)
     }
 
     private func scopes(_ connection: JellyfinConnection, playlistId: UUID, views: [JellyfinLibrary], type: CategoryType) -> [JellyfinViewScope] {
@@ -491,7 +532,13 @@ extension ContentSyncManager {
     /// Removes movies the server no longer lists. Gated on `fetched`: an empty
     /// library list is the transient-failure signature, and sweeping then
     /// would drop the whole catalog.
-    private func pruneJellyfinMovies(playlistId: UUID, flavor: MediaServerFlavor, seenIds: Set<String>, fetched: Bool) {
+    private func pruneJellyfinMovies(
+        playlistId: UUID,
+        flavor: MediaServerFlavor,
+        seenIds: Set<String>,
+        fetched: Bool,
+        keep: ((Movie) -> Bool)?
+    ) {
         guard fetched else { return }
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -503,7 +550,7 @@ extension ContentSyncManager {
         // under the prefix belongs to another source and is left alone.
         let infix = "-\(flavor.idInfix)-"
         var touched = TitleGroupPrimaries.Touched()
-        for movie in rows where movie.id.contains(infix) && !seenIds.contains(movie.id) {
+        for movie in rows where movie.id.contains(infix) && !seenIds.contains(movie.id) && keep?(movie) != true {
             TitleGroupPrimaries.delete(movie, from: context, recordingInto: &touched.movies)
         }
         TitleGroupPrimaries.recompute(categoryKeys: touched, in: context)

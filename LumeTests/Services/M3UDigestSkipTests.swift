@@ -248,4 +248,117 @@ struct M3UDigestSkipTests {
         let stored = try #require(try ModelContext(container).fetch(FetchDescriptor<Playlist>()).first)
         #expect(stored.epgURL == "http://example.com/embedded-guide.xml")
     }
+
+    // MARK: - Skip set
+
+    private func hideNews(in container: ModelContainer, playlistId: UUID) throws {
+        let id = "\(playlistId.uuidString)-\(CategoryType.live.rawValue)-News"
+        let context = ModelContext(container)
+        let category = try #require(try context.fetch(FetchDescriptor<Lume.Category>(predicate: #Predicate { $0.id == id })).first)
+        category.isHidden = true
+        try context.save()
+    }
+
+    private func deleteMovie(in container: ModelContainer) throws {
+        let context = ModelContext(container)
+        try context.delete(#require(try context.fetch(FetchDescriptor<Movie>()).first))
+        try context.save()
+    }
+
+    @Test func `a changed skip set imports the same file again`() async throws {
+        let container = try makeTestContainer()
+        let fileURL = try writeTempFile(playlist, ext: "m3u")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let entry = try makePlaylist(container: container, fileURL: fileURL)
+        let playlistId = entry.id
+        defer { clearDefaults(playlistId: playlistId) }
+
+        let manager = ContentSyncManager(modelContainer: container)
+        try await manager.syncPlaylist(entry)
+        let plain = try #require(M3UDigestStore.digest(playlistId: playlistId))
+
+        try hideNews(in: container, playlistId: playlistId)
+        try deleteMovie(in: container)
+        try await manager.syncPlaylist(entry)
+
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Movie>()) == 1, "A new skip set must re-import")
+        #expect(try hasNewsOne(in: container), "The hidden category's row stays as stored")
+        #expect(M3UDigestStore.digest(playlistId: playlistId) != plain)
+    }
+
+    @Test func `an unchanged skip set still skips the import`() async throws {
+        let container = try makeTestContainer()
+        let fileURL = try writeTempFile(playlist, ext: "m3u")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let entry = try makePlaylist(container: container, fileURL: fileURL)
+        let playlistId = entry.id
+        defer { clearDefaults(playlistId: playlistId) }
+
+        let manager = ContentSyncManager(modelContainer: container)
+        try await manager.syncPlaylist(entry)
+        try hideNews(in: container, playlistId: playlistId)
+        try await manager.syncPlaylist(entry)
+
+        try deleteMovie(in: container)
+        try await manager.syncPlaylist(entry)
+
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Movie>()) == 0, "Same bytes, same skips: no import")
+    }
+
+    // MARK: - Shown again
+
+    private func setNewsHidden(_ hidden: Bool, in container: ModelContainer, playlistId: UUID) throws {
+        let id = "\(playlistId.uuidString)-\(CategoryType.live.rawValue)-News"
+        let context = ModelContext(container)
+        let category = try #require(try context.fetch(FetchDescriptor<Lume.Category>(predicate: #Predicate { $0.id == id })).first)
+        category.isHidden = hidden
+        try context.save()
+    }
+
+    private func setHiddenTabs(_ tabs: Set<PlaylistTab>, in container: ModelContainer, playlistId: UUID) throws {
+        let context = ModelContext(container)
+        let stored = try #require(try context.fetch(FetchDescriptor<Playlist>(predicate: #Predicate { $0.id == playlistId })).first)
+        stored.hiddenTabs = tabs
+        try context.save()
+    }
+
+    @Test func `a category shown again is imported by the next sync of the same file`() async throws {
+        let container = try makeTestContainer()
+        let fileURL = try writeTempFile(playlist, ext: "m3u")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let entry = try makePlaylist(container: container, fileURL: fileURL)
+        let playlistId = entry.id
+        defer { clearDefaults(playlistId: playlistId) }
+
+        let manager = ContentSyncManager(modelContainer: container)
+        try await manager.syncPlaylist(entry)
+        try setNewsHidden(true, in: container, playlistId: playlistId)
+        try deleteNewsOne(in: container)
+        try await manager.syncPlaylist(entry)
+        #expect(try hasNewsOne(in: container) == false, "A hidden category is not written")
+
+        try setNewsHidden(false, in: container, playlistId: playlistId)
+        try await manager.syncPlaylist(entry)
+
+        #expect(try hasNewsOne(in: container), "The next sync must import the category shown again")
+    }
+
+    @Test func `a tab shown again is imported by the next sync of the same file`() async throws {
+        let container = try makeTestContainer()
+        let fileURL = try writeTempFile(playlist, ext: "m3u")
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+        let entry = try makePlaylist(container: container, fileURL: fileURL)
+        let playlistId = entry.id
+        defer { clearDefaults(playlistId: playlistId) }
+        try setHiddenTabs([.movies], in: container, playlistId: playlistId)
+
+        let manager = ContentSyncManager(modelContainer: container)
+        try await manager.syncPlaylist(entry)
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Movie>()) == 0)
+
+        try setHiddenTabs([], in: container, playlistId: playlistId)
+        try await manager.syncPlaylist(entry)
+
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Movie>()) == 1)
+    }
 }

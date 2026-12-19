@@ -255,7 +255,13 @@ extension ContentSyncManager {
         }
     }
 
-    func prunePlexSeries(playlistId: UUID, seenSeries: Set<String>, seenEpisodes: Set<String>, fetched: Bool) {
+    func prunePlexSeries(
+        playlistId: UUID,
+        seenSeries: Set<String>,
+        seenEpisodes: Set<String>,
+        fetched: Bool,
+        keep: ((Series) -> Bool)? = nil
+    ) {
         guard fetched else { return }
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -264,7 +270,7 @@ extension ContentSyncManager {
             predicate: #Predicate { $0.id.starts(with: prefix) }
         ))) ?? []
         var touched = TitleGroupPrimaries.Touched()
-        for series in rows where series.id.contains("-plex-") {
+        for series in rows where series.id.contains("-plex-") && keep?(series) != true {
             if seenSeries.contains(series.id) {
                 // The shell survives, but dropped episodes don't: delete them
                 // explicitly (no cascade from a surviving parent).

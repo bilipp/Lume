@@ -172,10 +172,11 @@ final class SignpostBenchmarks: XCTestCase {
     func testSignpostNamesAreUnique() {
         let all: [PerfSignpost] = [
             .playlistSync, .syncCategories, .syncMovies, .syncSeries, .syncLiveStreams,
+            .importMovies, .importSeries, .importLiveStreams,
             .xtreamFetchMovies, .xtreamDecodeMovies, .upsertMovies, .pruneMovies,
             .xtreamFetchSeries, .xtreamDecodeSeries, .upsertSeries, .pruneSeries,
             .xtreamFetchLiveStreams, .xtreamDecodeLiveStreams, .upsertLiveStreams, .pruneLiveStreams,
-            .xtreamPhaseSpacing,
+            .xtreamPhaseSpacing, .xtreamSkipFilter, .xtreamPrefetch,
             .m3uDownload, .m3uImport,
             .m3uParse, .m3uClassify,
             .m3uUpsertLive, .m3uUpsertMovies, .m3uUpsertEpisodes, .m3uBatchSave, .m3uTitleGroupPrimaries,

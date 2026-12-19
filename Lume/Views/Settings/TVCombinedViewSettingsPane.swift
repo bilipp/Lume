@@ -179,6 +179,9 @@
                             .accessibilityValue(Text(isOn.wrappedValue ? "On" : "Off"))
                     }
                 }
+
+                ShownContentSyncNote(playlist: playlist)
+                    .padding(.top, 20)
             }
             .focusSection()
             .onExitCommand(perform: closeDetail)

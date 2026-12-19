@@ -48,16 +48,20 @@ struct AutoSyncQueueTests {
     init() throws {
         container = try makeTestContainer()
         let stub = stub
-        queue = AutoSyncQueue { playlist, _, _, _ in try await stub.run(playlist) }
+        queue = AutoSyncQueue { playlist, _, _, _ in
+            try await stub.run(playlist)
+            return SyncOutcome()
+        }
     }
 
     private var context: ModelContext {
         container.mainContext
     }
 
-    private func makePlaylist(_ name: String, synced: Bool = false) -> Playlist {
+    private func makePlaylist(_ name: String, synced: Bool = false, syncedAt: Date? = nil) -> Playlist {
         let playlist = Playlist(name: name, serverURL: "http://\(name).example.com", username: "u", password: "p")
         if synced { playlist.lastSyncDate = Date().addingTimeInterval(-30 * 24 * 60 * 60) }
+        if let syncedAt { playlist.lastSyncDate = syncedAt }
         context.insert(playlist)
         return playlist
     }
@@ -215,10 +219,115 @@ struct AutoSyncQueueTests {
         #expect(queue.isFirstImportAwaiting(.series, in: scope))
     }
 
+    @Test func `a first import of live only clears every tab placeholder`() {
+        let fresh = makePlaylist("a")
+        queue.sync(fresh, context: context)
+        let scope = CatalogScope.isolated(fresh.id)
+        let progress = queue.running?.progress
+
+        progress?.skipContent(of: [.vod, .series])
+        #expect(!queue.isFirstImportAwaiting(.movies, in: scope))
+        #expect(!queue.isFirstImportAwaiting(.series, in: scope))
+        #expect(queue.isFirstImportAwaiting(.liveStreams, in: scope))
+
+        progress?.start(.liveStreams)
+        progress?.complete(.liveStreams)
+        #expect(!queue.isFirstImportAwaiting(.liveStreams, in: scope))
+    }
+
     @Test func `a refresh never hides the rows already there`() {
         let synced = makePlaylist("a", synced: true)
         queue.sync(synced, context: context)
 
         #expect(!queue.isFirstImportAwaiting(.movies, in: .isolated(synced.id)))
+    }
+
+    // MARK: Library Sync
+
+    private static func combined(_ playlists: [Playlist]) -> CatalogScope {
+        .combined(playlists.map { (id: $0.id, tabs: [.liveTV, .movies, .series]) })
+    }
+
+    @Test func `a tap when nothing on screen is due queues nothing`() {
+        let fresh = makePlaylist("a", syncedAt: Date())
+
+        queue.syncOnScreenIfDue(scope: .isolated(fresh.id), playlists: [fresh], frequency: .daily, context: context)
+
+        #expect(!queue.isBusy)
+        #expect(stub.started.isEmpty)
+    }
+
+    @Test func `a tap syncs the playlist on screen when it is due`() {
+        let stale = makePlaylist("a", synced: true)
+
+        queue.syncOnScreenIfDue(scope: .isolated(stale.id), playlists: [stale], frequency: .daily, context: context)
+
+        #expect(queue.running?.job.id == stale.id)
+        #expect(queue.running?.job.isManual == true)
+    }
+
+    @Test func `a tap under Manual never syncs after the first import`() {
+        let synced = makePlaylist("a", synced: true)
+        let neverSynced = makePlaylist("b")
+
+        queue.syncOnScreenIfDue(scope: .isolated(synced.id), playlists: [synced], frequency: .manual, context: context)
+        #expect(!queue.isBusy)
+
+        queue.syncOnScreenIfDue(scope: .isolated(neverSynced.id), playlists: [neverSynced], frequency: .manual, context: context)
+        #expect(queue.running?.job.id == neverSynced.id)
+    }
+
+    @Test func `a tap retries a sync that finished with a phase failed`() {
+        let partial = makePlaylist("a", syncedAt: Date())
+        SyncPartialFailureStore.record(Date().addingTimeInterval(-2 * 60 * 60), playlistId: partial.id)
+        defer { SyncPartialFailureStore.clear(playlistId: partial.id) }
+
+        queue.syncOnScreenIfDue(scope: .isolated(partial.id), playlists: [partial], frequency: .daily, context: context)
+
+        #expect(queue.running?.job.id == partial.id)
+    }
+
+    @Test func `a tap after a failure leaves it for Try Again`() async {
+        let failed = makePlaylist("a")
+        queue.sync(failed, context: context)
+        await finish(failed, throwing: SyncRunnerStub.Failure())
+
+        queue.syncOnScreenIfDue(scope: .isolated(failed.id), playlists: [failed], frequency: .daily, context: context)
+
+        #expect(!queue.isBusy)
+        #expect(queue.recentFailure() != nil)
+    }
+
+    @Test func `the Sync Now button syncs the playlist on screen even when it is not due`() {
+        let fresh = makePlaylist("a", syncedAt: Date())
+
+        queue.syncOnScreenNow(scope: .isolated(fresh.id), playlists: [fresh], frequency: .daily, context: context)
+
+        #expect(queue.running?.job.id == fresh.id)
+    }
+
+    @Test func `a tap in Combined queues only the due members`() {
+        let fresh = makePlaylist("a", syncedAt: Date())
+        let stale = makePlaylist("b", synced: true)
+        let members = [fresh, stale]
+
+        queue.syncOnScreenIfDue(scope: Self.combined(members), playlists: members, frequency: .daily, context: context)
+
+        #expect(queue.running?.job.id == stale.id)
+        #expect(queue.upNext.isEmpty)
+    }
+
+    @Test func `the Sync Now button in Combined queues every idle member when none is due`() {
+        let first = makePlaylist("a", syncedAt: Date())
+        let second = makePlaylist("b", syncedAt: Date())
+        let members = [first, second]
+        let scope = Self.combined(members)
+
+        queue.syncOnScreenIfDue(scope: scope, playlists: members, frequency: .daily, context: context)
+        #expect(!queue.isBusy)
+
+        queue.syncOnScreenNow(scope: scope, playlists: members, frequency: .daily, context: context)
+        #expect(queue.running?.job.id == first.id)
+        #expect(queue.upNext.map(\.id) == [second.id])
     }
 }
