@@ -4,11 +4,13 @@
 //
 //  The reusable standings grid the Sports Hub draws in a game-detail sheet and,
 //  later, in the full league-detail screen. It renders one league's table —
-//  rank, team, and the GP W D L GD PTS columns — as a `Grid` so the columns
-//  align across rows and every cell scales with Dynamic Type (no fixed heights).
+//  rank, team, and the columns its `StandingsLayout` picks — as a `Grid` so the
+//  columns align across rows and every cell scales with Dynamic Type (no fixed
+//  heights).
 //  A followed team's row is starred and washed with a subtle highlight band.
 //  A championship table of drivers or constructors (F1, IndyCar, NASCAR) has
-//  no games-played figures, so it collapses to rank, name and points.
+//  no games-played figures, so it collapses to rank, name and points — or
+//  prize money, for the darts Order of Merit.
 //
 //  It stays deliberately dumb: it takes a flat `[SportsStandingRow]` plus the
 //  set of followed team ids and an optional tap callback. The caller decides
@@ -20,6 +22,8 @@ import SwiftUI
 
 struct StandingsTable: View {
     let rows: [SportsStandingRow]
+    /// Built from the whole group, which can be longer than `rows`.
+    let layout: StandingsLayout
     /// Full follow keys (`SportsTeam.id`, i.e. "espn:{sport}/{slug}:{teamId}").
     /// Matched against each row's raw provider id via a colon-anchored suffix so
     /// the raw `teamId` on a standing row lines up with a full follow key.
@@ -34,20 +38,16 @@ struct StandingsTable: View {
 
     init(
         rows: [SportsStandingRow],
+        layout: StandingsLayout,
         followedTeamIds: Set<String>,
         onSelectLeague: (() -> Void)? = nil,
         showsHeader: Bool = true
     ) {
         self.rows = rows
+        self.layout = layout
         self.followedTeamIds = followedTeamIds
         self.onSelectLeague = onSelectLeague
         self.showsHeader = showsHeader
-    }
-
-    /// Whether every row is a driver or constructor: the season-long points
-    /// tables of motorsport, which have no per-game columns.
-    private var isChampionshipTable: Bool {
-        !rows.isEmpty && rows.allSatisfy { $0.kind != .team }
     }
 
     var body: some View {
@@ -74,15 +74,10 @@ struct StandingsTable: View {
     private var headerRow: some View {
         GridRow {
             headerCell("RK").gridColumnAlignment(.trailing)
-            headerCell(isChampionshipTable ? "" : "Team", alignment: .leading).gridColumnAlignment(.leading)
-            if !isChampionshipTable {
-                headerCell("GP").gridColumnAlignment(.trailing)
-                headerCell("W").gridColumnAlignment(.trailing)
-                headerCell("D").gridColumnAlignment(.trailing)
-                headerCell("L").gridColumnAlignment(.trailing)
-                headerCell("GD").gridColumnAlignment(.trailing)
+            headerCell(layout.isChampionship ? "" : "Team", alignment: .leading).gridColumnAlignment(.leading)
+            ForEach(layout.columns, id: \.self) { column in
+                headerCell(Self.headerTitle(column)).gridColumnAlignment(.trailing)
             }
-            headerCell("PTS").gridColumnAlignment(.trailing)
         }
         .accessibilityHidden(true)
     }
@@ -93,15 +88,51 @@ struct StandingsTable: View {
         GridRow {
             numberCell(row.rank, followed: followed)
             teamCell(row, followed: followed)
-            if !isChampionshipTable {
-                statCell(row.played, followed: followed, accessibility: statLabel(row.played) { Text("Games played \($0)") })
-                statCell(row.wins, followed: followed, accessibility: statLabel(row.wins) { Text("Wins \($0)") })
-                statCell(row.draws, followed: followed, accessibility: statLabel(row.draws) { Text("Draws \($0)") })
-                statCell(row.losses, followed: followed, accessibility: statLabel(row.losses) { Text("Losses \($0)") })
-                statCell(row.goalDifference, followed: followed, accessibility: statLabel(row.goalDifference) { Text("Goal difference \($0)") })
+            ForEach(layout.columns, id: \.self) { column in
+                cell(column, row: row, followed: followed)
             }
-            pointsCell(row.points, followed: followed)
         }
+    }
+
+    private static func headerTitle(_ column: StandingsColumn) -> LocalizedStringKey {
+        switch column {
+        case .played: "GP"
+        case .wins: "W"
+        case .draws: "D"
+        case .losses: "L"
+        case .difference: "GD"
+        case .points: "PTS"
+        case .winPercentage: "PCT"
+        case .prizeMoney: "Prize Money"
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ column: StandingsColumn, row: SportsStandingRow, followed: Bool) -> some View {
+        switch column {
+        case .played:
+            statCell(row.played, followed: followed, accessibility: statLabel(row.played) { Text("Games played \($0)") })
+        case .wins:
+            statCell(row.wins, followed: followed, accessibility: statLabel(row.wins) { Text("Wins \($0)") })
+        case .draws:
+            statCell(row.draws, followed: followed, accessibility: statLabel(row.draws) { Text("Draws \($0)") })
+        case .losses:
+            statCell(row.losses, followed: followed, accessibility: statLabel(row.losses) { Text("Losses \($0)") })
+        case .difference:
+            statCell(row.goalDifference, followed: followed, accessibility: statLabel(row.goalDifference) {
+                layout.countsPointDifference ? Text("Point difference \($0)") : Text("Goal difference \($0)")
+            })
+        case .points:
+            rankingCell(row.points.map { "\($0)" }, followed: followed)
+        case .winPercentage:
+            rankingCell(row.winFraction.map(Self.percentage), followed: followed)
+        case .prizeMoney:
+            rankingCell(row.prizeMoney.map(SportsStandingRow.formattedPrizeMoney), followed: followed)
+        }
+    }
+
+    private static func percentage(_ fraction: Double) -> String {
+        fraction.formatted(.percent.precision(.fractionLength(1)))
     }
 
     /// A stat cell's spoken label, or the raw dash for a missing value.
@@ -110,10 +141,19 @@ struct StandingsTable: View {
     }
 
     /// The whole row folded into the team cell so VoiceOver speaks one element:
-    /// "[Following, ] name, rank N, P points".
+    /// "[Following, ] name, rank N, P points", or wins, losses and win percentage
+    /// where the table is ranked on those.
     private func teamRowLabel(_ row: SportsStandingRow, followed: Bool) -> Text {
         var value = String(localized: "\(row.name), rank \(row.rank)")
-        if let points = row.points {
+        if layout.columns.contains(.winPercentage) {
+            if let wins = row.wins { value += ", " + String(localized: "Wins \(wins)") }
+            if let losses = row.losses { value += ", " + String(localized: "Losses \(losses)") }
+            if let fraction = row.winFraction {
+                value += ", " + String(localized: "Win percentage \(Self.percentage(fraction))")
+            }
+        } else if layout.columns.contains(.prizeMoney), let prizeMoney = row.prizeMoney {
+            value += ", " + String(localized: "Prize money \(SportsStandingRow.formattedPrizeMoney(prizeMoney))")
+        } else if layout.columns.contains(.points), let points = row.points {
             value += ", " + String(localized: "\(points) points")
         }
         if followed {
@@ -139,6 +179,9 @@ struct StandingsTable: View {
                 Image(systemName: "star.fill")
                     .font(.caption2)
                     .foregroundStyle(.yellow)
+            }
+            if let player = row.portraitPlayer {
+                SportsPlayerPhoto(team: player, size: portraitSize)
             }
             Text(verbatim: row.name)
                 .fontWeight(followed ? .semibold : .regular)
@@ -171,8 +214,9 @@ struct StandingsTable: View {
             .accessibilityLabel(accessibility)
     }
 
-    private func pointsCell(_ value: Int?, followed: Bool) -> some View {
-        Text(verbatim: value.map { "\($0)" } ?? "–")
+    /// The figure the table is ranked on, spoken as part of the team cell.
+    private func rankingCell(_ value: String?, followed: Bool) -> some View {
+        Text(verbatim: value ?? "–")
             .monospacedDigit()
             .fontWeight(.semibold)
             .padding(.vertical, 8)
@@ -186,6 +230,14 @@ struct StandingsTable: View {
     private var cellPadding: CGFloat {
         8
     }
+
+    private var portraitSize: CGFloat {
+        #if os(tvOS)
+            32
+        #else
+            20
+        #endif
+    }
 }
 
 /// A league's standings as one table per group — a conference, a division,
@@ -193,6 +245,7 @@ struct StandingsTable: View {
 /// more than one, so ranks never appear to restart mid-list.
 struct GroupedStandingsTable: View {
     let rows: [SportsStandingRow]
+    let sport: String
     let followedTeamIds: Set<String>
     var onSelectLeague: (() -> Void)?
 
@@ -207,7 +260,12 @@ struct GroupedStandingsTable: View {
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 8)
                     }
-                    StandingsTable(rows: group.rows, followedTeamIds: followedTeamIds, onSelectLeague: onSelectLeague)
+                    StandingsTable(
+                        rows: group.rows,
+                        layout: StandingsLayout(rows: group.rows, sport: sport),
+                        followedTeamIds: followedTeamIds,
+                        onSelectLeague: onSelectLeague
+                    )
                 }
             }
         }

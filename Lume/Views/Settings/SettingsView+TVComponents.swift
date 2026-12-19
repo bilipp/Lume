@@ -163,11 +163,18 @@ import SwiftUI
     /// The Sports settings pane: a Manage Teams shortcut, Hide Scores, a manual
     /// refresh bound to `SportsSyncService`, and the last-refresh stamp. The tab
     /// switch lives in Library. Standalone
-    /// so it owns its own presentation and refresh state.
+    /// so it owns its own presentation and refresh state; only the paywall is
+    /// the settings root's. Without Lume Pro both buttons open it.
     struct TVSportsSettingsPane: View {
+        let presentPaywall: (PremiumFeature) -> Void
+
         @AppStorage(SportsSyncService.hideScoresKey) private var hideScores = false
         @State private var sync = SportsSyncService.shared
         @State private var showManageTeams = false
+
+        private var isUnlocked: Bool {
+            SportsEntitlement.allowsRequests
+        }
 
         var body: some View {
             VStack(alignment: .leading, spacing: 36) {
@@ -175,10 +182,14 @@ import SwiftUI
                     TVSettingsSectionLabel("Sports")
 
                     Button {
+                        guard isUnlocked else { return presentPaywall(.sportsHub) }
                         showManageTeams = true
                     } label: {
                         HStack(spacing: 16) {
                             Label("Manage Teams", systemImage: "person.2.badge.plus")
+                            if !isUnlocked {
+                                PremiumBadge()
+                            }
                             Spacer(minLength: 0)
                             Image(systemName: "chevron.forward")
                                 .font(.system(size: 22, weight: .semibold))
@@ -193,10 +204,14 @@ import SwiftUI
                     TVSettingsSectionLabel("Sports Data")
 
                     Button {
+                        guard isUnlocked else { return presentPaywall(.sportsHub) }
                         sync.syncNow()
                     } label: {
                         HStack(spacing: 16) {
                             Text(sync.isSyncing ? "Refreshing…" : "Refresh Now")
+                            if !isUnlocked {
+                                PremiumBadge()
+                            }
                             Spacer(minLength: 0)
                             if sync.isSyncing {
                                 ProgressView()
@@ -209,10 +224,13 @@ import SwiftUI
                     TVSettingsValueRow("Last Refreshed", value: lastRefreshText)
                 }
 
-                Text("Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings come from ESPN, and each game links to a channel in your playlists.")
-                    .font(.system(size: 20))
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Follow leagues and teams to build your Sports Hub. Each game links to a channel in your playlists.")
+                    Text("Scores and schedules provided by \(SportsSource.creditList)")
+                }
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
             }
             .fullScreenCover(isPresented: $showManageTeams) {
                 TVManageTeamsPane()

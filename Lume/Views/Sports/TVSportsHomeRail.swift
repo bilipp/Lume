@@ -45,7 +45,7 @@ import SwiftUI
             .sheet(isPresented: $showManageTeams) { TVManageTeamsPane() }
             .fullScreenCover(item: $selectedFixture, onDismiss: presentPendingMedia) { fixture in
                 TVGameDetailSheet(
-                    fixture: fixture,
+                    openedFixture: fixture,
                     resolved: resolved[fixture.id] ?? [],
                     onWatch: watch,
                     focusChannelID: returnChannelID

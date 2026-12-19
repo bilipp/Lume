@@ -199,12 +199,7 @@ extension PlaylistTab {
                 }
 
                 Section {
-                    Toggle(isOn: $groupDuplicateTitles) {
-                        HStack(spacing: 6) {
-                            Text("Group Duplicate Titles")
-                            BetaBadge()
-                        }
-                    }
+                    Toggle("Group Duplicate Titles", isOn: $groupDuplicateTitles)
                 } footer: {
                     Text("Show a movie or series once when it's in several qualities, languages or playlists, and pick the version when you play it.")
                 }
@@ -289,7 +284,7 @@ extension PlaylistTab {
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
-                    TVOptionToggleRow(title: "Group Duplicate Titles", isOn: $groupDuplicateTitles, showsBetaBadge: true)
+                    TVOptionToggleRow(title: "Group Duplicate Titles", isOn: $groupDuplicateTitles)
                     Text("Show a movie or series once when it's in several qualities, languages or playlists, and pick the version when you play it.")
                         .font(.system(size: 20))
                         .foregroundStyle(.secondary)

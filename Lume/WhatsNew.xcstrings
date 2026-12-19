@@ -17889,6 +17889,96 @@
           }
         }
       }
+    },
+    "whatsNew.3_6.sportsHub.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبحت رياضة رمي السهام وكرة السلة في EuroLeague متاحتين الآن في مركز الرياضة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts und Basketball aus der EuroLeague sind jetzt im Sport-Hub."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts and EuroLeague basketball are now in the Sports Hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dardos y el baloncesto de la EuroLeague ya están en el Centro de deportes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fléchettes et le basket de l’EuroLeague arrivent dans l’Espace sports."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le freccette e il basket dell’EuroLeague sono ora nell’Hub Sport."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダーツとバスケットボールのEuroLeagueがスポーツハブに加わりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다트와 EuroLeague 농구가 이제 스포츠 허브에 추가되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts en EuroLeague-basketbal staan nu in de Sporthub."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart i koszykówka EuroLeague są już w Centrum sportu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dardos e o basquetebol da EuroLeague já estão na Central de Esportes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дартс и баскетбольная EuroLeague теперь в Спорт-хабе."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart ve EuroLeague basketbolu artık Spor Merkezi’nde."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞镖和 EuroLeague 篮球现已加入体育中心。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"
