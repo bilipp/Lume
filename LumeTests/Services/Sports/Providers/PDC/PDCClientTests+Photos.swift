@@ -65,6 +65,8 @@ extension PDCClientTests {
         let team = try JSONDecoder().decode(SportsTeam.self, from: Data(json.utf8))
         #expect(team.name == "Brannoc Alderwick")
         #expect(team.photoURL == nil)
+        #expect(team.countryCode == nil)
+        #expect(team.countryName == nil)
 
         let photographed = SportsTeam(
             leagueId: "pdc:darts/players", teamId: "101", name: "Brannoc Alderwick", shortName: "Alderwick",
@@ -72,5 +74,27 @@ extension PDCClientTests {
         )
         let roundTrip = try JSONDecoder().decode(SportsTeam.self, from: JSONEncoder().encode(photographed))
         #expect(roundTrip == photographed)
+    }
+
+    @Test func `a player keeps their country for the game page's label, a nation's pair does not`() throws {
+        let player = try #require(PDCClient.mapPlayer(
+            id: "101", firstName: "Brannoc", lastName: "Alderwick", countryCode: "GB-WLS",
+            leagueId: PDCSeries.playersLeagueID
+        ))
+        #expect(player.countryCode == "GB-WLS")
+        #expect(player.countryName == String(localized: "Wales"))
+
+        let dane = try #require(PDCClient.mapPlayer(
+            id: "104", firstName: "Orrin", lastName: "Vestergaard", countryCode: "DK",
+            leagueId: PDCSeries.playersLeagueID
+        ))
+        #expect(dane.countryName == Locale.current.localizedString(forRegionCode: "DK"))
+
+        let nation = try #require(PDCClient.mapPlayer(
+            id: "900", firstName: "Orrin", lastName: "Vestergaard", countryCode: "DK",
+            leagueId: PDCSeries.playersLeagueID, isNation: true
+        ))
+        #expect(nation.countryCode == nil)
+        #expect(nation.countryName == nil)
     }
 }

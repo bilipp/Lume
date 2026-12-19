@@ -16,7 +16,8 @@ of the existing catalog: it never adds channels, and playback only ever targets 
 Services/Sports/
 ├── Core/                     What every other folder builds on
 │   ├── SportsModels.swift      Value types: SportsFixture / Competitor / Team /
-│   │                           League / StandingRow / F1 sessions
+│   │                           League / StandingRow
+│   ├── SportsSessions.swift    A race weekend's sessions (F1)
 │   ├── SportsEventDetail.swift Game-detail value types: key events, stats, lineups
 │   ├── SportsTennis.swift      Set scores, the tour's singles draw, round labels;
 │   │                           which sports are athlete sports (tennis, darts)

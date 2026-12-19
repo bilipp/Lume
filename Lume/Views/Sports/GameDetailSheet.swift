@@ -210,11 +210,16 @@ struct GameDetailSheet: View {
 
     private func teamColumn(_ competitor: SportsCompetitor) -> some View {
         VStack(spacing: 8) {
-            TeamCrest(team: competitor.team, size: 64)
+            if fixture.isAthleteSport {
+                SportsPlayerPhoto(team: competitor.team, size: 64)
+            } else {
+                TeamCrest(team: competitor.team, size: 64)
+            }
             Text(verbatim: competitor.team.name)
                 .font(.headline)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
+            SportsCountryLabel(team: competitor.team)
             if showsRecordAndForm {
                 if let record = competitor.record, !record.isEmpty {
                     Text(verbatim: record)

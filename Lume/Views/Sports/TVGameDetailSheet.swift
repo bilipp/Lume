@@ -498,13 +498,20 @@
 
         private func teamColumn(_ competitor: SportsCompetitor) -> some View {
             VStack(spacing: 14) {
-                TeamCrest(team: competitor.team, size: 130)
-                    .accessibilityHidden(true)
+                Group {
+                    if fixture.isAthleteSport {
+                        SportsPlayerPhoto(team: competitor.team, size: 130)
+                    } else {
+                        TeamCrest(team: competitor.team, size: 130)
+                    }
+                }
+                .accessibilityHidden(true)
                 Text(verbatim: competitor.team.name)
                     .font(.system(size: 32, weight: .semibold))
                     .foregroundStyle(.white)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
+                SportsCountryLabel(team: competitor.team)
                 if showsRecordAndForm {
                     if let record = competitor.record, !record.isEmpty {
                         Text(verbatim: record)

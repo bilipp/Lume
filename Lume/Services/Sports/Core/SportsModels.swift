@@ -157,6 +157,9 @@ nonisolated struct SportsTeam: Identifiable, Codable, Hashable {
     let alternateColorHex: String?
     /// A darts player's portrait (`logoURL` stays the flag); `nil` elsewhere.
     let photoURL: URL?
+    /// A darts player's country (ISO 3166, or a UK nation such as `GB-ENG`),
+    /// which the game page names under the portrait; `nil` elsewhere.
+    let countryCode: String?
 
     init(
         leagueId: String,
@@ -168,7 +171,8 @@ nonisolated struct SportsTeam: Identifiable, Codable, Hashable {
         darkLogoURL: URL? = nil,
         colorHex: String? = nil,
         alternateColorHex: String? = nil,
-        photoURL: URL? = nil
+        photoURL: URL? = nil,
+        countryCode: String? = nil
     ) {
         id = SportsTeam.makeID(leagueId: leagueId, teamId: teamId)
         self.leagueId = leagueId
@@ -181,6 +185,7 @@ nonisolated struct SportsTeam: Identifiable, Codable, Hashable {
         self.colorHex = colorHex
         self.alternateColorHex = alternateColorHex
         self.photoURL = photoURL
+        self.countryCode = countryCode
     }
 
     /// `leagueId` already carries the "{source}:{sport}/{slug}" prefix, so the team id
@@ -277,48 +282,6 @@ nonisolated struct SportsCompetitor: Codable, Hashable {
         self.form = form
         self.record = record
         self.sets = sets
-    }
-}
-
-/// A weekend session for a race sport (F1): FP1/FP2/FP3/Qual/Race and its time.
-/// A race weekend's sessions, keyed by ESPN's competition type abbreviations.
-/// Sprint weekends replace FP2/FP3 with `SS` (sprint qualifying) and `SR`
-/// (the sprint itself).
-nonisolated enum SportsSessionKind: String, Codable, Hashable {
-    case fp1 = "FP1"
-    case fp2 = "FP2"
-    case fp3 = "FP3"
-    case sprintQualifying = "SS"
-    case sprint = "SR"
-    case qualifying = "Qual"
-    case race = "Race"
-
-    var displayName: LocalizedStringResource {
-        switch self {
-        case .fp1: "Free Practice 1"
-        case .fp2: "Free Practice 2"
-        case .fp3: "Free Practice 3"
-        case .sprintQualifying: "Sprint Qualifying"
-        case .sprint: "Sprint"
-        case .qualifying: "Qualifying"
-        case .race: "Race"
-        }
-    }
-}
-
-nonisolated struct SportsSession: Codable, Hashable {
-    let kind: SportsSessionKind
-    let date: Date
-    /// The session's own state as the provider reported it — the only status
-    /// that describes one session, since the weekend's covers all of them.
-    /// `nil` when the provider sent none and in snapshots written before the
-    /// field existed.
-    let state: SportsFixtureState?
-
-    init(kind: SportsSessionKind, date: Date, state: SportsFixtureState? = nil) {
-        self.kind = kind
-        self.date = date
-        self.state = state
     }
 }
 

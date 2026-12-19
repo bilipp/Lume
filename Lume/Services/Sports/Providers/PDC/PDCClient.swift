@@ -339,7 +339,8 @@ nonisolated extension PDCClient {
             shortName: isNation ? name : (last ?? name),
             abbreviation: "",
             logoURL: country.flatMap(flagURL),
-            photoURL: isNation ? nil : imageURL(image)
+            photoURL: isNation ? nil : imageURL(image),
+            countryCode: isNation ? nil : country
         )
     }
 
@@ -361,6 +362,8 @@ nonisolated extension PDCClient {
         }
     }
 
+    /// The country's name in the device language; England, Scotland, Wales
+    /// and Northern Ireland by name rather than as the United Kingdom.
     static func countryName(_ countryCode: String) -> String? {
         let code = countryCode.uppercased()
         if let nation = ukNations[code] { return String(localized: nation) }
@@ -382,6 +385,13 @@ nonisolated extension PDCClient {
         "GY": "guy", "ZA": "rsa", "KE": "ken", "UG": "uga", "BH": "bhr", "IN": "ind", "CN": "chn",
         "HK": "hkg", "JP": "jpn", "KR": "kor", "PH": "phi", "SG": "sin", "MY": "mas", "TH": "tha"
     ]
+}
+
+nonisolated extension SportsTeam {
+    /// A darts player's country by name, for the label under their portrait.
+    var countryName: String? {
+        countryCode.flatMap(PDCClient.countryName)
+    }
 }
 
 // MARK: - Month cache
