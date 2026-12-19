@@ -14,40 +14,58 @@ of the existing catalog: it never adds channels, and playback only ever targets 
 
 ```
 Services/Sports/
-├── SportsModels.swift        Value types: SportsFixture / Competitor / Team /
-│                             League / StandingRow / F1 sessions
-├── SportsEventDetail.swift   Game-detail value types: key events, stats, lineups
-├── SportsTennis.swift        Set scores, the tour's singles draw, round labels;
-│                             which sports are athlete sports (tennis, darts)
-├── SportsDataProvider.swift  The source-agnostic protocol (below)
-├── SportsHTTP.swift          The JSON fetch every client shares: one retry, nil on failure
-├── SportsProviderRouter.swift  The default provider: picks the client by league.source
-├── ESPNClient.swift          v1 provider — ESPN's keyless site/web API
-├── ESPNClient+Tennis.swift   Tennis's tournament/draw shape and the rankings
-├── ESPNDTOs.swift            All-optional Codable DTOs for the ESPN JSON
-├── EuroLeagueClient.swift    EuroLeague provider and its season cache (below)
-├── EuroLeagueLiveScores.swift  Live scores of games under way, one by one
-├── EuroLeagueDTOs.swift      All-optional Codable DTOs for the EuroLeague JSON
-├── PDCClient.swift           Darts provider, its month cache and series table (below)
-├── PDCClient+Detail.swift    Order of Merit, Premier League table, Tour Card holders, timeline
-├── PDCDTOs.swift             All-optional Codable JSON:API DTOs for the PDC feeds
-├── SportsCatalog.swift       League lookups, browse order, per-region defaults
-├── SportsCatalog+Leagues.swift  The curated table itself (~170 leagues, 25 sections)
-├── SportsCacheStore.swift    On-disk JSON snapshot per league (below)
-├── SportsCrestTint.swift     Fallback team colour read off the crest (below)
-├── SportsStore.swift         @MainActor @Observable — what the UI reads
-├── SportsSyncService.swift   Short-lived cache refresh + the live-score poll
-├── SportsSyncService+LivePoll.swift  Which games and days the live poll asks for
-├── SportsRefreshBackoff.swift  Retry waits after empty answers, standings due dates
-├── SportsEntitlement.swift   Whether a provider may be called: only with Lume Pro
-├── SportsFollowService.swift Follows (per profile, ordered) + region pre-follows
-├── SportsSpokenScore.swift   VoiceOver score check and kickoff text for the cards
-├── SportsMatcher.swift       Pure team-token matching (+ SportsTeamAliases.json)
-├── SportsChannelResolver.swift  Fixture → channel resolve (below)
-├── SportsChannelResolver+Racing.swift  Race sessions: series + session words
-├── SportsChannelResolver+Competition.swift  Tour-wide blocks (tennis, darts)
-└── SportsChannelPicks.swift  Device-local remembered channel picks
+├── Core/                     What every other folder builds on
+│   ├── SportsModels.swift      Value types: SportsFixture / Competitor / Team /
+│   │                           League / StandingRow / F1 sessions
+│   ├── SportsEventDetail.swift Game-detail value types: key events, stats, lineups
+│   ├── SportsTennis.swift      Set scores, the tour's singles draw, round labels;
+│   │                           which sports are athlete sports (tennis, darts)
+│   ├── SportsCatalog.swift     League lookups, browse order, per-region defaults
+│   ├── SportsCatalog+Leagues.swift  The curated table itself (~170 leagues, 25 sections)
+│   ├── SportsLabels.swift      Localised league, round and status labels
+│   ├── SportsSpokenScore.swift VoiceOver score check and kickoff text for the cards
+│   ├── SportsEntitlement.swift Whether a provider may be called: only with Lume Pro
+│   ├── SportsFollowService.swift  Follows (per profile, ordered) + region pre-follows
+│   └── SportsRailPlanner.swift What the Home Sports rail shows
+├── Providers/                The source-agnostic seam and one folder per source
+│   ├── SportsDataProvider.swift   The protocol (below)
+│   ├── SportsProviderRouter.swift The default provider: picks the client by league.source
+│   ├── SportsHTTP.swift        The JSON fetch every client shares: one retry, nil on failure
+│   ├── SportsParsing.swift     Field parsing every client shares
+│   ├── ESPN/                   v1 provider — ESPN's keyless site/web API
+│   │   ├── ESPNClient.swift
+│   │   ├── ESPNClient+Tennis.swift  Tennis's tournament/draw shape and the rankings
+│   │   └── ESPNDTOs.swift      All-optional Codable DTOs for the ESPN JSON
+│   ├── EuroLeague/
+│   │   ├── EuroLeagueClient.swift     Provider and its season cache (below)
+│   │   ├── EuroLeagueLiveScores.swift Live scores of games under way, one by one
+│   │   └── EuroLeagueDTOs.swift       All-optional Codable DTOs for the EuroLeague JSON
+│   └── PDC/
+│       ├── PDCClient.swift     Darts provider, its month cache and series table (below)
+│       ├── PDCClient+Detail.swift  Order of Merit, Premier League table, Tour Card holders, timeline
+│       └── PDCDTOs.swift       All-optional Codable JSON:API DTOs for the PDC feeds
+├── Sync/                     Refresh, cache and what the UI reads
+│   ├── SportsStore.swift       @MainActor @Observable — what the UI reads
+│   ├── SportsSyncService.swift Short-lived cache refresh + the live-score poll
+│   ├── SportsSyncService+LivePoll.swift  Which games and days the live poll asks for
+│   ├── SportsSyncService+Roster.swift    The roster a league's team list asks for when opened
+│   ├── SportsCacheStore.swift  On-disk JSON snapshot per league (below)
+│   ├── SportsRefreshBackoff.swift  Retry waits after empty answers, standings due dates
+│   └── SportsCrestTint.swift   Fallback team colour read off the crest (below)
+└── Matching/                 Fixture → channel
+    ├── SportsMatcher.swift     Pure team-token matching (+ SportsTeamAliases.json)
+    ├── SportsChannelResolver.swift  Fixture → channel resolve (below)
+    ├── SportsChannelResolver+Index.swift  Narrows each fixture to the channels that can match it
+    ├── SportsChannelResolver+Cache.swift  Resolved channels remembered per fixture
+    ├── SportsChannelResolver+Racing.swift  Race sessions: series + session words
+    ├── SportsChannelResolver+Competition.swift  Tour-wide blocks (tennis, darts)
+    └── SportsChannelPicks.swift  Device-local remembered channel picks
 ```
+
+A new source gets its own `Providers/<Source>/` folder and a case in
+`SportsProviderRouter`; nothing outside `Providers/` names a client. Tests
+mirror this layout under `LumeTests/Services/Sports/`. Both are synchronized
+folders, so a move never touches the project file.
 
 Data model decisions that outrank first instincts:
 
