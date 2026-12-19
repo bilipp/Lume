@@ -425,6 +425,7 @@ struct LumeApp: App {
                     // network) so the in-player subtitle search can download
                     // without sending the viewer to Settings first.
                     OpenSubtitlesService.shared.restore()
+                    BazarrService.shared.restore()
 
                     // Lamps a crash left in Hue stream colours. Never under tests
                     // or previews, which must not reach a real bridge.

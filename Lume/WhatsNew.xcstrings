@@ -17170,6 +17170,96 @@
         }
       }
     },
+    "whatsNew.3_6.bazarr.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كنت تشغّل Bazarr، يمكن لـ Lume الآن تحميل الترجمات منه إلى جانب OpenSubtitles. تجد ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Bazarr betreibst, kann Lume jetzt Untertitel daraus laden, neben OpenSubtitles. Zu finden unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you run Bazarr, Lume can now load subtitles from it, next to OpenSubtitles. Find it in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si usas Bazarr, ahora Lume puede cargar subtítulos desde él, junto a OpenSubtitles. Está en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous utilisez Bazarr, Lume peut désormais charger ses sous-titres, en plus d’OpenSubtitles. Rendez-vous dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usi Bazarr, ora Lume può caricare i sottotitoli da lì, oltre che da OpenSubtitles. Trovi tutto in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrを運用していれば、OpenSubtitlesに加えてBazarrからも字幕を読み込めるようになりました。設定 › プレーヤーから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr를 사용한다면 이제 OpenSubtitles와 함께 Bazarr에서도 자막을 불러올 수 있습니다. 설정 › 플레이어에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draai je Bazarr, dan kan Lume er nu ondertitels uit laden, naast OpenSubtitles. Je vindt het in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli korzystasz z Bazarr, Lume może teraz wczytywać z niego napisy, obok OpenSubtitles. Znajdziesz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa o Bazarr, o Lume já pode carregar legendas a partir dele, além do OpenSubtitles. Encontra isto em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если у вас есть Bazarr, Lume теперь может загружать субтитры из него, наряду с OpenSubtitles. Ищите в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr kullanıyorsanız Lume artık OpenSubtitles’ın yanı sıra Bazarr’dan da altyazı yükleyebilir. Ayarlar › Oynatıcı’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你在使用 Bazarr，Lume 现在可以从中载入字幕，与 OpenSubtitles 并列。可在“设置 › 播放器”中找到。"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.customUserAgent.note" : {
       "comment" : "What’s New 3.6 note.",
       "extractionState" : "manual",

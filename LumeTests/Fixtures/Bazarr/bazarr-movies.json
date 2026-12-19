@@ -1,0 +1,48 @@
+{
+  "data": [
+    {
+      "alternativeTitles": ["Example Title Alt"],
+      "audio_language": [{"name": "English", "code2": "en", "code3": "eng"}],
+      "created_at_timestamp": "2026-12-19 08:00:00.000000",
+      "fanart": "/images/movies/MediaCover/1/fanart.jpg?h=0000",
+      "imdbId": "tt9900001",
+      "missing_subtitles": [],
+      "monitored": true,
+      "overview": "A fabricated film used only in tests.",
+      "path": "/movies/Example Title (2024)/Example Title (2024).mkv",
+      "poster": "/images/movies/MediaCover/1/poster-500.jpg?h=0000",
+      "profileId": null,
+      "radarrId": 1,
+      "sceneName": null,
+      "subtitles": [
+        {"name": "English", "code2": "en", "code3": "eng", "path": "/movies/Example Title (2024)/Example Title (2024).en.srt", "forced": false, "hi": false, "file_size": 131, "embedded_track_id": null, "id": 2},
+        {"name": "German", "code2": "de", "code3": "deu", "path": "/movies/Example Title (2024)/Example Title (2024).de.ass", "forced": false, "hi": true, "file_size": 559, "embedded_track_id": null, "id": 1},
+        {"name": "French", "code2": "fr", "code3": "fra", "path": "/movies/Example Title (2024)/Example Title (2024).mkv", "forced": false, "hi": false, "file_size": null, "embedded_track_id": 3, "id": 3},
+        {"name": "Spanish", "code2": "es", "code3": "spa", "path": null, "forced": true, "hi": false, "file_size": null, "embedded_track_id": null, "id": 4}
+      ],
+      "tags": [],
+      "title": "Example Title",
+      "year": "2024"
+    },
+    {
+      "alternativeTitles": [],
+      "audio_language": [{"name": "English", "code2": "en", "code3": "eng"}],
+      "created_at_timestamp": "2026-12-19 08:00:00.000000",
+      "fanart": "",
+      "imdbId": "",
+      "missing_subtitles": [{"name": "English", "code2": "en", "code3": "eng", "forced": false, "hi": false}],
+      "monitored": true,
+      "overview": "",
+      "path": "/movies/Quiet Harbor (2019)/Quiet Harbor (2019).mkv",
+      "poster": "",
+      "profileId": 1,
+      "radarrId": 2,
+      "sceneName": null,
+      "subtitles": [],
+      "tags": [],
+      "title": "Quiet Harbor",
+      "year": "2019"
+    }
+  ],
+  "total": 2
+}

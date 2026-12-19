@@ -3,7 +3,7 @@
 //  Lume
 //
 //  The Subtitles section of the iOS / macOS / visionOS Player page: subtitle
-//  style, the automatic subtitle languages and OpenSubtitles.
+//  style, the automatic subtitle languages, OpenSubtitles and Bazarr.
 //
 
 #if !os(tvOS)
@@ -14,6 +14,7 @@
         @AppStorage(PlayerSettings.Language.autoSelectSubtitlesKey)
         private var autoSelectSubtitles = PlayerSettings.Language.autoSelectSubtitlesDefault
         @State private var openSubtitles = OpenSubtitlesService.shared
+        @State private var bazarr = BazarrService.shared
 
         var body: some View {
             Section {
@@ -36,6 +37,19 @@
                                 Text(verbatim: username)
                                     .foregroundStyle(.secondary)
                             }
+                        }
+                    }
+                }
+
+                NavigationLink {
+                    BazarrIntegrationView()
+                } label: {
+                    HStack {
+                        Text(verbatim: "Bazarr")
+                        Spacer()
+                        if let host = bazarr.displayHost {
+                            Text(verbatim: host)
+                                .foregroundStyle(.secondary)
                         }
                     }
                 }

@@ -15094,6 +15094,447 @@
         }
       }
     },
+    "Bazarr" : {
+      "comment" : "Product name of the Bazarr subtitle manager; keep as is.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr"
+          }
+        }
+      }
+    },
+    "Bazarr couldn't be reached. Check the address and that the server is running." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعذّر الوصول إلى Bazarr. تحقّق من العنوان ومن أن الخادم قيد التشغيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr ist nicht erreichbar. Prüfe die Adresse und ob der Server läuft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr couldn't be reached. Check the address and that the server is running."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo conectar con Bazarr. Comprueba la dirección y que el servidor esté en marcha."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre Bazarr. Vérifiez l’adresse et que le serveur est en marche."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile raggiungere Bazarr. Controlla l’indirizzo e che il server sia in esecuzione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrに接続できませんでした。アドレスと、サーバが動作しているかを確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr에 연결할 수 없습니다. 주소와 서버가 실행 중인지 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr is niet bereikbaar. Controleer het adres en of de server draait."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nie można połączyć się z Bazarr. Sprawdź adres i czy serwer działa."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível contactar o Bazarr. Verifique o endereço e se o servidor está em execução."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось подключиться к Bazarr. Проверьте адрес и что сервер запущен."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr’a ulaşılamadı. Adresi ve sunucunun çalıştığını kontrol edin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法连接 Bazarr。请检查地址，并确认服务器正在运行。"
+          }
+        }
+      }
+    },
+    "Bazarr didn't accept the API key. You'll find it in Bazarr under Settings › General." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لم يقبل Bazarr مفتاح API. تجده في Bazarr ضمن Settings › General."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr hat den API-Schlüssel nicht akzeptiert. Du findest ihn in Bazarr unter Settings › General."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr didn't accept the API key. You'll find it in Bazarr under Settings › General."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr no ha aceptado la clave de API. La encontrarás en Bazarr, en Settings › General."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr n’a pas accepté la clé API. Vous la trouverez dans Bazarr, sous Settings › General."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr non ha accettato la chiave API. La trovi in Bazarr in Settings › General."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BazarrがAPIキーを受け付けませんでした。キーはBazarrのSettings › Generalにあります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr가 API 키를 받아들이지 않았습니다. 키는 Bazarr의 Settings › General에 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr heeft de API-sleutel niet geaccepteerd. Je vindt hem in Bazarr onder Settings › General."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr nie zaakceptował klucza API. Znajdziesz go w Bazarr w Settings › General."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Bazarr não aceitou a chave de API. Encontra-a no Bazarr em Settings › General."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr не принял ключ API. Он есть в Bazarr в разделе Settings › General."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr API anahtarını kabul etmedi. Anahtarı Bazarr’da Settings › General altında bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 未接受该 API 密钥。你可以在 Bazarr 的 Settings › General 中找到它。"
+          }
+        }
+      }
+    },
+    "Bazarr reported an error (%lld)." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أبلغ Bazarr عن خطأ (%lld)."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr hat einen Fehler gemeldet (%lld)."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr reported an error (%lld)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr ha informado de un error (%lld)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr a signalé une erreur (%lld)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr ha segnalato un errore (%lld)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrがエラーを返しました（%lld）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr에서 오류가 발생했습니다(%lld)."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr meldde een fout (%lld)."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr zgłosił błąd (%lld)."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Bazarr comunicou um erro (%lld)."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr сообщил об ошибке (%lld)."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr bir hata bildirdi (%lld)."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 报告了错误（%lld）。"
+          }
+        }
+      }
+    },
+    "Bazarr sent an unexpected response." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أرسل Bazarr ردًّا غير متوقّع."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr hat eine unerwartete Antwort gesendet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr sent an unexpected response."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr ha enviado una respuesta inesperada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr a envoyé une réponse inattendue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr ha inviato una risposta inattesa."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrから予期しない応答が返されました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr가 예상치 못한 응답을 보냈습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr stuurde een onverwacht antwoord."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr wysłał nieoczekiwaną odpowiedź."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Bazarr enviou uma resposta inesperada."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr прислал неожиданный ответ."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr beklenmeyen bir yanıt gönderdi."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 返回了意外的响应。"
+          }
+        }
+      }
+    },
     "Before You Pair" : {
       "comment" : "Recording Server settings: heading of the one-time disclosure shown before the first pairing.",
       "localizations" : {
@@ -20224,6 +20665,95 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在设置中选择要合并的播放列表"
+          }
+        }
+      }
+    },
+    "Choose Search Online… in the player's subtitle menu to load subtitles Bazarr already has for the movie or episode." : {
+      "comment" : "Bazarr settings: footer under the connected server. 'Search Online…' is the player's subtitle menu entry. Bazarr is a product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر «البحث عبر الإنترنت…» في قائمة الترجمة في المشغّل لتحميل الترجمات الموجودة لدى Bazarr للفيلم أو الحلقة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Online suchen …“ im Untertitelmenü des Players, um Untertitel zu laden, die Bazarr für den Film oder die Folge schon hat."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Search Online… in the player's subtitle menu to load subtitles Bazarr already has for the movie or episode."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige «Buscar en línea…» en el menú de subtítulos del reproductor para cargar los subtítulos que Bazarr ya tiene para la película o el episodio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « Rechercher en ligne… » dans le menu des sous-titres du lecteur pour charger les sous-titres que Bazarr possède déjà pour le film ou l’épisode."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli «Cerca online…» nel menu dei sottotitoli del lettore per caricare i sottotitoli che Bazarr ha già per il film o l’episodio."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレーヤーの字幕メニューで「オンラインで検索…」を選ぶと、Bazarrにすでにある映画やエピソードの字幕を読み込めます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플레이어의 자막 메뉴에서 ‘온라인 검색…’을 선택하면 Bazarr에 이미 있는 영화나 에피소드의 자막을 불러올 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies ‘Zoek online…’ in het ondertitelmenu van de speler om ondertitels te laden die Bazarr al heeft voor de film of aflevering."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz „Szukaj online…” w menu napisów odtwarzacza, aby wczytać napisy, które Bazarr ma już dla filmu lub odcinka."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha “Pesquisar on-line…” no menu de legendas do leitor para carregar as legendas que o Bazarr já tem para o filme ou episódio."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите «Искать онлайн…» в меню субтитров плеера, чтобы загрузить субтитры, которые уже есть в Bazarr для фильма или серии."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr’da film veya bölüm için zaten bulunan altyazıları yüklemek için oynatıcının altyazı menüsünde “Çevrimiçi Ara…” seçeneğini seçin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在播放器的字幕菜单中选择“在线搜索…”，即可载入 Bazarr 已有的该影片或剧集的字幕。"
           }
         }
       }
@@ -36304,6 +36834,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "输入新设备上显示的 6 位数代码。"
+          }
+        }
+      }
+    },
+    "Enter the address of your Bazarr server, for example http://192.168.1.10:6767." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أدخل عنوان خادم Bazarr، مثل http://192.168.1.10:6767."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gib die Adresse deines Bazarr-Servers ein, zum Beispiel http://192.168.1.10:6767."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter the address of your Bazarr server, for example http://192.168.1.10:6767."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduce la dirección de tu servidor Bazarr, por ejemplo http://192.168.1.10:6767."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisissez l’adresse de votre serveur Bazarr, par exemple http://192.168.1.10:6767."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inserisci l’indirizzo del tuo server Bazarr, ad esempio http://192.168.1.10:6767."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrサーバのアドレスを入力してください（例：http://192.168.1.10:6767）。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 서버 주소를 입력하세요. 예: http://192.168.1.10:6767"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voer het adres van je Bazarr-server in, bijvoorbeeld http://192.168.1.10:6767."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wpisz adres serwera Bazarr, na przykład http://192.168.1.10:6767."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introduza o endereço do seu servidor Bazarr, por exemplo http://192.168.1.10:6767."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Введите адрес сервера Bazarr, например http://192.168.1.10:6767."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr sunucunuzun adresini girin, örneğin http://192.168.1.10:6767."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请输入你的 Bazarr 服务器地址，例如 http://192.168.1.10:6767。"
           }
         }
       }
@@ -71668,6 +72286,94 @@
         }
       }
     },
+    "No subtitles in your languages" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا توجد ترجمات بلغاتك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keine Untertitel in deinen Sprachen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No subtitles in your languages"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No hay subtítulos en tus idiomas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun sous-titre dans vos langues"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nessun sottotitolo nelle tue lingue"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択した言語の字幕はありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 언어의 자막이 없음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geen ondertitels in je talen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak napisów w Twoich językach"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sem legendas nos seus idiomas"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет субтитров на ваших языках"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dillerinizde altyazı yok"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有你所选语言的字幕"
+          }
+        }
+      }
+    },
     "No Teams" : {
       "localizations" : {
         "ar" : {
@@ -72343,6 +73049,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未连接"
+          }
+        }
+      }
+    },
+    "Not in your Bazarr library" : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "غير موجود في مكتبة Bazarr"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht in deiner Bazarr-Mediathek"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not in your Bazarr library"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No está en tu biblioteca de Bazarr"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Absent de votre bibliothèque Bazarr"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è nella tua libreria Bazarr"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrのライブラリにありません"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 보관함에 없음"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Niet in je Bazarr-bibliotheek"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Brak w bibliotece Bazarr"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está na sua biblioteca do Bazarr"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет в вашей библиотеке Bazarr"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr arşivinizde yok"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "不在你的 Bazarr 资料库中"
           }
         }
       }
@@ -94638,88 +95432,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已限制"
-          }
-        }
-      }
-    },
-    "Results" : {
-      "localizations" : {
-        "ar" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "النتائج"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ergebnisse"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultados"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Résultats"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Risultati"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "検索結果"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "검색 결과"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultaten"
-          }
-        },
-        "pl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Wyniki"
-          }
-        },
-        "pt" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Resultados"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Результаты"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sonuçlar"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "搜索结果"
           }
         }
       }
@@ -122092,6 +122804,95 @@
         }
       }
     },
+    "The address of your Bazarr server and the API key from Bazarr's Settings › General. For an http:// address without a port, Lume uses %@." : {
+      "comment" : "Bazarr settings: connect form footer; the placeholder is the default port number, used only for http:// addresses without a port or path. Bazarr is a product name.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "عنوان خادم Bazarr ومفتاح API من Settings › General في Bazarr. لعنوان http:// بدون منفذ، يستخدم Lume المنفذ %@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Adresse deines Bazarr-Servers und der API-Schlüssel aus Settings › General in Bazarr. Bei einer http://-Adresse ohne Port verwendet Lume %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The address of your Bazarr server and the API key from Bazarr's Settings › General. For an http:// address without a port, Lume uses %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La dirección de tu servidor Bazarr y la clave de API de Settings › General en Bazarr. Para una dirección http:// sin puerto, Lume usa el %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse de votre serveur Bazarr et la clé API figurant dans Settings › General de Bazarr. Pour une adresse http:// sans port, Lume utilise %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’indirizzo del tuo server Bazarr e la chiave API da Settings › General di Bazarr. Per un indirizzo http:// senza porta, Lume usa la %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "BazarrサーバのアドレスとBazarrのSettings › GeneralにあるAPIキー。ポートのないhttp://アドレスでは、Lumeは%@を使います。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr 서버 주소와 Bazarr의 Settings › General에 있는 API 키입니다. 포트가 없는 http:// 주소에는 Lume이 %@ 포트를 사용합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het adres van je Bazarr-server en de API-sleutel uit Settings › General in Bazarr. Voor een http://-adres zonder poort gebruikt Lume %@."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adres serwera Bazarr i klucz API z Settings › General w Bazarr. Dla adresu http:// bez portu Lume używa %@."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O endereço do seu servidor Bazarr e a chave de API de Settings › General no Bazarr. Para um endereço http:// sem porta, o Lume usa %@."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Адрес сервера Bazarr и ключ API из раздела Settings › General в Bazarr. Для адреса http:// без порта Lume использует %@."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr sunucunuzun adresi ve Bazarr’ın Settings › General bölümündeki API anahtarı. Bağlantı noktası olmayan bir http:// adresi için Lume %@ kullanır."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 Bazarr 服务器地址，以及 Bazarr 中 Settings › General 里的 API 密钥。对于未填写端口的 http:// 地址，Lume 使用 %@。"
+          }
+        }
+      }
+    },
     "The address of your Dispatcharr server. Without a port, Lume uses %@." : {
       "comment" : "Dispatcharr sign-in sheet: address footer; the placeholder is the default port number. Dispatcharr is a product name.",
       "localizations" : {
@@ -126384,6 +127185,94 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此账户已存在。请改用代码或恢复密钥加入。"
+          }
+        }
+      }
+    },
+    "This Bazarr version can't send subtitles to Lume. Update Bazarr and try again." : {
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "لا يستطيع إصدار Bazarr هذا إرسال الترجمات إلى Lume. حدّث Bazarr وحاول مرة أخرى."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Bazarr-Version kann keine Untertitel an Lume senden. Aktualisiere Bazarr und versuche es noch einmal."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This Bazarr version can't send subtitles to Lume. Update Bazarr and try again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Bazarr no puede enviar subtítulos a Lume. Actualiza Bazarr e inténtalo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Bazarr ne peut pas envoyer de sous-titres à Lume. Mettez Bazarr à jour et réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione di Bazarr non può inviare sottotitoli a Lume. Aggiorna Bazarr e riprova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このバージョンのBazarrはLumeに字幕を送れません。Bazarrをアップデートしてもう一度お試しください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 버전의 Bazarr는 Lume에 자막을 보낼 수 없습니다. Bazarr를 업데이트한 후 다시 시도하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze versie van Bazarr kan geen ondertitels naar Lume sturen. Werk Bazarr bij en probeer het opnieuw."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ta wersja Bazarr nie może wysyłać napisów do Lume. Zaktualizuj Bazarr i spróbuj ponownie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do Bazarr não consegue enviar legendas para o Lume. Atualize o Bazarr e tente novamente."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эта версия Bazarr не может передавать субтитры в Lume. Обновите Bazarr и повторите попытку."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu Bazarr sürümü Lume’a altyazı gönderemiyor. Bazarr’ı güncelleyip yeniden deneyin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此版本的 Bazarr 无法向 Lume 发送字幕。请更新 Bazarr 后重试。"
           }
         }
       }

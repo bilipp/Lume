@@ -126,6 +126,9 @@ struct SettingsView: View {
         /// Whether the Player category is drilled into OpenSubtitles in place.
         /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
         @State var showingOpenSubtitles = false
+        /// Whether the Player category is drilled into Bazarr in place.
+        /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
+        @State var showingBazarr = false
         /// Whether the Player category is drilled into Subtitle Style in place.
         /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
         @State var showingSubtitleStyle = false
@@ -355,6 +358,7 @@ struct SettingsView: View {
             showingCombinedView = false
             showingEngines = false
             showingOpenSubtitles = false
+            showingBazarr = false
             showingSubtitleStyle = false
             showingHue = false
             showingRecordingServer = false
@@ -550,6 +554,8 @@ struct SettingsView: View {
                             TVHueSettingsPane { presentPaywall($0) }
                         } else if showingOpenSubtitles {
                             TVOpenSubtitlesIntegrationView()
+                        } else if showingBazarr {
+                            TVBazarrIntegrationView()
                         } else if showingSubtitleStyle {
                             TVSubtitleStyleSettingsView()
                         } else if let selectedEngineOptions {

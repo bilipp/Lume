@@ -60,16 +60,20 @@
 
     /// A small uppercase grouped-section header.
     struct TVSettingsSectionLabel: View {
-        private let title: LocalizedStringKey
+        private let title: Text
 
         init(_ title: LocalizedStringKey) {
-            self.title = title
+            self.title = Text(title)
+        }
+
+        init(verbatim title: String) {
+            self.title = Text(verbatim: title)
         }
 
         var body: some View {
             // `.textCase` uppercases the *localized* string for display while the
             // catalog lookup still happens on the original-case key.
-            Text(title)
+            title
                 .textCase(.uppercase)
                 .font(.system(size: TVSettingsMetrics.labelFontSize, weight: .semibold))
                 .tracking(1.4)
@@ -189,6 +193,15 @@
                 .textContentType(contentType)
                 .autocorrectionDisabled()
             }
+        }
+    }
+
+    /// Runs `body` once a field's keyboard has dismissed: tvOS hands focus back
+    /// to the field as it does, overriding a focus write made right away.
+    func afterTVKeyboardDismiss(_ body: @escaping @MainActor () -> Void) {
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(500))
+            body()
         }
     }
 

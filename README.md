@@ -182,6 +182,7 @@ adapted per size class
 - **Next Up** overlay with auto-play for series episodes
 - **Skip Intro / Recap** overlay during playback, powered by IntroDB skip windows
 - **OpenSubtitles** search from the player's subtitle menu — find and load an external subtitle track for any movie or episode whose stream ships without one
+- **Bazarr** subtitles — connect your own Bazarr server in Settings › Player and the subtitles it has already downloaded for a movie or episode show up in the same menu, above the OpenSubtitles results
 - **Subtitle styles** — size, font, colour, background box, edge and position, with a live preview in Settings › Player › Subtitle Style (KSPlayer, Lume Engine and AVPlayer; VLCKit follows the size)
 - Optional **Trakt** scrobbling — plus one-tap import of your existing Trakt watched history — and **TMDB** metadata enrichment
 - Optional **Simkl** scrobbling via the OAuth 2.0 device flow, with watched-history import on connect and the manual re-import for later
@@ -302,6 +303,7 @@ Lume follows a clean, layered SwiftUI architecture:
 │    ├─ SimklService        OAuth device flow + scrobbling  │
 │    ├─ MDBListService      OAuth device flow + scrobbling  │
 │    ├─ OpenSubtitlesClient external subtitle search        │
+│    ├─ BazarrClient        self-hosted subtitle library    │
 │    ├─ ContentSyncManager  background catalog indexing     │
 │    └─ ImagePipeline        cached async image loading     │
 ├─────────────────────────────────────────────────────────┤
@@ -317,7 +319,7 @@ Lume follows a clean, layered SwiftUI architecture:
 - **Persistence** — SwiftData (8 model types, local catalog index)
 - **Playback** — VLCKit · KSPlayer (FFmpegKit) · AVPlayer · LumeEngine (FFmpeg 9, beta) · AetherEngine (FFmpeg; iOS, macOS, tvOS)
 - **Networking** — `URLSession` with typed endpoints, retry/backoff, and error classification
-- **Integrations** — TMDB (metadata), MDBList (ratings), Trakt & Simkl (device OAuth + scrobbling), OpenSubtitles (external subtitle tracks)
+- **Integrations** — TMDB (metadata), MDBList (ratings), Trakt & Simkl (device OAuth + scrobbling), OpenSubtitles and Bazarr (external subtitle tracks)
 - **Localization** — 14 languages via String Catalogs (English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Japanese, Korean, Simplified Chinese, Arabic), with right-to-left layout for Arabic
 
 **Dependencies** (Swift Package Manager)
@@ -340,7 +342,7 @@ Lume/
 ├── ContentView.swift        Root view / login gate
 ├── Models/                  SwiftData models & sort options
 ├── Services/
-│   ├── Network/             Xtream, M3U, TMDB, MDBList, Trakt, Simkl, OpenSubtitles clients
+│   ├── Network/             Xtream, M3U, TMDB, MDBList, Trakt, Simkl, OpenSubtitles, Bazarr clients
 │   ├── Sync/                Content sync manager & progress
 │   ├── Player/              Playable media, settings, history, NextUp
 │   └── Images/              Image cache & pipeline
