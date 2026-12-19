@@ -297,17 +297,10 @@ struct FixtureCard: View {
         }
         switch fixture.status.state {
         case .scheduled:
-            if fixture.startTimeIsTentative == true {
-                if showsDateLine { parts.append(fixture.headlineDate.formatted(date: .abbreviated, time: .omitted)) }
-                parts.append(String(localized: "Time to be decided"))
-            } else {
-                parts.append(fixture.headlineDate.formatted(
-                    date: showsDateLine ? .abbreviated : .omitted, time: .shortened
-                ))
-            }
+            parts.append(fixture.spokenKickoff(showsDate: showsDateLine))
         case .inProgress:
             parts.append(String(localized: "Live"))
-            if fixture.hasTeams, !hidesScores { parts.append(scoreSpokenLine) }
+            if fixture.hasTeams, !hidesScores, fixture.hasSpokenScore { parts.append(scoreSpokenLine) }
             if let line = fixture.status.liveDetail(family: fixture.periodFamily, hidingScores: hidesScores) {
                 parts.append(line)
             }
@@ -315,7 +308,7 @@ struct FixtureCard: View {
             parts.append(String(localized: "Final"))
             if showsDateLine { parts.append(fixture.headlineDate.formatted(date: .abbreviated, time: .omitted)) }
             if fixture.hasTeams, !hidesScores {
-                parts.append(scoreSpokenLine)
+                if fixture.hasSpokenScore { parts.append(scoreSpokenLine) }
                 if let qualifier = fixture.status.localizedEndingQualifier(family: fixture.periodFamily) { parts.append(qualifier) }
             }
         case .postponed:

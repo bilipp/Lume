@@ -3,7 +3,8 @@
 //  Lume
 //
 //  The Sports settings page behind the root Sports row: followed teams, Hide
-//  Scores and a manual refresh. The tab switch lives in Library › Tabs. tvOS
+//  Scores and a manual refresh. Without Lume Pro, the teams and refresh rows open
+//  the paywall instead. The tab switch lives in Library › Tabs. tvOS
 //  reaches the equivalent controls through `TVSportsSettingsPane`
 //  (SettingsView+TVComponents), so this page is iOS / macOS / visionOS only.
 //
@@ -16,6 +17,11 @@ import SwiftUI
         @AppStorage(SportsSyncService.hideScoresKey) private var hideScores = false
         @State private var sync = SportsSyncService.shared
         @State private var showingManageTeams = false
+        @State private var showPaywall = false
+
+        private var isUnlocked: Bool {
+            SportsEntitlement.allowsRequests
+        }
 
         var body: some View {
             Form {
@@ -33,14 +39,24 @@ import SwiftUI
                 .sheet(isPresented: $showingManageTeams) {
                     ManageTeamsSheet()
                 }
+                .paywall(isPresented: $showPaywall, highlight: .sportsHub)
         }
 
         private var teamsSection: some View {
             Section {
                 Button {
-                    showingManageTeams = true
+                    if isUnlocked {
+                        showingManageTeams = true
+                    } else {
+                        showPaywall = true
+                    }
                 } label: {
-                    Label("Manage Teams", systemImage: "person.2.badge.plus")
+                    HStack {
+                        Label("Manage Teams", systemImage: "person.2.badge.plus")
+                        if !isUnlocked {
+                            PremiumBadge()
+                        }
+                    }
                 }
             } header: {
                 Text("Following")
@@ -58,10 +74,17 @@ import SwiftUI
         private var refreshSection: some View {
             Section {
                 Button {
-                    sync.syncNow()
+                    if isUnlocked {
+                        sync.syncNow()
+                    } else {
+                        showPaywall = true
+                    }
                 } label: {
                     HStack {
                         Label("Refresh Now", systemImage: "arrow.triangle.2.circlepath")
+                        if !isUnlocked {
+                            PremiumBadge()
+                        }
                         if sync.isSyncing {
                             Spacer()
                             ProgressView()
@@ -76,7 +99,7 @@ import SwiftUI
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Fixtures, live scores and standings refresh whenever you open Home or the Sports tab, and every minute while they're on screen.")
                     Text(lastRefreshText)
-                    Text("Scores and schedules provided by ESPN")
+                    Text("Scores and schedules provided by ESPN and EuroLeague")
                 }
             }
         }

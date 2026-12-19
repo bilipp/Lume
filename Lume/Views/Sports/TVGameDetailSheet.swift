@@ -26,7 +26,8 @@
     import SwiftUI
 
     struct TVGameDetailSheet: View {
-        let fixture: SportsFixture
+        /// The fixture as it was when the sheet opened; `fixture` is its current state.
+        let openedFixture: SportsFixture
         /// The presenter's resolved channels; when empty the sheet resolves this
         /// one fixture itself (see `GameDetailSheet`).
         let resolved: [ResolvedChannel]
@@ -34,23 +35,24 @@
         /// The channel to land focus on — the one just watched, when Back from
         /// the player reopens this game.
         var focusChannelID: String?
-        var provider: any SportsDataProvider = ESPNClient.shared
+        var provider: any SportsDataProvider = SportsProviderRouter.shared
 
         @Environment(\.dismiss) private var dismiss
         @Environment(\.modelContext) private var modelContext
         @Environment(\.contentRestriction) private var restriction
         @State private var follows = SportsFollowService.shared
         @State private var store = SportsStore.shared
-        @State private var eventDetail: SportsEventDetail?
-        @State private var isLoadingDetail = false
-        @State private var fetchedStandings: [SportsStandingRow] = []
+        @State private var loader = GameDetailLoader()
         @State private var tab: GameDetailTab = .timeline
-        @State private var selfResolved: [ResolvedChannel] = []
         @AppStorage(SportsSyncService.hideScoresKey) private var hidesScores = false
         @FocusState private var focusedChannel: String?
 
+        private var fixture: SportsFixture {
+            store.current(openedFixture)
+        }
+
         private var channels: [ResolvedChannel] {
-            resolved.isEmpty ? selfResolved : resolved
+            resolved.isEmpty ? loader.channels : resolved
         }
 
         var body: some View {
@@ -73,8 +75,10 @@
             .background(background.ignoresSafeArea())
             .onExitCommand { dismiss() }
             .onAppear(perform: restoreChannelFocus)
-            .onChange(of: selfResolved) { restoreChannelFocus() }
-            .task(id: fixture.id) { await loadDetail() }
+            .onChange(of: loader.channels) { restoreChannelFocus() }
+            .task(id: fixture.id) { await resolveChannels() }
+            .task(id: SportsRequestKey(fixture.id)) { await loader.loadStandings(for: fixture, provider: provider) }
+            .task(id: SportsRequestKey(fixture.status.state)) { await loader.loadEventDetail(for: fixture, provider: provider) }
             .onAppear { SportsSyncService.shared.beginLivePolling() }
             .onDisappear { SportsSyncService.shared.endLivePolling() }
         }
@@ -365,12 +369,12 @@
 
         @ViewBuilder
         private var detailTabsSection: some View {
-            if let eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
+            if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
                 VStack(spacing: 28) {
                     tabPills(for: eventDetail)
                     tabContent(eventDetail)
                 }
-            } else if isLoadingDetail {
+            } else if loader.isLoadingDetail {
                 ProgressView()
                     .controlSize(.large)
                     .tint(.white)
@@ -411,6 +415,17 @@
             }
         }
 
+        // MARK: - Loading
+
+        private func resolveChannels() async {
+            guard resolved.isEmpty else { return }
+            await loader.resolveChannels(for: fixture, container: modelContext.container, restriction: restriction)
+        }
+    }
+
+    /// The standings, derived values and the header's per-team column, kept out
+    /// of the struct body for length.
+    extension TVGameDetailSheet {
         // MARK: - Standings
 
         @ViewBuilder
@@ -429,13 +444,19 @@
                                 .foregroundStyle(.white.opacity(0.8))
                                 .padding(.horizontal, 12)
                         }
+                        let layout = StandingsLayout(rows: group.rows, sport: fixture.sport)
                         // Focus, not touch, scrolls a tvOS ScrollView: a 32-row table
                         // as one focusable block would leave its tail unreachable, so
                         // it is dealt out in screen-sized focusable chunks.
                         VStack(spacing: 4) {
                             ForEach(Array(group.rows.chunked(into: Self.standingsChunk).enumerated()), id: \.offset) { index, chunk in
-                                StandingsTable(rows: chunk, followedTeamIds: follows.followedKeys, showsHeader: index == 0)
-                                    .tvFocusBlock()
+                                StandingsTable(
+                                    rows: chunk,
+                                    layout: layout,
+                                    followedTeamIds: follows.followedKeys,
+                                    showsHeader: index == 0
+                                )
+                                .tvFocusBlock()
                             }
                         }
                         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(.white.opacity(0.06)))
@@ -447,44 +468,14 @@
 
         private static let standingsChunk = 8
 
-        private var standingsRows: [SportsStandingRow] {
-            let cached = store.snapshot(for: fixture.leagueId)?.standings ?? []
-            return cached.isEmpty ? fetchedStandings : cached
-        }
-
-        // MARK: - Loading
-
-        private func loadDetail() async {
-            guard let league = SportsCatalog.league(id: fixture.leagueId) else { return }
-            let expectsDetail = fixture.status.state == .inProgress || fixture.status.state == .final
-            if expectsDetail {
-                isLoadingDetail = true
-            }
-            defer { isLoadingDetail = false }
-
-            if resolved.isEmpty, fixture.status.state != .final {
-                selfResolved = await SportsChannelResolver.resolve(
-                    container: modelContext.container,
-                    fixtures: [fixture],
-                    now: Date(),
-                    restriction: restriction
-                )[fixture.id] ?? []
-            }
-            if store.snapshot(for: fixture.leagueId)?.standings.isEmpty ?? true, fetchedStandings.isEmpty {
-                fetchedStandings = await (try? provider.standings(league: league)) ?? []
-            }
-            eventDetail = try? await provider.eventDetail(league: league, eventId: fixture.eventId)
-        }
-
-        // MARK: - Derived
-
         private var leagueLogoURL: URL? {
             fixture.leagueLogoURL ?? SportsCatalog.league(id: fixture.leagueId)?.logoURL
         }
-    }
 
-    /// The header's per-team column, kept out of the struct body for length.
-    extension TVGameDetailSheet {
+        private var standingsRows: [SportsStandingRow] {
+            loader.standings(for: fixture)
+        }
+
         /// A finished game's record and form already count its result.
         private var showsRecordAndForm: Bool {
             !hidesScores || fixture.status.state != .final

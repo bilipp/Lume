@@ -41595,84 +41595,90 @@
         }
       }
     },
-    "Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings come from ESPN, and each game links to a channel in your playlists." : {
+    "Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings come from ESPN and EuroLeague, and each game links to a channel in your playlists." : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "تابِع الدوريات والفرق لإنشاء مركزك الرياضي. تأتي المباريات والنتائج المباشرة والترتيب من ESPN، وترتبط كل مباراة بقناة في قوائم التشغيل لديك."
+            "value" : "تابِع الدوريات والفرق لإنشاء مركزك الرياضي. تأتي المباريات والنتائج المباشرة والترتيب من ESPN وEuroLeague، وترتبط كل مباراة بقناة في قوائم التشغيل لديك."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Folge Ligen und Teams, um deinen Sport-Hub einzurichten. Spielpläne, Live-Ergebnisse und Tabellen stammen von ESPN, und jedes Spiel ist mit einem Sender aus deinen Playlists verknüpft."
+            "value" : "Folge Ligen und Teams, um deinen Sport-Hub einzurichten. Spielpläne, Live-Ergebnisse und Tabellen stammen von ESPN und EuroLeague, und jedes Spiel ist mit einem Sender aus deinen Playlists verknüpft."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Follow leagues and teams to build your Sports Hub. Fixtures, live scores and standings come from ESPN and EuroLeague, and each game links to a channel in your playlists."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sigue ligas y equipos para crear tu Centro de deportes. Los partidos, los resultados en directo y las clasificaciones provienen de ESPN, y cada partido enlaza con un canal de tus listas."
+            "value" : "Sigue ligas y equipos para crear tu Centro de deportes. Los partidos, los resultados en directo y las clasificaciones provienen de ESPN y EuroLeague, y cada partido enlaza con un canal de tus listas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Suivez des ligues et des équipes pour composer votre espace sports. Les matchs, les scores en direct et les classements proviennent d'ESPN, et chaque match renvoie à une chaîne de vos playlists."
+            "value" : "Suivez des ligues et des équipes pour composer votre espace sports. Les matchs, les scores en direct et les classements proviennent d'ESPN et d'EuroLeague, et chaque match renvoie à une chaîne de vos playlists."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Segui campionati e squadre per comporre il tuo Hub Sport. Partite, risultati in diretta e classifiche provengono da ESPN e ogni partita rimanda a un canale delle tue playlist."
+            "value" : "Segui campionati e squadre per comporre il tuo Hub Sport. Partite, risultati in diretta e classifiche provengono da ESPN ed EuroLeague e ogni partita rimanda a un canale delle tue playlist."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "リーグやチームをフォローして、スポーツハブを作りましょう。試合日程・ライブスコア・順位表はESPNから提供され、各試合はプレイリスト内のチャンネルにリンクします。"
+            "value" : "リーグやチームをフォローして、スポーツハブを作りましょう。試合日程・ライブスコア・順位表はESPNとEuroLeagueから提供され、各試合はプレイリスト内のチャンネルにリンクします。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "리그와 팀을 팔로우하여 스포츠 허브를 구성하세요. 경기 일정, 실시간 스코어, 순위는 ESPN에서 제공되며 각 경기는 재생목록의 채널로 연결됩니다."
+            "value" : "리그와 팀을 팔로우하여 스포츠 허브를 구성하세요. 경기 일정, 실시간 스코어, 순위는 ESPN과 EuroLeague에서 제공되며 각 경기는 재생목록의 채널로 연결됩니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Volg competities en teams om je Sporthub op te bouwen. Wedstrijdschema’s, live-uitslagen en standen komen van ESPN, en elke wedstrijd linkt naar een zender in je playlists."
+            "value" : "Volg competities en teams om je Sporthub op te bouwen. Wedstrijdschema’s, live-uitslagen en standen komen van ESPN en EuroLeague, en elke wedstrijd linkt naar een zender in je playlists."
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Obserwuj ligi i drużyny, aby zbudować swoje Centrum sportu. Terminarze, wyniki na żywo i tabele pochodzą z ESPN, a każdy mecz prowadzi do kanału z Twoich playlist."
+            "value" : "Obserwuj ligi i drużyny, aby zbudować swoje Centrum sportu. Terminarze, wyniki na żywo i tabele pochodzą z ESPN i EuroLeague, a każdy mecz prowadzi do kanału z Twoich playlist."
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Siga ligas e times para montar sua Central de Esportes. Jogos, placares ao vivo e classificações vêm da ESPN, e cada jogo leva a um canal das suas listas."
+            "value" : "Siga ligas e times para montar sua Central de Esportes. Jogos, placares ao vivo e classificações vêm da ESPN e da EuroLeague, e cada jogo leva a um canal das suas listas."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подпишитесь на лиги и команды, чтобы настроить спортивный раздел. Расписание, счет в реальном времени и таблицы поступают от ESPN, а каждый матч связан с каналом из ваших плейлистов."
+            "value" : "Подпишитесь на лиги и команды, чтобы настроить спортивный раздел. Расписание, счет в реальном времени и таблицы поступают от ESPN и EuroLeague, а каждый матч связан с каналом из ваших плейлистов."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Spor Merkezinizi oluşturmak için lig ve takım takip edin. Fikstürler, canlı skorlar ve puan durumları ESPN'den gelir ve her maç oynatma listelerinizdeki bir kanala bağlanır."
+            "value" : "Spor Merkezinizi oluşturmak için lig ve takım takip edin. Fikstürler, canlı skorlar ve puan durumları ESPN ve EuroLeague'den gelir ve her maç oynatma listelerinizdeki bir kanala bağlanır."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关注联赛和球队，打造你的体育中心。赛程、实时比分和积分榜来自 ESPN，每场比赛都会链接到你播放列表中的某个频道。"
+            "value" : "关注联赛和球队，打造你的体育中心。赛程、实时比分和积分榜来自 ESPN 和 EuroLeague，每场比赛都会链接到你播放列表中的某个频道。"
           }
         }
       }
@@ -77161,6 +77167,95 @@
         }
       }
     },
+    "PCT" : {
+      "comment" : "Standings table column header: win percentage (keep very short).",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ف٪"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S%"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "PCT"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V%"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V%"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "勝率"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승률"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "W%"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Z%"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "V%"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В%"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "G%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胜率"
+          }
+        }
+      }
+    },
     "Penalties" : {
       "localizations" : {
         "ar" : {
@@ -83010,6 +83105,95 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plex 服务器"
+          }
+        }
+      }
+    },
+    "Point difference %lld" : {
+      "comment" : "VoiceOver standings cell: points scored minus points conceded, in basketball.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "فارق النقاط %lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Punktedifferenz %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Point difference %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diferencia de puntos %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Différence de points %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Differenza punti %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "得失点差 %lld"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "득실점 차 %lld"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puntensaldo: %lld"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Różnica punktów: %lld"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saldo de pontos %lld"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разница очков: %lld"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sayı averajı: %lld"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "净胜分 %lld"
           }
         }
       }
@@ -95520,84 +95704,90 @@
         }
       }
     },
-    "Scores and schedules provided by ESPN" : {
+    "Scores and schedules provided by ESPN and EuroLeague" : {
       "localizations" : {
         "ar" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "النتائج والجداول مقدَّمة من ESPN"
+            "value" : "النتائج والجداول مقدَّمة من ESPN وEuroLeague"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ergebnisse und Spielpläne bereitgestellt von ESPN"
+            "value" : "Ergebnisse und Spielpläne bereitgestellt von ESPN und EuroLeague"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scores and schedules provided by ESPN and EuroLeague"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Resultados y calendarios proporcionados por ESPN"
+            "value" : "Resultados y calendarios proporcionados por ESPN y EuroLeague"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Scores et calendriers fournis par ESPN"
+            "value" : "Scores et calendriers fournis par ESPN et EuroLeague"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Risultati e calendari forniti da ESPN"
+            "value" : "Risultati e calendari forniti da ESPN ed EuroLeague"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "スコアと日程はESPN提供"
+            "value" : "スコアと日程はESPNとEuroLeague提供"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "스코어 및 일정 제공: ESPN"
+            "value" : "스코어 및 일정 제공: ESPN 및 EuroLeague"
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uitslagen en schema's geleverd door ESPN"
+            "value" : "Uitslagen en schema's geleverd door ESPN en EuroLeague"
           }
         },
         "pl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wyniki i terminarze dostarcza ESPN"
+            "value" : "Wyniki i terminarze dostarczają ESPN i EuroLeague"
           }
         },
         "pt" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Placares e agendas fornecidos pela ESPN"
+            "value" : "Placares e agendas fornecidos pela ESPN e pela EuroLeague"
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Результаты и расписания предоставлены ESPN"
+            "value" : "Результаты и расписания предоставлены ESPN и EuroLeague"
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Skorlar ve fikstürler ESPN tarafından sağlanmaktadır"
+            "value" : "Skorlar ve fikstürler ESPN ve EuroLeague tarafından sağlanmaktadır"
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "比分和赛程由 ESPN 提供"
+            "value" : "比分和赛程由 ESPN 和 EuroLeague 提供"
           }
         }
       }
@@ -138344,6 +138534,95 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "谁在观看？"
+          }
+        }
+      }
+    },
+    "Win percentage %@" : {
+      "comment" : "VoiceOver standings row: share of games won; the placeholder is a formatted percentage such as 76.5%.",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "نسبة الفوز %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siegquote %@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Win percentage %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Porcentaje de victorias %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pourcentage de victoires %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percentuale di vittorie %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "勝率 %@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "승률 %@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Winstpercentage: %@"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Procent zwycięstw: %@"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Percentual de vitórias %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Процент побед: %@"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Galibiyet yüzdesi: %@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "胜率 %@"
           }
         }
       }

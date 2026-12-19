@@ -22,7 +22,7 @@ import SwiftUI
 
 struct LeagueDetailView: View {
     let league: SportsLeague
-    var provider: any SportsDataProvider = ESPNClient.shared
+    var provider: any SportsDataProvider = SportsProviderRouter.shared
 
     @Environment(\.modelContext) private var modelContext
     @Environment(\.contentRestriction) private var restriction
@@ -66,12 +66,12 @@ struct LeagueDetailView: View {
         }
         .background(background.ignoresSafeArea())
         .navigationTitle(Text(verbatim: league.name))
-        .task { await load() }
+        .task(id: SportsEntitlement.allowsRequests) { await load() }
         .task(id: resolveKey) { await runResolve() }
         .onAppear { SportsSyncService.shared.beginLivePolling() }
         .onDisappear { SportsSyncService.shared.endLivePolling() }
         .sheet(item: $selectedFixture, onDismiss: presentPendingMedia) { fixture in
-            GameDetailSheet(fixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)
+            GameDetailSheet(openedFixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)
         }
         .sheet(item: $pickerFixture, onDismiss: presentPendingMedia) { fixture in
             ChannelPickerSheet(fixture: fixture, resolved: resolved[fixture.id] ?? [], onWatch: watch, lastWatchedChannelID: lastWatchedChannelID)
@@ -186,7 +186,7 @@ struct LeagueDetailView: View {
         let rows = teamStandings
         if !rows.isEmpty {
             card("Standings") {
-                GroupedStandingsTable(rows: rows, followedTeamIds: follows.followedKeys)
+                GroupedStandingsTable(rows: rows, sport: league.sport, followedTeamIds: follows.followedKeys)
             }
         }
     }
@@ -207,12 +207,22 @@ struct LeagueDetailView: View {
 
     private var snapshotFixtures: [SportsFixture] {
         let cached = store.snapshot(for: league.id)?.fixtures ?? []
-        return cached.isEmpty ? fetchedFixtures : cached
+        return prefersFetched(over: cached, fetchedFixtures) ? fetchedFixtures : cached
     }
 
     private var teamStandings: [SportsStandingRow] {
         let cached = store.snapshot(for: league.id)?.standings ?? []
-        return cached.isEmpty ? fetchedStandings : cached
+        return prefersFetched(over: cached, fetchedStandings) ? fetchedStandings : cached
+    }
+
+    private func prefersFetched<Row>(over cached: [Row], _ fetched: [Row]) -> Bool {
+        !fetched.isEmpty && (cached.isEmpty || !isRefreshed)
+    }
+
+    /// Only followed leagues are refreshed; any other league's cached snapshot
+    /// stays as old as it is.
+    private var isRefreshed: Bool {
+        SportsSyncService.shared.leaguesToRefresh().contains(league.id)
     }
 
     private var visibleFixtures: [SportsFixture] {
@@ -249,9 +259,12 @@ struct LeagueDetailView: View {
     // MARK: - Loading
 
     private func load() async {
+        store.loadCached(leagueIds: [league.id])
+        guard SportsEntitlement.allowsRequests else { return }
         let snapshot = store.snapshot(for: league.id)
-        let needsFixtures = (snapshot?.fixtures.isEmpty ?? true) && fetchedFixtures.isEmpty
-        let needsStandings = (snapshot?.standings.isEmpty ?? true) && fetchedStandings.isEmpty
+        let isCurrent = isRefreshed || SportsSyncService.isFresh(snapshot, now: Date())
+        let needsFixtures = (!isCurrent || snapshot?.fixtures.isEmpty ?? true) && fetchedFixtures.isEmpty
+        let needsStandings = (!isCurrent || snapshot?.standings.isEmpty ?? true) && fetchedStandings.isEmpty
         guard needsFixtures || needsStandings else { return }
 
         if needsFixtures { isLoading = true }
@@ -265,10 +278,13 @@ struct LeagueDetailView: View {
                     byID[fixture.id] = fixture
                 }
             }
+            guard !Task.isCancelled else { return }
             fetchedFixtures = byID.values.sorted(by: SportsFixture.displayOrder)
         }
         if needsStandings {
-            fetchedStandings = await (try? provider.standings(league: league)) ?? []
+            let rows = await (try? provider.standings(league: league)) ?? []
+            guard !Task.isCancelled else { return }
+            fetchedStandings = rows
         }
     }
 

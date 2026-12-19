@@ -15,7 +15,6 @@
 //
 
 import Foundation
-import OSLog
 
 nonisolated struct ESPNClient: SportsDataProvider {
     static let shared = ESPNClient()
@@ -47,8 +46,18 @@ nonisolated struct ESPNClient: SportsDataProvider {
     }
 
     func fixtures(league: SportsLeague, day: Date) async throws -> [SportsFixture] {
-        let dates = Self.dayFormatter.string(from: day)
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = dayTimeZone(for: league)
+        let parts = calendar.dateComponents([.year, .month, .day], from: day)
+        let dates = String(format: "%04d%02d%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
         return await scoreboardFixtures(league: league, dates: dates)
+    }
+
+    /// ESPN files a game under its US Eastern day, wherever it is played, except
+    /// cricket (probed 2026-12-17), which sits under the date at the ground. India's
+    /// date equals it for every catalogue league, Australian mornings to English evenings.
+    func dayTimeZone(for league: SportsLeague) -> TimeZone {
+        TimeZone(identifier: league.sport == "cricket" ? "Asia/Kolkata" : "America/New_York") ?? .gmt
     }
 
     func teams(league: SportsLeague) async throws -> [SportsTeam] {
@@ -103,81 +112,9 @@ nonisolated struct ESPNClient: SportsDataProvider {
 
     // MARK: - Networking
 
-    /// Fetches and decodes `T`, returning `nil` (and logging) on any failure so
-    /// callers can degrade to an empty result. Retries once on a transient error.
     private func fetch<T: Decodable>(_ url: URL) async -> T? {
-        var request = URLRequest(url: url)
-        request.timeoutInterval = requestTimeout
-        request.setValue("application/json", forHTTPHeaderField: "Accept")
-
-        for attempt in 0 ..< 2 {
-            do {
-                let (data, response) = try await session.data(for: request)
-                guard let http = response as? HTTPURLResponse else {
-                    Logger.network.warning("ESPN: non-HTTP response for \(url.absoluteString, privacy: .public)")
-                    return nil
-                }
-                guard (200 ... 299).contains(http.statusCode) else {
-                    let code = http.statusCode
-                    if (500 ... 599).contains(code), attempt == 0 { continue }
-                    Logger.network.warning("ESPN: HTTP \(code, privacy: .public) for \(url.absoluteString, privacy: .public)")
-                    return nil
-                }
-                do {
-                    return try JSONDecoder().decode(T.self, from: data)
-                } catch {
-                    let message = error.localizedDescription
-                    Logger.network.warning("ESPN: decode failed for \(url.absoluteString, privacy: .public): \(message, privacy: .public)")
-                    return nil
-                }
-            } catch {
-                if attempt == 0 { continue }
-                let message = error.localizedDescription
-                Logger.network.warning("ESPN: request failed for \(url.absoluteString, privacy: .public): \(message, privacy: .public)")
-                return nil
-            }
-        }
-        return nil
+        await SportsHTTP.fetch(url, session: session, timeout: requestTimeout, label: "ESPN")
     }
-
-    // MARK: - Formatters
-
-    private static let dayFormatter: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyyMMdd"
-        return formatter
-    }()
-
-    /// ESPN emits ISO-8601 instants that are usually `…:ssZ` but sometimes drop
-    /// the seconds (`…:mmZ`). Both are UTC.
-    static func parseDate(_ string: String?) -> Date? {
-        guard let string, !string.isEmpty else { return nil }
-        if let date = isoWithSeconds.date(from: string) { return date }
-        if let date = isoFractional.date(from: string) { return date }
-        return isoNoSeconds.date(from: string)
-    }
-
-    private static let isoWithSeconds: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter
-    }()
-
-    private static let isoFractional: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static let isoNoSeconds: DateFormatter = {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "yyyy-MM-dd'T'HH:mmXXXXX"
-        return formatter
-    }()
 }
 
 // MARK: - Mapping
@@ -216,7 +153,7 @@ nonisolated extension ESPNClient {
         let isRacing = context.isRacing
         guard let id = event.id else { return nil }
         let competition = event.competitions?.first
-        let startDate = parseDate(event.date) ?? competition.flatMap { parseDate($0.date) } ?? Date.distantPast
+        let startDate = SportsParsing.parseDate(event.date) ?? competition.flatMap { SportsParsing.parseDate($0.date) } ?? Date.distantPast
         let status = isRacing ? weekendStatus(event) : mapStatus(event.status)
 
         var home: SportsCompetitor?
@@ -239,7 +176,7 @@ nonisolated extension ESPNClient {
             sessions = (event.competitions ?? []).compactMap { comp in
                 guard let raw = comp.type?.abbreviation,
                       let kind = SportsSessionKind(rawValue: raw),
-                      let date = parseDate(comp.date)
+                      let date = SportsParsing.parseDate(comp.date)
                 else { return nil }
                 return SportsSession(kind: kind, date: date, state: comp.status.map { mapStatus($0).state })
             }
@@ -257,8 +194,8 @@ nonisolated extension ESPNClient {
             venue: competition?.venue?.fullName ?? event.circuit?.fullName,
             broadcasters: broadcasters,
             sessions: sessions,
-            name: nonEmpty(event.name),
-            shortName: nonEmpty(event.shortName),
+            name: SportsParsing.nonEmpty(event.name),
+            shortName: SportsParsing.nonEmpty(event.shortName),
             leagueLogoURL: context.leagueLogoURL
         )
     }
@@ -275,11 +212,6 @@ nonisolated extension ESPNClient {
         }
         let race = competitions.last { $0.type?.abbreviation == SportsSessionKind.race.rawValue } ?? competitions.last
         return race?.status.map(mapStatus) ?? mapStatus(event.status)
-    }
-
-    static func nonEmpty(_ text: String?) -> String? {
-        guard let text, !text.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
-        return text
     }
 
     /// The coarse state comes from ESPN's `state` ("pre"/"in"/"post"), except
@@ -308,14 +240,14 @@ nonisolated extension ESPNClient {
             shortDetail: shortDetail,
             typeName: type?.name,
             period: status?.period,
-            clock: nonEmpty(status?.displayClock),
-            summary: nonEmpty(status?.summary)
+            clock: SportsParsing.nonEmpty(status?.displayClock),
+            summary: SportsParsing.nonEmpty(status?.summary)
         )
     }
 
     private static func mapCompetitor(_ competitor: ESPNCompetitor, leagueId: String) -> SportsCompetitor? {
         guard let team = mapTeam(competitor.team, leagueId: leagueId) else { return nil }
-        let rawScore = competitor.score?.stringValue.flatMap(nonEmpty)
+        let rawScore = competitor.score?.stringValue.flatMap(SportsParsing.nonEmpty)
         let score = rawScore.flatMap { Int($0) }
         let record = competitor.records?.first(where: { $0.type == "total" })?.summary
             ?? competitor.records?.first?.summary
@@ -385,12 +317,19 @@ nonisolated extension ESPNClient {
         for group in groups {
             let kind = standingKind(childName: group.name)
             let groupName = groups.count > 1 ? group.name : nil
+            var groupRows: [SportsStandingRow] = []
             for (index, entry) in group.entries.enumerated() {
                 let resolvedKind = kind == .team && entry.team == nil && entry.athlete != nil ? .driver : kind
                 if let row = mapStandingEntry(entry, kind: resolvedKind, fallbackRank: index + 1, group: groupName) {
-                    rows.append(row)
+                    groupRows.append(row)
                 }
             }
+            // The NBA, NBL, NFL and MLB list their entries in no table order
+            // (the NBA's worst team first), so each group is put in rank order.
+            // The sort is stable: tied ranks keep ESPN's order.
+            rows += groupRows.enumerated()
+                .sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }
+                .map(\.element)
         }
         return rows
     }
@@ -442,11 +381,14 @@ nonisolated extension ESPNClient {
             return nil
         }
 
+        /// The NBA, NBL, NFL and MLB send no rank, only `playoffSeed`, which is
+        /// their table order (division winners first where the league seeds them).
         func rankStat() -> Int? {
             if let rank = intStat("rank") { return rank }
             if let stat = byAbbreviation["RK"], let value = stat.value ?? stat.displayValue.flatMap({ Double($0) }) {
                 return Int(value)
             }
+            if let seed = intStat("playoffSeed"), seed > 0 { return seed }
             return nil
         }
 

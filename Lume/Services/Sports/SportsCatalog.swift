@@ -4,8 +4,8 @@
 //
 //  The curated, offline list of leagues the Sports Hub can follow, so the browse
 //  picker and the per-region default follows work before (or without) any network
-//  call. Slugs and sport keys are ESPN's; display names are shown verbatim and are
-//  not localised. The table lives in `SportsCatalog+Leagues.swift`; this file is
+//  call. Sport keys are ESPN's, and so are the slugs of its leagues; display
+//  names are shown verbatim and are not localised. The table lives in `SportsCatalog+Leagues.swift`; this file is
 //  the lookups, the browse order and the per-region defaults. Static,
 //  `nonisolated` data only.
 //

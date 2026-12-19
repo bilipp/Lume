@@ -10,8 +10,10 @@ import SwiftData
 /// so a follow added on one device reaches the others, and a fresh device pulls
 /// them in.
 ///
-/// `key` is provider-prefixed and identifies the followed thing across devices:
-/// `"espn:soccer/ger.1"` for a league, `"espn:soccer/ger.1:132"` for a team.
+/// `key` is prefixed with its `SportsSource` and identifies the followed thing
+/// across devices: `"espn:soccer/ger.1"` or `"euroleague:basketball/euroleague"`
+/// for a league, `"espn:soccer/ger.1:132"` or
+/// `"euroleague:basketball/euroleague:BAR"` for a team. Synced, so never renamed.
 /// `kindRaw` is `"league"` or `"team"`. Follows are per-profile (`profileID`) and
 /// ordered (`sortOrder`) — the first few lead the Home shelf.
 ///

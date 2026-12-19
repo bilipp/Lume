@@ -2,12 +2,13 @@
 //  SportsCatalog+Leagues.swift
 //  Lume
 //
-//  The curated league table itself. Every slug was probed against ESPN's site
+//  The curated league table itself. Every ESPN slug was probed against its site
 //  API (scoreboard, standings, teams) on 2026-09-20; slugs ESPN lists but no
 //  longer feeds (Swiss Super League, Cypriot First Division, the Indian, Thai,
-//  Malaysian and Indonesian top flights, CFL, Bellator, EuroLeague …) are left
-//  out on purpose, as is golf, whose 130-player fields have no two-sided
-//  scoreboard. Tennis (probed 2026-09-23) has only the two tours; each match of
+//  Malaysian and Indonesian top flights, CFL, Bellator …) are left out on
+//  purpose, as is golf, whose 130-player fields have no two-sided scoreboard.
+//  The EuroLeague, which ESPN no longer feeds either, comes from its own API
+//  (`EuroLeagueClient`). Tennis (probed 2026-09-23) has only the two tours; each match of
 //  a tournament's singles draw is its own two-sided fixture. Names and abbreviations are ours, not the
 //  response's, so a card reads "NRL", not "Rugby League". Rugby and cricket slugs
 //  are ESPN's numeric competition ids; cricket was re-probed on 2026-09-23 (its
@@ -194,6 +195,10 @@ nonisolated extension SportsCatalog {
         SportsLeague(sport: "basketball", slug: "womens-college-basketball", name: "Women's College Basketball", abbreviation: "NCAAW", region: .basketball),
         SportsLeague(sport: "basketball", slug: "nba-development", name: "NBA G League", abbreviation: "G LEAGUE", region: .basketball),
         SportsLeague(sport: "basketball", slug: "nbl", name: "NBL", abbreviation: "NBL", region: .basketball),
+        SportsLeague(
+            source: .euroleague, sport: "basketball", slug: "euroleague",
+            name: "EuroLeague", abbreviation: "EuroLeague", region: .basketball
+        ),
         SportsLeague(sport: "basketball", slug: "fiba", name: "FIBA World Cup", abbreviation: "FIBA WC", region: .basketball)
     ]
 

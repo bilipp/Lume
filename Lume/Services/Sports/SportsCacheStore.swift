@@ -28,19 +28,102 @@ nonisolated struct SportsLeagueSnapshot: Codable, Hashable {
     /// When `teams` was last downloaded; `nil` for a snapshot written before this
     /// field existed, which the refresh treats as "due for a team refresh".
     var teamsFetchedAt: Date?
+    /// When `standings` was last downloaded; `nil` as for `teamsFetchedAt`.
+    var standingsFetchedAt: Date?
 
     init(
         fetchedAt: Date = Date(),
         fixtures: [SportsFixture] = [],
         standings: [SportsStandingRow] = [],
         teams: [SportsTeam] = [],
-        teamsFetchedAt: Date? = nil
+        teamsFetchedAt: Date? = nil,
+        standingsFetchedAt: Date? = nil
     ) {
         self.fetchedAt = fetchedAt
         self.fixtures = fixtures
         self.standings = standings
         self.teams = teams
         self.teamsFetchedAt = teamsFetchedAt
+        self.standingsFetchedAt = standingsFetchedAt
+    }
+}
+
+nonisolated extension SportsLeagueSnapshot {
+    /// Adds fetched fixtures to the cached ones. A source that lags behind the
+    /// last one read cannot undo a result or a live score, and one that lost a
+    /// live game's score cannot blank it. The order is kept, so a merge that brings
+    /// nothing new leaves an equal snapshot.
+    mutating func mergeFixtures(_ fetched: [SportsFixture]) {
+        var positions = Dictionary(fixtures.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { _, new in new })
+        for fixture in fetched {
+            guard let position = positions[fixture.id] else {
+                positions[fixture.id] = fixtures.count
+                fixtures.append(fixture)
+                continue
+            }
+            let held = fixtures[position]
+            if fixture.isOutdated(comparedTo: held) { continue }
+            fixtures[position] = fixture.keepingLiveScore(of: held)
+        }
+    }
+
+    /// Whether any fixture falls in one of `months`, as counted in `timeZone`.
+    func hasFixtures(in months: [DateComponents], timeZone: TimeZone) -> Bool {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return fixtures.contains { fixture in
+            let start = calendar.dateComponents([.year, .month], from: fixture.startDate)
+            return months.contains { $0.year == start.year && $0.month == start.month }
+        }
+    }
+
+    /// Whether `fetched` holds a final result this snapshot doesn't have yet.
+    func hasNewResult(in fetched: [SportsFixture]) -> Bool {
+        let known = Set(fixtures.filter { $0.status.state == .final }.map(\.id))
+        return fetched.contains { $0.status.state == .final && !known.contains($0.id) }
+    }
+}
+
+nonisolated extension SportsFixture {
+    /// Whether this copy puts the event at an earlier stage than `held` does. A
+    /// postponement or a new kickoff is news, so neither counts.
+    func isOutdated(comparedTo held: SportsFixture) -> Bool {
+        guard startDate == held.startDate else { return false }
+        return switch (held.status.state, status.state) {
+        case (.final, .inProgress), (.final, .scheduled):
+            true
+        case (.inProgress, .scheduled):
+            // A race weekend is live per session and scheduled again in between.
+            sessions.isEmpty
+        default:
+            false
+        }
+    }
+
+    /// This copy with the score of `held` when both are the same live game and
+    /// only `held` has one. The status comes along, so the period and clock stay
+    /// those the score was read at.
+    func keepingLiveScore(of held: SportsFixture) -> SportsFixture {
+        guard startDate == held.startDate, status.state == .inProgress, held.status.state == .inProgress,
+              !hasScore, held.hasScore
+        else { return self }
+        var copy = self
+        copy.status = held.status
+        copy.home?.takeScore(from: held.home)
+        copy.away?.takeScore(from: held.away)
+        return copy
+    }
+
+    private var hasScore: Bool {
+        [home, away].contains { $0?.score != nil || $0?.scoreText != nil || $0?.sets != nil }
+    }
+}
+
+private nonisolated extension SportsCompetitor {
+    mutating func takeScore(from held: SportsCompetitor?) {
+        score = held?.score
+        scoreText = held?.scoreText
+        sets = held?.sets
     }
 }
 

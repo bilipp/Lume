@@ -111,6 +111,35 @@ struct SportsChannelResolverTests {
         #expect(channels[0].matchedTitle == "Bundesliga")
     }
 
+    @Test(arguments: [("Football: Real Madrid - Bayern Munich", false), ("Real Madrid - Bayern Munich", true)])
+    func `a EuroLeague game's lone channel is confident unless it looks like football`(title: String, isConfident: Bool) async throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+        context.insert(stream("1", name: "Arena One", epgChannelId: "arena.one"))
+        let kickoff = Date()
+        context.insert(listing(channelId: "arena.one", title: title, subtitle: "", start: kickoff))
+        try context.save()
+
+        let leagueId = "euroleague:basketball/euroleague"
+        func side(_ name: String) -> SportsCompetitor {
+            SportsCompetitor(team: SportsTeam(leagueId: leagueId, teamId: name, name: name, shortName: name, abbreviation: ""))
+        }
+        let fixture = SportsFixture(
+            id: "E2026_1",
+            leagueId: leagueId,
+            leagueName: "EuroLeague",
+            leagueAbbreviation: "EL",
+            startDate: kickoff,
+            status: SportsFixtureStatus(state: .inProgress),
+            home: side("Real Madrid"),
+            away: side("Bayern Munich")
+        )
+        let result = await SportsChannelResolver.resolve(container: container, fixtures: [fixture], now: kickoff)
+
+        let channels = try #require(result[fixture.id])
+        #expect(channels.map(\.isConfident) == [isConfident])
+    }
+
     @Test func `a conference naming both teams in its description is suggested`() async throws {
         let container = try makeContainer()
         let context = ModelContext(container)

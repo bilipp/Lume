@@ -135,6 +135,7 @@ struct SportsLabelsTests {
         #expect(fixture(leagueId: "espn:soccer/ger.1").leagueSlug == "ger.1")
         #expect(fixture(leagueId: "espn:football/nfl").periodFamily == .quarters)
         #expect(fixture(leagueId: "espn:basketball/nba").periodFamily == .quarters)
+        #expect(fixture(leagueId: "euroleague:basketball/euroleague").periodFamily == .quarters)
         #expect(fixture(leagueId: "espn:basketball/mens-college-basketball").periodFamily == .halves)
         #expect(fixture(leagueId: "espn:hockey/nhl").periodFamily == .periods)
         #expect(fixture(leagueId: "espn:baseball/mlb").periodFamily == .innings)
@@ -213,7 +214,7 @@ struct SportsLabelsTests {
         #expect(SportsCompetitor(team: team, scoreText: "244 & 335/5 (91 ov, target 334)").displayScore == "244 & 335/5")
         #expect(SportsCompetitor(team: team, scoreText: "212 & 275").displayScore == "212 & 275")
         #expect(SportsCompetitor(team: team, score: 3).displayScore == "3")
-        #expect(SportsCompetitor(team: team).displayScore == "0")
+        #expect(SportsCompetitor(team: team).displayScore == "–")
     }
 
     @Test func `stat rows are captioned by key, or by the provider label for an unknown key`() {

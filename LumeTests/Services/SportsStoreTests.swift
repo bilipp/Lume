@@ -136,6 +136,108 @@ struct SportsStoreTests {
         #expect(!done.isInProgress)
     }
 
+    // MARK: - Merging
+
+    @Test func `mergeTeams leaves the age and fixtures of a refreshed league alone`() {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let leagueId = "espn:soccer/ger.1"
+        let refreshed = day(2026, 9, 18)
+        SportsCacheStore(directory: dir).save(
+            SportsLeagueSnapshot(fetchedAt: refreshed, fixtures: [fixture(id: "1", leagueId: leagueId, start: refreshed)]),
+            for: leagueId
+        )
+        let store = SportsStore(cache: SportsCacheStore(directory: dir))
+        let team = SportsTeam(leagueId: leagueId, teamId: "132", name: "Bayern", shortName: "Bayern", abbreviation: "FCB")
+
+        store.mergeTeams([team], for: leagueId)
+
+        let snapshot = store.snapshot(for: leagueId)
+        #expect(snapshot?.fetchedAt == refreshed)
+        #expect(snapshot?.fixtures.map(\.id) == ["1"])
+        #expect(snapshot?.teams == [team])
+    }
+
+    private func merged(_ held: SportsFixture, with fetched: SportsFixture) -> SportsFixture? {
+        var snapshot = SportsLeagueSnapshot(fixtures: [held])
+        snapshot.mergeFixtures([fetched])
+        return snapshot.fixtures.first
+    }
+
+    @Test(arguments: [
+        (SportsFixtureState.final, SportsFixtureState.inProgress, SportsFixtureState.final),
+        (.final, .scheduled, .final),
+        (.inProgress, .scheduled, .inProgress),
+        (.scheduled, .inProgress, .inProgress),
+        (.inProgress, .final, .final),
+        (.inProgress, .postponed, .postponed),
+        (.final, .postponed, .postponed),
+        (.postponed, .scheduled, .scheduled)
+    ])
+    func `a merge never moves a fixture backwards`(
+        held: SportsFixtureState, fetched: SportsFixtureState, expected: SportsFixtureState
+    ) {
+        let result = merged(fixture("1", state: held, hour: 18), with: fixture("1", state: fetched, hour: 18))
+        #expect(result?.status.state == expected)
+    }
+
+    private func game(
+        _ state: SportsFixtureState, hour: Int = 18, period: Int? = nil, clock: String? = nil,
+        score: (Int, Int)? = nil, venue: String? = nil
+    ) -> SportsFixture {
+        func side(_ id: String, _ score: Int?) -> SportsCompetitor {
+            SportsCompetitor(
+                team: SportsTeam(leagueId: "euroleague:basketball/euroleague", teamId: id, name: id, shortName: id, abbreviation: id),
+                score: score
+            )
+        }
+        return SportsFixture(
+            id: "1", leagueId: "euroleague:basketball/euroleague", leagueName: "L", leagueAbbreviation: "L",
+            startDate: day(2026, 9, 19, hour: hour),
+            status: SportsFixtureStatus(state: state, period: period, clock: clock),
+            home: side("AAA", score?.0), away: side("BBB", score?.1), venue: venue
+        )
+    }
+
+    @Test func `a live copy without a score keeps the cached live score`() {
+        let held = game(.inProgress, period: 3, clock: "7:30", score: (57, 62), venue: "Old Arena")
+        let result = merged(held, with: game(.inProgress, venue: "New Arena"))
+
+        #expect(result?.home?.score == 57)
+        #expect(result?.away?.score == 62)
+        #expect(result?.status == held.status)
+        #expect(result?.venue == "New Arena")
+    }
+
+    @Test func `a cached live score gives way to a newer score, a new kickoff and a postponement`() {
+        let held = game(.inProgress, period: 3, clock: "7:30", score: (57, 62))
+        let newer = game(.inProgress, period: 4, clock: "9:00", score: (70, 71))
+
+        #expect(merged(held, with: newer) == newer)
+        #expect(merged(held, with: game(.inProgress, hour: 19)) == game(.inProgress, hour: 19))
+        #expect(merged(held, with: game(.postponed)) == game(.postponed))
+    }
+
+    @Test func `a new kickoff time reopens a fixture`() {
+        let result = merged(fixture("1", state: .final, hour: 18), with: fixture("1", state: .scheduled, hour: 20))
+        #expect(result?.status.state == .scheduled)
+        #expect(result?.startDate == day(2026, 9, 19, hour: 20))
+    }
+
+    @Test func `a race weekend is scheduled again between sessions`() {
+        func weekend(_ state: SportsFixtureState) -> SportsFixture {
+            SportsFixture(
+                id: "1", leagueId: "espn:racing/f1", leagueName: "L", leagueAbbreviation: "L",
+                startDate: day(2026, 9, 18), status: SportsFixtureStatus(state: state),
+                sessions: [
+                    SportsSession(kind: .fp1, date: day(2026, 9, 18)),
+                    SportsSession(kind: .race, date: day(2026, 9, 20))
+                ]
+            )
+        }
+        #expect(merged(weekend(.inProgress), with: weekend(.scheduled))?.status.state == .scheduled)
+        #expect(merged(weekend(.final), with: weekend(.scheduled))?.status.state == .final)
+    }
+
     // MARK: - Display order
 
     private func fixture(_ id: String, state: SportsFixtureState, hour: Int, league: String = "espn:soccer/ger.1") -> SportsFixture {

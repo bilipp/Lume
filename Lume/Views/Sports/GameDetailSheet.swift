@@ -16,7 +16,8 @@ import SwiftData
 import SwiftUI
 
 struct GameDetailSheet: View {
-    let fixture: SportsFixture
+    /// The fixture as it was when the sheet opened; `fixture` is its current state.
+    let openedFixture: SportsFixture
     /// The presenter's resolved channels. When it hands over none — its own
     /// resolve pass still running, or never run — the sheet resolves this one
     /// fixture itself.
@@ -25,7 +26,7 @@ struct GameDetailSheet: View {
     /// The channel just watched, marked when closing the player reopens this
     /// game (or, on macOS, while its player window is open).
     var lastWatchedChannelID: String?
-    var provider: any SportsDataProvider = ESPNClient.shared
+    var provider: any SportsDataProvider = SportsProviderRouter.shared
 
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
@@ -33,14 +34,15 @@ struct GameDetailSheet: View {
     @Environment(DeepLinkRouter.self) private var router: DeepLinkRouter?
     @State private var follows = SportsFollowService.shared
     @State private var store = SportsStore.shared
-    @State private var eventDetail: SportsEventDetail?
-    @State private var isLoadingDetail = false
-    @State private var fetchedStandings: [SportsStandingRow] = []
-    @State private var selfResolved: [ResolvedChannel] = []
+    @State private var loader = GameDetailLoader()
     @AppStorage(SportsSyncService.hideScoresKey) private var hidesScores = false
 
+    private var fixture: SportsFixture {
+        store.current(openedFixture)
+    }
+
     private var channels: [ResolvedChannel] {
-        resolved.isEmpty ? selfResolved : resolved
+        resolved.isEmpty ? loader.channels : resolved
     }
 
     var body: some View {
@@ -66,7 +68,9 @@ struct GameDetailSheet: View {
             }
         }
         .gameDetailPlatformChrome()
-        .task(id: fixture.id) { await loadDetail() }
+        .task(id: fixture.id) { await resolveChannels() }
+        .task(id: SportsRequestKey(fixture.id)) { await loader.loadStandings(for: fixture, provider: provider) }
+        .task(id: SportsRequestKey(fixture.status.state)) { await loader.loadEventDetail(for: fixture, provider: provider) }
         .onAppear { SportsSyncService.shared.beginLivePolling() }
         .onDisappear { SportsSyncService.shared.endLivePolling() }
     }
@@ -130,8 +134,12 @@ struct GameDetailSheet: View {
             } else {
                 Spacer().frame(maxWidth: .infinity)
             }
+            // The score goes first: the team columns would otherwise take two
+            // thirds of the row and cut "122 – 111" short. It stops at 170 pt
+            // so a long team name still gets room, and shrinks within that.
             centerStatus
-                .frame(minWidth: 96)
+                .frame(minWidth: 96, maxWidth: 170)
+                .layoutPriority(1)
             if let away = fixture.away {
                 teamColumn(away)
             } else {
@@ -274,9 +282,8 @@ struct GameDetailSheet: View {
     }
 
     /// The two-sided score; a race or fight night has none, so its header keeps
-    /// just the status line. It claims its width before the team columns do —
-    /// an HStack otherwise hands it a third of the row and a high-scoring game
-    /// truncates to "19…" — and shrinks rather than clips if even that is tight.
+    /// just the status line. It shrinks rather than clips when the width
+    /// `matchup` gives it is tight.
     @ViewBuilder
     private var scoreText: some View {
         if fixture.hasTeams, !hidesScores {
@@ -284,8 +291,7 @@ struct GameDetailSheet: View {
                 .font(.system(size: fixture.hasTextScores ? 26 : 44, weight: .bold, design: .rounded))
                 .monospacedDigit()
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
-                .layoutPriority(1)
+                .minimumScaleFactor(0.5)
         }
     }
 
@@ -369,7 +375,7 @@ struct GameDetailSheet: View {
 
     @ViewBuilder
     private var detailTabsSection: some View {
-        if let eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
+        if let eventDetail = loader.eventDetail, eventDetail.hasTabContent(hidingScores: hidesScores) {
             GameDetailTabs(
                 detail: eventDetail,
                 fixture: fixture,
@@ -377,7 +383,7 @@ struct GameDetailSheet: View {
                 awayPalette: fixture.awayPalette,
                 hidesScores: hidesScores
             )
-        } else if isLoadingDetail {
+        } else if loader.isLoadingDetail {
             GameDetailTabsSkeleton()
         }
     }
@@ -390,7 +396,12 @@ struct GameDetailSheet: View {
                 Text("Table")
                     .font(.headline)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                GroupedStandingsTable(rows: rows, followedTeamIds: follows.followedKeys, onSelectLeague: selectLeague)
+                GroupedStandingsTable(
+                    rows: rows,
+                    sport: fixture.sport,
+                    followedTeamIds: follows.followedKeys,
+                    onSelectLeague: selectLeague
+                )
             }
             .padding()
             .frame(maxWidth: .infinity)
@@ -399,33 +410,15 @@ struct GameDetailSheet: View {
     }
 
     private var standingsRows: [SportsStandingRow] {
-        let cached = store.snapshot(for: fixture.leagueId)?.standings ?? []
-        return cached.isEmpty ? fetchedStandings : cached
+        loader.standings(for: fixture)
     }
 
     // MARK: - Loading
 
-    /// Fetches the event's timeline/stats/lineups off-main, plus the league table
-    /// when it is not already cached in the store. A skeleton shows only for a
-    /// live or finished fixture, where detail is expected.
-    private func loadDetail() async {
-        guard let league = SportsCatalog.league(id: fixture.leagueId) else { return }
-        let expectsDetail = fixture.status.state == .inProgress || fixture.status.state == .final
-        if expectsDetail { isLoadingDetail = true }
-        defer { isLoadingDetail = false }
-
-        if resolved.isEmpty, fixture.status.state != .final {
-            selfResolved = await SportsChannelResolver.resolve(
-                container: modelContext.container,
-                fixtures: [fixture],
-                now: Date(),
-                restriction: restriction
-            )[fixture.id] ?? []
-        }
-        if store.snapshot(for: fixture.leagueId)?.standings.isEmpty ?? true, fetchedStandings.isEmpty {
-            fetchedStandings = await (try? provider.standings(league: league)) ?? []
-        }
-        eventDetail = try? await provider.eventDetail(league: league, eventId: fixture.eventId)
+    /// Resolves the channels the presenter didn't hand over.
+    private func resolveChannels() async {
+        guard resolved.isEmpty else { return }
+        await loader.resolveChannels(for: fixture, container: modelContext.container, restriction: restriction)
     }
 
     private func selectLeague() {

@@ -14,7 +14,7 @@ import SwiftUI
 
 struct LeagueTeamsView: View {
     let league: SportsLeague
-    var provider: any SportsDataProvider = ESPNClient.shared
+    var provider: any SportsDataProvider = SportsProviderRouter.shared
 
     @State private var store = SportsStore.shared
     @State private var follows = SportsFollowService.shared
@@ -45,7 +45,7 @@ struct LeagueTeamsView: View {
             }
         }
         .navigationTitle(league.name)
-        .task { await loadTeams() }
+        .task(id: SportsEntitlement.allowsRequests) { await loadTeams() }
     }
 
     private func teamRow(_ team: SportsTeam) -> some View {
@@ -76,18 +76,15 @@ struct LeagueTeamsView: View {
         follows.toggle(team.id, kind: .team)
     }
 
-    /// Loads the league's teams from the store, fetching once from the provider
-    /// (and merging the roster back into the store) when the cache is empty.
+    /// Loads the league's teams from the cache, fetching from the provider (and
+    /// merging the roster back into the store) when it has none or an old roster.
     private func loadTeams() async {
-        if let cached = store.snapshot(for: league.id)?.teams, !cached.isEmpty {
-            teams = cached.sorted { $0.name < $1.name }
-            return
-        }
+        store.loadCached(leagueIds: [league.id])
+        teams = (store.snapshot(for: league.id)?.teams ?? []).sorted { $0.name < $1.name }
         isLoading = true
         defer { isLoading = false }
-        let fetched = await (try? provider.teams(league: league)) ?? []
-        guard !fetched.isEmpty else { return }
-        store.mergeTeams(fetched, for: league.id)
-        teams = fetched.sorted { $0.name < $1.name }
+        if let fetched = await SportsSyncService.shared.refreshTeams(of: league, provider: provider) {
+            teams = fetched.sorted { $0.name < $1.name }
+        }
     }
 }

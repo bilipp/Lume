@@ -544,7 +544,7 @@ struct SettingsView: View {
                             ) { presentPaywall($0) }
                         }
                     case .sports:
-                        TVSportsSettingsPane()
+                        TVSportsSettingsPane { presentPaywall($0) }
                     case .player:
                         if showingHue {
                             TVHueSettingsPane { presentPaywall($0) }

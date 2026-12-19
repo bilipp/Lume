@@ -338,12 +338,13 @@ nonisolated extension SportsFixtureStatus {
 nonisolated extension SportsCompetitor {
     /// The score as a card shows it: the number, or a text score without its
     /// overs-and-target parenthetical ("226/3 (19.1/20 ov, target 226)" reads
-    /// "226/3"); the full text is what `scoreText` keeps.
+    /// "226/3"); the full text is what `scoreText` keeps. A dash while the score
+    /// is unknown, which is not the same as 0.
     var displayScore: String {
         if let sets {
             return sets.isEmpty ? "–" : sets.map { String($0.games) }.joined(separator: " ")
         }
-        guard let scoreText else { return String(score ?? 0) }
+        guard let scoreText else { return score.map(String.init) ?? "–" }
         let compact = scoreText.split(separator: "(", maxSplits: 1).first.map {
             $0.trimmingCharacters(in: .whitespaces)
         }
@@ -359,6 +360,7 @@ nonisolated extension SportsFixture {
             guard !homeSets.isEmpty || !awaySets.isEmpty else { return "–" }
             return "\(home?.score ?? 0) – \(away?.score ?? 0)"
         }
+        if let home, let away, home.score == nil, away.score == nil, !hasTextScores { return "–" }
         return "\(home?.displayScore ?? "0") – \(away?.displayScore ?? "0")"
     }
 

@@ -560,3 +560,20 @@ extension LumeCloudPayloadCodecTests {
         #expect(try Codec.makeAnyModel(from: payload) == nil)
     }
 }
+
+extension LumeCloudPayloadCodecTests {
+    @Test(arguments: [
+        ("euroleague:basketball/euroleague", "league"),
+        ("euroleague:basketball/euroleague:ABC", "team")
+    ])
+    func `a EuroLeague follow round-trips`(key: String, kindRaw: String) throws {
+        let follow = inserted(SyncedSportsFollow(key: key, kindRaw: kindRaw, profileID: profileID, updatedAt: edited))
+
+        let (decoded, bytes) = try roundTrip(follow)
+        let payload = try LumeCloudPayload.decode(bytes)
+        #expect(payload.key == "sportsFollow/6F1B2C3D-4E5F-4A6B-8C7D-9E0F1A2B3C4D/\(key)")
+        #expect(LumeCloudLogicalKey(payload.key) == .sportsFollow(profileID: profileID, key: key))
+        #expect(decoded.key == key)
+        #expect(decoded.kindRaw == kindRaw)
+    }
+}

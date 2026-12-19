@@ -250,6 +250,119 @@ struct SportsMatcherTests {
         #expect(aliases.aliases(for: ["atletico madrid"]) == ["Atleti"])
     }
 
+    // MARK: - EuroLeague
+
+    private static let euroLeagueId = "euroleague:basketball/euroleague"
+
+    private func euroLeagueFixture(_ home: String, _ away: String, abbreviations: (String, String) = ("", "")) -> SportsFixture {
+        func side(_ name: String, _ abbreviation: String) -> SportsCompetitor {
+            SportsCompetitor(team: SportsTeam(
+                leagueId: Self.euroLeagueId, teamId: name, name: name, shortName: name, abbreviation: abbreviation
+            ))
+        }
+        return SportsFixture(
+            id: "E2030_1",
+            leagueId: Self.euroLeagueId,
+            leagueName: "EuroLeague",
+            leagueAbbreviation: "EuroLeague",
+            startDate: kickoff,
+            status: SportsFixtureStatus(state: .inProgress),
+            home: side(home, abbreviations.0),
+            away: side(away, abbreviations.1)
+        )
+    }
+
+    private func isMatched(_ home: String, _ away: String, _ title: String, description: String = "") -> Bool {
+        SportsMatcher.bestMatch(
+            for: euroLeagueFixture(home, away), in: [candidate(title, description: description)]
+        ) != nil
+    }
+
+    /// What guides print for each club, next to a club that always matches.
+    private static let guideSpellings: [(club: String, spellings: [String])] = [
+        ("ASVEL", ["LDLC ASVEL", "ASVEL Villeurbanne"]),
+        ("FC Barcelona", ["FC Barcelona", "Barça", "FC Barcelone", "Barcellona"]),
+        ("Baskonia", ["Baskonia Vitoria-Gasteiz"]),
+        ("Besiktas", ["Beşiktaş"]),
+        ("Dubai", ["Dubai Basketball"]),
+        ("Hapoel Tel Aviv", ["Hapoel Tel-Aviv", "Hapoel TLV", "Hapoel IBI Tel Aviv"]),
+        ("Anadolu Efes", ["Anadolu Efes", "Efes Istanbul"]),
+        ("Real Madrid", ["Real Madrid", "R. Madrid", "Real Madryt"]),
+        ("Olimpia Milano", ["EA7 Emporio Armani Milano", "Olimpia Mailand", "Armani Milan"]),
+        ("Bayern Munich", ["FC Bayern München", "Bayern Basketball"]),
+        ("Olympiacos", ["Olympiacos Piraeus", "Olympiakos Piräus", "Olimpiacos"]),
+        ("Valencia", ["Valencia Basket", "Valence"]),
+        ("Panathinaikos", ["Panathinaikos Athens"]),
+        ("Partizan", ["Partizan Belgrade", "Partizán"]),
+        ("Paris", ["Paris Basketball"]),
+        ("Crvena Zvezda", ["Crvena zvezda", "Red Star Belgrade", "Roter Stern Belgrad", "Étoile Rouge", "Kızılyıldız"]),
+        ("Maccabi Tel Aviv", ["Maccabi Tel-Aviv", "Maccabi Rapyd Tel Aviv"]),
+        ("Fenerbahce", ["Fenerbahçe"]),
+        ("Virtus Bologna", ["Virtus Bologna", "Virtus Bolonia"]),
+        ("Zalgiris", ["Žalgiris Kaunas"])
+    ]
+
+    @Test(arguments: guideSpellings)
+    func `every EuroLeague club matches its names in the guide`(club: String, spellings: [String]) {
+        for spelling in spellings {
+            #expect(isMatched(club, "Rivertown", "EuroLeague: \(spelling) - Rivertown"), "\(spelling)")
+        }
+    }
+
+    @Test(arguments: [
+        ("Real Madrid", "FC Barcelona", "Atlético Madrid - FC Barcelona"),
+        ("Real Madrid", "Bayern Munich", "Real Sociedad - FC Bayern"),
+        ("Olimpia Milano", "Real Madrid", "AC Milan - Real Madrid"),
+        ("Olimpia Milano", "FC Barcelona", "Inter Milan - Barcelona"),
+        ("Virtus Bologna", "Olimpia Milano", "Bologna - Milan"),
+        ("Hapoel Tel Aviv", "Olympiacos", "Hapoel Be'er Sheva - Olympiacos"),
+        ("Maccabi Tel Aviv", "Fenerbahce", "Maccabi Haifa - Fenerbahçe")
+    ])
+    func `another club's football fixture is not a EuroLeague game`(home: String, away: String, title: String) {
+        #expect(!isMatched(home, away, title))
+    }
+
+    @Test func `a EuroLeague club is not matched on its abbreviation`() {
+        let fixture = euroLeagueFixture("Partizan", "FC Barcelona", abbreviations: ("PAR", "BAR"))
+        let programme = candidate("Soirée au bar", description: "Présenté par notre équipe.")
+        #expect(SportsMatcher.bestMatch(for: fixture, in: [programme]) == nil)
+    }
+
+    private func resolved(
+        _ title: String?, on channel: String, source: ResolvedChannelSource = .epgTitleSubtitle
+    ) -> ResolvedChannel {
+        ResolvedChannel(
+            stream: ResolvedStreamSummary(id: channel, name: channel, streamIcon: nil, epgChannelId: nil),
+            playlistID: UUID(), matchedTitle: title, matchedStart: nil, score: 1, source: source, isConfident: true
+        )
+    }
+
+    @Test(arguments: [
+        ("Real Madrid", "FC Barcelona"), ("FC Barcelona", "Bayern Munich"), ("Olympiacos", "Fenerbahce"),
+        ("Partizan", "Real Madrid")
+    ])
+    func `a football programme is never one tap for a EuroLeague game`(home: String, away: String) {
+        let fixture = euroLeagueFixture(home, away)
+        func isOneTap(_ channel: ResolvedChannel) -> Bool {
+            SportsMatcher.allowsOneTap(channel, for: fixture)
+        }
+        #expect(!isOneTap(resolved("Fußball: \(home) - \(away)", on: "Arena One")))
+        #expect(!isOneTap(resolved("UEFA Champions League", on: "Arena One")))
+        #expect(!isOneTap(resolved("\(home) - \(away)", on: "Arena Football")))
+        #expect(!isOneTap(resolved(nil, on: "Arena LaLiga | \(home) - \(away)", source: .channelName)))
+        #expect(!isOneTap(resolved("Die Konferenz", on: "Arena One", source: .epgDescription)))
+
+        #expect(isOneTap(resolved("\(home) - \(away)", on: "Arena One")))
+        #expect(isOneTap(resolved("EuroLeague: \(home) - \(away)", on: "Arena Football")))
+        #expect(isOneTap(resolved("Basketball-Konferenz", on: "Arena One", source: .epgDescription)))
+        #expect(isOneTap(resolved("Fußball", on: "Arena One", source: .userPick)))
+    }
+
+    @Test func `a football fixture keeps its one-tap channel`() {
+        let channel = resolved("Fußball-Konferenz", on: "Arena One", source: .epgDescription)
+        #expect(SportsMatcher.allowsOneTap(channel, for: fixture(home: "Arsenal", away: "Chelsea")))
+    }
+
     // MARK: - Bundled table
 
     @Test func `the bundled alias table ships and resolves a known exonym`() {
