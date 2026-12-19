@@ -194,7 +194,7 @@ struct PlaylistDetailView: View {
                     Text("All synced content for this playlist will also be removed.")
                 }
                 .sheet(isPresented: $showSync) {
-                    SyncActivityView()
+                    SyncActivityView(playlist: playlist)
                 }
                 .paywall(isPresented: $showPaywall, highlight: .multiplePlaylists)
         }

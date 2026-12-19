@@ -173,6 +173,38 @@ struct PlaylistDeletionTests {
         #expect(M3UDigestStore.digest(playlistId: playlistId) == nil)
     }
 
+    @Test func `deleting a playlist clears its partial-failure stamp and payload sizes`() throws {
+        let container = try makeContainer()
+        let context = ModelContext(container)
+
+        let playlist = Playlist(name: "Doomed", serverURL: "http://a.test", username: "u", password: "p")
+        seed(playlist, channelId: "ch.a", in: context)
+        try context.save()
+        let playlistId = playlist.id
+        defer {
+            SyncPartialFailureStore.clear(playlistId: playlistId)
+            XtreamDigestStore.removeAll(playlistId: playlistId)
+        }
+
+        SyncPartialFailureStore.record(Date(), playlistId: playlistId)
+        for endpoint in XtreamDigestStore.Endpoint.allCases {
+            XtreamDigestStore.storePayloadBytes(1024, playlistId: playlistId, endpoint: endpoint)
+            XtreamDigestStore.store(.init(digest: "d", rowCount: 1), playlistId: playlistId, endpoint: endpoint)
+        }
+
+        PlaylistDeletion.delete(playlist, in: context)
+        try context.save()
+
+        let defaults = UserDefaults.standard
+        #expect(defaults.object(forKey: SyncPartialFailureStore.key(playlistId: playlistId)) == nil)
+        for endpoint in XtreamDigestStore.Endpoint.allCases {
+            #expect(defaults.object(forKey: XtreamDigestStore.payloadBytesKey(playlistId: playlistId, endpoint: endpoint)) == nil)
+            #expect(defaults.object(forKey: XtreamDigestStore.key(playlistId: playlistId, endpoint: endpoint)) == nil)
+        }
+        let leftovers = defaults.dictionaryRepresentation().keys.filter { $0.contains(playlistId.uuidString) }
+        #expect(leftovers.isEmpty)
+    }
+
     @Test func `a channel shared with another playlist keeps its EPG`() throws {
         let container = try makeContainer()
         let context = ModelContext(container)

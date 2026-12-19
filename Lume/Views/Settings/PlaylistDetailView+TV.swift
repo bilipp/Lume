@@ -41,7 +41,7 @@ import SwiftUI
                 Text("All synced content for this playlist will also be removed.")
             }
             .fullScreenCover(isPresented: $showSync) {
-                SyncActivityView()
+                SyncActivityView(playlist: playlist)
             }
             .paywall(isPresented: $showPaywall, highlight: .multiplePlaylists)
         }

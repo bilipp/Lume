@@ -12,7 +12,7 @@ import OSLog
 import SwiftData
 
 extension ContentSyncManager {
-    func performWebDAVSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?) async throws {
+    func performWebDAVSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?, skip: SyncSkipSet = .none) async throws {
         let credentials = Self.credentials(for: playlist)
         guard let root = URL(string: playlist.serverURL), root.scheme != nil, root.host() != nil else {
             throw WebDAVError.invalidURL
@@ -30,7 +30,8 @@ extension ContentSyncManager {
         await progress?.complete(.directoryWalk)
         await progress?.start(.playlistImport)
 
-        if webdavImportIsRedundant(fingerprint: walk.fingerprint, playlistId: playlistId) {
+        let fingerprint = walk.fingerprint.isEmpty ? "" : skip.combinedDigest(walk.fingerprint)
+        if webdavImportIsRedundant(fingerprint: fingerprint, playlistId: playlistId) {
             await completeSkippedWebDAVSync(
                 playlistId: playlistId, fileCount: walk.entries.count, progress: progress
             )
@@ -38,6 +39,7 @@ extension ContentSyncManager {
         }
 
         let state = M3UImportState()
+        state.skip = skip
         seedImportState(state, playlistId: playlistId)
 
         let channel = M3UBatchChannel(capacity: WebDAVWalkProducer.channelCapacity)
@@ -61,7 +63,7 @@ extension ContentSyncManager {
 
         try electDeferredTitleGroupPrimaries(state)
         pruneStaleM3URows(playlistId: playlistId, state: state)
-        recordWebDAVFingerprint(walk.fingerprint, playlistId: playlistId, importedCount: state.totalImported)
+        recordWebDAVFingerprint(fingerprint, playlistId: playlistId, importedCount: state.totalImported)
 
         let imported = state.totalImported
         let movies = state.importedMovies

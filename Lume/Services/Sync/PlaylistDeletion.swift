@@ -60,6 +60,7 @@ nonisolated enum PlaylistDeletion {
         TitleGroupPrimaries.Deferred.clear(playlistId: playlistID)
         WebDAVDigestStore.remove(playlistId: playlistID)
         XtreamDigestStore.removeAll(playlistId: playlistID)
+        SyncPartialFailureStore.clear(playlistId: playlistID)
         // Remembered sports channel picks name a channel in this playlist; drop
         // them here so both deletion paths (Settings and the iCloud reconcile's
         // `CloudSyncEngine.deletePlaylist`, which funnels through this method)

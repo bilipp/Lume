@@ -323,6 +323,69 @@ struct PlexSyncTests {
         #expect(names == ["Arrival", "Foreign"])
     }
 
+    /// A hidden section is not read and a hidden tab's kind not requested;
+    /// both keep their rows, favorites included, when the server drops them.
+    @Test func `hidden sections and tabs keep their rows`() async throws {
+        let host = uniqueHost()
+        defer { PlexServerStubProtocol.remove(host: host) }
+        let show = plexShow(ratingKey: "3", title: "Harbor Lights")
+        installFullServer(host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [show], episodes: [])
+        let container = try makeTestContainer()
+        let playlist = try makePlaylist(container: container, host: host, token: "tok")
+        let manager = makeManager(container: container)
+        try await manager.syncPlaylist(playlist)
+
+        let edit = ModelContext(container)
+        try edit.fetch(FetchDescriptor<Lume.Category>()).first { $0.type == .vod }?.isHidden = true
+        try edit.fetch(FetchDescriptor<Movie>()).first?.isFavorite = true
+        try edit.fetch(FetchDescriptor<Playlist>()).first?.hiddenTabs = [.series]
+        try edit.save()
+
+        installFullServer(host: host, movies: [], shows: [], episodes: [])
+        let progress = await SyncProgress(steps: [.movies, .series])
+        try await manager.syncPlaylist(playlist, progress: progress)
+
+        let context = ModelContext(container)
+        #expect(try context.fetch(FetchDescriptor<Movie>()).map(\.isFavorite) == [true])
+        #expect(try context.fetch(FetchDescriptor<Series>()).map(\.name) == ["Harbor Lights"])
+        #expect(await progress.state(for: .series) == .skipped)
+    }
+
+    /// Nothing remembers a Plex catalog between syncs, so the first sync
+    /// after a section or tab is shown again reads it like any other.
+    @Test func `sections and tabs shown again are read by the next sync`() async throws {
+        let host = uniqueHost()
+        defer { PlexServerStubProtocol.remove(host: host) }
+        installFullServer(host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival")], shows: [], episodes: [])
+        let container = try makeTestContainer()
+        let playlist = try makePlaylist(container: container, host: host, token: "tok")
+        let manager = makeManager(container: container)
+        try await manager.syncPlaylist(playlist)
+
+        let hide = ModelContext(container)
+        try hide.fetch(FetchDescriptor<Lume.Category>()).first { $0.type == .vod }?.isHidden = true
+        try hide.fetch(FetchDescriptor<Playlist>()).first?.hiddenTabs = [.series]
+        try hide.save()
+        let show = plexShow(ratingKey: "3", title: "Harbor Lights")
+        installFullServer(
+            host: host, movies: [plexMovie(ratingKey: "1", title: "Arrival"), plexMovie(ratingKey: "2", title: "Bravo")],
+            shows: [show], episodes: []
+        )
+        try await manager.syncPlaylist(playlist)
+        #expect(try ModelContext(container).fetch(FetchDescriptor<Movie>()).map(\.name) == ["Arrival"])
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<Series>()) == 0)
+
+        let reveal = ModelContext(container)
+        try reveal.fetch(FetchDescriptor<Lume.Category>()).first { $0.type == .vod }?.isHidden = false
+        try reveal.fetch(FetchDescriptor<Playlist>()).first?.hiddenTabs = []
+        try reveal.save()
+        try await manager.syncPlaylist(playlist)
+
+        let context = ModelContext(container)
+        #expect(try Set(context.fetch(FetchDescriptor<Movie>()).map(\.name)) == ["Arrival", "Bravo"])
+        #expect(try context.fetch(FetchDescriptor<Series>()).map(\.name) == ["Harbor Lights"])
+    }
+
     // MARK: Authentication
 
     @Test func `credentials with no stored token are exchanged at plex tv`() async throws {

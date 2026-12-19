@@ -18,6 +18,10 @@ struct SyncFrequencyTests {
 
     // MARK: - interval
 
+    @Test func `two hours interval`() {
+        #expect(SyncFrequency.twoHours.interval == 2 * 60 * 60)
+    }
+
     @Test func `six hours interval`() {
         #expect(SyncFrequency.sixHours.interval == 6 * 60 * 60)
     }
@@ -87,12 +91,12 @@ struct SyncFrequencyTests {
     // MARK: - resolveEPG
 
     @Test func `resolveEPG returns matching frequency`() {
-        #expect(SyncFrequency.resolveEPG("weekly") == .weekly)
+        #expect(EPGSyncFrequency.resolve("weekly") == .weekly)
     }
 
     @Test func `resolveEPG falls back to epg default for unknown value`() {
-        #expect(SyncFrequency.resolveEPG("bogus") == SyncFrequency.epgDefaultValue)
-        #expect(SyncFrequency.epgDefaultValue == .daily)
+        #expect(EPGSyncFrequency.resolve("bogus") == EPGSyncFrequency.defaultValue)
+        #expect(EPGSyncFrequency.defaultValue == .daily)
     }
 
     // MARK: - AutoSync
@@ -220,6 +224,64 @@ struct SyncFrequencyTests {
             frequency: .daily,
             alreadyStarted: false,
             now: now
+        ))
+    }
+
+    // MARK: - AutoSync: two hours / manual
+
+    @Test func `auto sync every two hours comes due after two hours`() {
+        let now = Date()
+        func candidate(age: TimeInterval) -> AutoSync.Candidate {
+            AutoSync.Candidate(
+                syncEnabled: true,
+                status: .idle,
+                lastSyncDate: now.addingTimeInterval(-age),
+                isActive: true,
+                wasAddedThisSession: false
+            )
+        }
+        #expect(!AutoSync.shouldSync(candidate(age: 2 * 60 * 60 - 60), frequency: .twoHours, alreadyStarted: false, now: now))
+        #expect(AutoSync.shouldSync(candidate(age: 2 * 60 * 60), frequency: .twoHours, alreadyStarted: false, now: now))
+    }
+
+    @Test func `manual auto sync never fires once a playlist has synced`() {
+        let now = Date()
+        #expect(!AutoSync.shouldSync(
+            AutoSync.Candidate(
+                syncEnabled: true,
+                status: .idle,
+                lastSyncDate: now.addingTimeInterval(-365 * 24 * 60 * 60),
+                isActive: true,
+                wasAddedThisSession: true
+            ),
+            frequency: .manual,
+            alreadyStarted: false,
+            now: now
+        ))
+    }
+
+    @Test func `manual still runs the first import`() {
+        #expect(AutoSync.shouldSync(
+            AutoSync.Candidate(
+                syncEnabled: true,
+                status: .idle,
+                lastSyncDate: nil,
+                isActive: true,
+                wasAddedThisSession: false
+            ),
+            frequency: .manual,
+            alreadyStarted: false
+        ))
+        #expect(AutoSync.shouldSync(
+            AutoSync.Candidate(
+                syncEnabled: true,
+                status: .idle,
+                lastSyncDate: nil,
+                isActive: false,
+                wasAddedThisSession: true
+            ),
+            frequency: .manual,
+            alreadyStarted: false
         ))
     }
 

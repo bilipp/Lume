@@ -112,6 +112,33 @@ final class DeepLinkRouter {
         /// the Settings tab once it is on screen. tvOS Settings is a tab, not a
         /// sheet a caller could seed with `SettingsView(opening:)`.
         var pendingSettingsRoute: SettingsRoute?
+
+        /// Set by the quick switch's Sync row, cleared by the Sync tab once it
+        /// has moved focus onto Sync Now. Arriving from the tab bar leaves
+        /// focus where the viewer is.
+        var pendingSyncNowFocus = false
+
+        /// The Settings › Library tab whose switch was just flipped. Adding or
+        /// removing a tab rebuilds the tab bar, which remounts Settings on its
+        /// first category with focus up on the gear; the remounted Settings
+        /// takes this to reopen Library on that row. Dropped after a moment
+        /// should no remount follow, so a later visit opens as usual.
+        private(set) var pendingSettingsTabSwitch: MainTab?
+
+        func noteSettingsTabSwitch(_ tab: MainTab) {
+            pendingSettingsTabSwitch = tab
+            Task { @MainActor [weak self] in
+                try? await Task.sleep(for: .seconds(1))
+                if self?.pendingSettingsTabSwitch == tab {
+                    self?.pendingSettingsTabSwitch = nil
+                }
+            }
+        }
+
+        func takeSettingsTabSwitch() -> MainTab? {
+            defer { pendingSettingsTabSwitch = nil }
+            return pendingSettingsTabSwitch
+        }
     #endif
 }
 

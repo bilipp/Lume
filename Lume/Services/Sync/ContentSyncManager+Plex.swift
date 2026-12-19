@@ -34,7 +34,7 @@ extension ContentSyncManager {
         }
     }
 
-    func performPlexSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?) async throws {
+    func performPlexSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?, skip: SyncSkipSet = .none) async throws {
         guard let base = URL(string: playlist.serverURL), base.scheme != nil, base.host != nil else {
             throw PlexError.invalidURL
         }
@@ -63,26 +63,56 @@ extension ContentSyncManager {
         try syncPlexCategories(sections: movieSections, type: .vod, playlistId: playlistId)
         try syncPlexCategories(sections: showSections, type: .series, playlistId: playlistId)
 
-        await progress?.start(.movies)
-        var seenMovies = Set<String>()
-        for section in movieSections {
-            let scope = scope(server: server, token: token, playlistId: playlistId, section: section, type: .vod)
-            try await syncPlexMovies(scope: scope, seenIds: &seenMovies, progress: progress)
-        }
-        prunePlexMovies(playlistId: playlistId, seenIds: seenMovies, fetched: !movieSections.isEmpty)
-        await progress?.complete(.movies)
-
-        await progress?.start(.series)
-        var seenSeries = Set<String>()
-        var seenEpisodes = Set<String>()
-        for section in showSections {
-            let scope = scope(server: server, token: token, playlistId: playlistId, section: section, type: .series)
-            try await syncPlexShows(scope: scope, seenSeries: &seenSeries, seenEpisodes: &seenEpisodes, progress: progress)
-        }
-        prunePlexSeries(playlistId: playlistId, seenSeries: seenSeries, seenEpisodes: seenEpisodes, fetched: !showSections.isEmpty)
-        await progress?.complete(.series)
+        let movieScopes = movieSections.map { scope(server: server, token: token, playlistId: playlistId, section: $0, type: .vod) }
+        try await syncPlexMoviePhase(movieScopes, playlistId: playlistId, progress: progress, skip: skip)
+        let showScopes = showSections.map { scope(server: server, token: token, playlistId: playlistId, section: $0, type: .series) }
+        try await syncPlexShowPhase(showScopes, playlistId: playlistId, progress: progress, skip: skip)
 
         markPlaylistUpdated(playlistId)
+    }
+
+    /// Reads every visible movie section and sweeps what they no longer
+    /// list. A hidden section is not read; its rows stay as stored.
+    private func syncPlexMoviePhase(
+        _ sectionScopes: [PlexSectionScope],
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        guard !skip.skipsKind(.vod) else { return }
+        await progress?.start(.movies)
+        let scopes = sectionScopes.filter { !skip.skipsCategory($0.categoryId) }
+        var seenMovies = Set<String>()
+        for scope in scopes {
+            try await syncPlexMovies(scope: scope, seenIds: &seenMovies, progress: progress)
+        }
+        prunePlexMovies(
+            playlistId: playlistId, seenIds: seenMovies, fetched: !scopes.isEmpty,
+            keep: Self.keepRows(in: skip.categoryIDs(of: .vod, playlistId: playlistId))
+        )
+        await progress?.complete(.movies)
+    }
+
+    /// The show counterpart of `syncPlexMoviePhase`.
+    private func syncPlexShowPhase(
+        _ sectionScopes: [PlexSectionScope],
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        guard !skip.skipsKind(.series) else { return }
+        await progress?.start(.series)
+        let scopes = sectionScopes.filter { !skip.skipsCategory($0.categoryId) }
+        var seenSeries = Set<String>()
+        var seenEpisodes = Set<String>()
+        for scope in scopes {
+            try await syncPlexShows(scope: scope, seenSeries: &seenSeries, seenEpisodes: &seenEpisodes, progress: progress)
+        }
+        prunePlexSeries(
+            playlistId: playlistId, seenSeries: seenSeries, seenEpisodes: seenEpisodes, fetched: !scopes.isEmpty,
+            keep: Self.keepRows(in: skip.categoryIDs(of: .series, playlistId: playlistId))
+        )
+        await progress?.complete(.series)
     }
 
     private func scope(server: URL, token: String?, playlistId: UUID, section: PlexSection, type: CategoryType) -> PlexSectionScope {
@@ -364,7 +394,7 @@ extension ContentSyncManager {
     /// Removes movies the server no longer lists. Gated on `fetched`: an empty
     /// section list is the transient-failure signature, and sweeping then
     /// would drop the whole catalog.
-    private func prunePlexMovies(playlistId: UUID, seenIds: Set<String>, fetched: Bool) {
+    private func prunePlexMovies(playlistId: UUID, seenIds: Set<String>, fetched: Bool, keep: ((Movie) -> Bool)?) {
         guard fetched else { return }
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -375,7 +405,7 @@ extension ContentSyncManager {
         // Only rows this pipeline owns carry the `-plex-` infix; anything else
         // under the prefix belongs to another source and is left alone.
         var touched = TitleGroupPrimaries.Touched()
-        for movie in rows where movie.id.contains("-plex-") && !seenIds.contains(movie.id) {
+        for movie in rows where movie.id.contains("-plex-") && !seenIds.contains(movie.id) && keep?(movie) != true {
             TitleGroupPrimaries.delete(movie, from: context, recordingInto: &touched.movies)
         }
         TitleGroupPrimaries.recompute(categoryKeys: touched, in: context)

@@ -153,8 +153,8 @@ struct EPGSourceTests {
     // MARK: - EPG schedule
 
     @Test func `epg default frequency is daily`() {
-        #expect(SyncFrequency.epgDefaultValue == .daily)
-        #expect(SyncFrequency.resolveEPG("") == .daily)
-        #expect(SyncFrequency.resolveEPG("weekly") == .weekly)
+        #expect(EPGSyncFrequency.defaultValue == .daily)
+        #expect(EPGSyncFrequency.resolve("") == .daily)
+        #expect(EPGSyncFrequency.resolve("weekly") == .weekly)
     }
 }

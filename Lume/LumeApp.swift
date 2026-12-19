@@ -61,6 +61,7 @@ struct LumeApp: App {
             backendChoice: Self.backendChoiceOffer
         )
         _cloudSync = State(initialValue: coordinator)
+        AutoSync.profileMirror = { [weak coordinator] in coordinator?.mirrorContainer }
         _backendChoiceWatcher = State(initialValue: SyncedBackendChoiceWatcher(
             coordinator: coordinator,
             container: cloud,

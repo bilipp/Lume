@@ -41,6 +41,8 @@
                 } footer: {
                     tabsFooter(scope: scope, activePlaylist: activePlaylist, homeForced: homeForced)
                 }
+
+                ShownContentSyncNote(playlist: activePlaylist)
             }
             .platformNavigationTitle("Tabs")
             .alwaysEditing()

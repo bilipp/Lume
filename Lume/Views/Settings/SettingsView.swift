@@ -74,15 +74,15 @@ struct SettingsView: View {
         /// Routes the switch through the blocking overlay (see PlaylistSwitchModel).
         /// Not `private`: read by the SettingsView+Playlists extension.
         @Environment(PlaylistSwitchModel.self) var playlistSwitch: PlaylistSwitchModel?
-        /// Carries the page another surface (the quick-switch overlay) asked
-        /// Settings to open on.
-        @Environment(DeepLinkRouter.self) private var router: DeepLinkRouter?
+        /// Carries the page another surface asked Settings to open on. Not
+        /// `private`: the Library pane's tab switches report to it.
+        @Environment(DeepLinkRouter.self) var router: DeepLinkRouter?
         /// Not `private`: the Add Playlist row (SettingsView+Playlists) presents it.
         @State var showingAddPlaylist = false
         /// The category whose content is shown in the right pane. Changes only
         /// when a rail row is activated (Live TV's model): moving focus through
-        /// the rail just highlights.
-        @State private var selectedCategory: SettingsCategory = .profiles
+        /// the rail just highlights. Not `private`: SettingsView+Library sets it.
+        @State var selectedCategory: SettingsCategory = .profiles
         /// Bumped to hand focus to the rail's selected category — Menu from a
         /// pane's top level, or the tab-bar entry catcher.
         @State private var railFocusRequest = 0
@@ -119,6 +119,9 @@ struct SettingsView: View {
         /// The rows that open a sub-page, so Menu can put focus back on the
         /// one it leaves. Not `private`: the panes' extensions tag their rows.
         @FocusState var drillInFocus: TVSettingsDrillIn?
+        /// The Library pane's tab switches, for `reopenAfterTabSwitch`. Not
+        /// `private`: the switches live in SettingsView+Library.
+        @FocusState var tabSwitchFocus: MainTab?
         /// Whether the Player category is drilled into Engines — the priority
         /// list and the per-engine option rows — in place. Not `private`: read
         /// by the SettingsView+TVPlayer extension (separate file).
@@ -141,6 +144,10 @@ struct SettingsView: View {
         @State private var syncRoute: TVLumeCloudRoute?
         /// Bumped by a pane to scroll the detail back to its top.
         @State private var tvDetailScrollToTopRequest = 0
+        /// Bumped by SettingsView+AutoSync to scroll the pane to its end.
+        @State var tvDetailScrollToEndRequest = 0
+        /// The focused Automatic Sync row (rows in SettingsView+AutoSync).
+        @FocusState var autoSyncFocus: SyncFrequency?
         /// The engine whose options are drilled into from Engines, replacing it
         /// in place (same reasoning as `selectedPlaylist`). Not `private`: read by
         /// the SettingsView+TVPlayer extension (separate file).
@@ -313,6 +320,7 @@ struct SettingsView: View {
                     guard let route else { return }
                     open(route)
                 }
+                .onAppear(perform: reopenAfterTabSwitch)
             }
         }
 
@@ -506,6 +514,9 @@ struct SettingsView: View {
                 tvDetailScrollView
                     .onChange(of: tvDetailScrollToTopRequest) {
                         withAnimation { proxy.scrollTo(Self.tvDetailTopID, anchor: .top) }
+                    }
+                    .onChange(of: tvDetailScrollToEndRequest) {
+                        withAnimation { proxy.scrollTo(Self.tvDetailTopID, anchor: .bottom) }
                     }
             }
         }

@@ -136,6 +136,39 @@ struct SyncProgressTests {
         #expect(SyncStep.steps(for: .webdav, full: true) == SyncStep.steps(for: .webdav, full: false))
     }
 
+    @Test func `skipped content steps let the ring reach the end`() {
+        let progress = SyncProgress(steps: SyncStep.xtreamSteps)
+        progress.skipContent(of: [.vod, .series])
+        #expect(progress.state(for: .movies) == .skipped)
+        #expect(progress.state(for: .series) == .skipped)
+        #expect(progress.detail(for: .movies) == String(localized: "Skipped"))
+
+        for step in SyncStep.xtreamSteps where step != .movies && step != .series {
+            progress.start(step)
+            progress.complete(step)
+        }
+        #expect(progress.overallFraction == 1)
+    }
+
+    @Test func `a failed step counts as done while later steps run`() {
+        let progress = SyncProgress(steps: SyncStep.xtreamSteps)
+        progress.start(.movies)
+        progress.fail(.movies)
+        progress.start(.series)
+
+        #expect(progress.state(for: .movies) == .failed)
+        #expect(progress.state(for: .series) == .active)
+        #expect(!progress.isAwaiting(.movies))
+        #expect(progress.isAwaiting(.series))
+    }
+
+    @Test func `skipping content leaves steps the sync doesn't have alone`() {
+        let progress = SyncProgress(steps: SyncStep.m3uSteps)
+        progress.skipContent(of: [.live, .vod, .series])
+        #expect(progress.skippedSteps.isEmpty)
+        #expect(progress.overallFraction == 0)
+    }
+
     @Test func `step order is correct`() {
         let ordered = SyncStep.xtreamSteps
         #expect(ordered[0] == .authenticating)

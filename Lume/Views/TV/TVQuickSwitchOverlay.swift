@@ -3,7 +3,7 @@
 //  Lume
 //
 //  The tvOS quick-switch modal: playlists on the left, profiles on the right,
-//  a checkmark on the active row of each, and a Sync Now row for what is on
+//  a checkmark on the active row of each, and a Sync row for what is on
 //  screen. Adding, editing and deleting stay in Settings, which remains the
 //  management surface.
 //
@@ -142,7 +142,7 @@
                         .focused($focus, equals: .playlist(row.id))
                     }
 
-                    TVSyncSwitchRow(isSyncing: autoSyncQueue.isBusy, action: syncNow)
+                    TVSyncSwitchRow(isSyncing: autoSyncQueue.isBusy, action: syncIfDue)
                         .focused($focus, equals: .sync)
                 }
             }
@@ -273,20 +273,19 @@
             playlistSwitch.select(row.item.id.uuidString, name: row.item.name, into: $selectedPlaylistID)
         }
 
-        /// Starts a sync of what is on screen, as the library toolbar does on
-        /// the other platforms, and lands on its progress. While one is running
-        /// or has just failed, it only goes there.
-        private func syncNow() {
+        /// Lands on the sync activity, starting a sync of what is on screen
+        /// only when it is due, as the library toolbar does on the other
+        /// platforms.
+        private func syncIfDue() {
             close()
-            autoSyncQueue.syncOnScreenIfIdle(
+            autoSyncQueue.syncOnScreenIfDue(
                 scope: scope,
                 playlists: playlists,
                 frequency: SyncFrequency.resolve(syncFrequencyRaw),
                 context: modelContext
             )
-            if autoSyncQueue.isBusy || autoSyncQueue.recentFailure() != nil {
-                router.selectedTab = .sync
-            }
+            router.pendingSyncNowFocus = true
+            router.selectedTab = .sync
         }
 
         private func selectCombined(_ action: CombinedSwitchAction) {

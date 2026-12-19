@@ -75,7 +75,7 @@ extension ContentSyncManager {
 
     /// Stamps every category of `type` imported — used after a completed full
     /// catalog download, which already pulled all of them.
-    func markAllStalkerCategoriesImported(type: CategoryType, playlistId: UUID) {
+    func markAllStalkerCategoriesImported(type: CategoryType, playlistId: UUID, except skipped: Set<String> = []) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         let typeRaw = type.rawValue
@@ -84,7 +84,7 @@ extension ContentSyncManager {
             FetchDescriptor<Category>(predicate: #Predicate { $0.typeRaw == typeRaw })
         )) ?? []
         let now = Date()
-        for category in cats where category.id.hasPrefix(prefix) {
+        for category in cats where category.id.hasPrefix(prefix) && !skipped.contains(category.id) {
             category.contentImportedAt = now
         }
         try? context.save()

@@ -395,4 +395,40 @@ struct WebDAVDigestSkipTests {
         #expect(stored.lastUpdated ?? backdated > backdated, "A skipped sync did succeed — lastUpdated must advance")
         #expect(stored.lastSyncDate ?? backdated > backdated, "A skipped sync did succeed — lastSyncDate must advance")
     }
+
+    @Test func `a tab shown again is imported by the next sync of the same listing`() async throws {
+        let host = uniqueHost()
+        defer { WebDAVDigestStubProtocol.remove(host: host) }
+        WebDAVDigestStubProtocol.install(host: host, replies: [
+            "/Share/": collection("/Share/", files: [
+                StubFile(href: "/Share/Alpha.2001.1080p.mkv"),
+                StubFile(href: "/Share/Harbor.Lights.S01E01.1080p.mkv")
+            ])
+        ])
+
+        let container = try makeTestContainer()
+        let playlist = try makePlaylist(container: container, url: "http://\(host)/Share/")
+        let playlistId = playlist.id
+        defer { clearDefaults(playlistId: playlistId) }
+        try setHiddenTabs([.movies], playlistId: playlistId, in: container)
+
+        let manager = makeManager(container: container)
+        try await manager.syncPlaylist(playlist)
+        #expect(try hasAlpha(in: container) == false, "A hidden tab is not written")
+        #expect(WebDAVDigestStore.digest(playlistId: playlistId) != nil)
+
+        try setHiddenTabs([], playlistId: playlistId, in: container)
+        try await manager.syncPlaylist(playlist)
+
+        #expect(try hasAlpha(in: container), "The next sync must import the tab shown again")
+    }
+
+    private func setHiddenTabs(_ tabs: Set<PlaylistTab>, playlistId: UUID, in container: ModelContainer) throws {
+        let context = ModelContext(container)
+        let stored = try #require(
+            try context.fetch(FetchDescriptor<Playlist>(predicate: #Predicate { $0.id == playlistId })).first
+        )
+        stored.hiddenTabs = tabs
+        try context.save()
+    }
 }
