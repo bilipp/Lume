@@ -64,6 +64,10 @@ nonisolated enum WhatsNewCatalog {
                 text(
                     "whatsNew.3_6.sportsHub.note",
                     "Darts and EuroLeague basketball are now in the Sports Hub."
+                ),
+                text(
+                    "whatsNew.3_6.bazarr.note",
+                    "If you run Bazarr, Lume can now load subtitles from it, next to OpenSubtitles. Find it in Settings › Player."
                 )
             ]
         ),

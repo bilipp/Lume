@@ -85,6 +85,7 @@ import SwiftUI
                     if OpenSubtitlesService.shared.isConfigured {
                         tvDrillInRow(label: Text(verbatim: "OpenSubtitles"), opens: .openSubtitles) { showingOpenSubtitles = true }
                     }
+                    tvDrillInRow(label: Text(verbatim: "Bazarr"), opens: .bazarr) { showingBazarr = true }
                     Text("Turn on subtitles when a movie, episode or recording has them in one of your subtitle languages.")
                         .font(.system(size: 20))
                         .foregroundStyle(.secondary)
@@ -294,6 +295,10 @@ import SwiftUI
             if showingOpenSubtitles {
                 showingOpenSubtitles = false
                 return .openSubtitles
+            }
+            if showingBazarr {
+                showingBazarr = false
+                return .bazarr
             }
             if showingSubtitleStyle {
                 showingSubtitleStyle = false

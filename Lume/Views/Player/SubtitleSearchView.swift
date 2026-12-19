@@ -2,9 +2,11 @@
 //  SubtitleSearchView.swift
 //  Lume
 //
-//  In-player OpenSubtitles browser: searches for subtitle tracks matching the
-//  title on screen, downloads the one the viewer picks, and hands the local file
-//  back for the active engine to side-load.
+//  In-player subtitle browser: lists the subtitle files Bazarr already has for
+//  the title on screen and searches OpenSubtitles for more, fetches the one
+//  the viewer picks, and hands the local file back for the active engine to
+//  side-load. Each source searches on its own, so one that is slow or failing
+//  never hides the other's results.
 //
 //  Presented from the engine views rather than from the controls overlay, since
 //  the overlay is torn down when the controls auto-hide — a sheet anchored there
@@ -19,15 +21,50 @@
 import SwiftData
 import SwiftUI
 
-/// What the results area is showing. Shared by both layouts so the two can't
-/// drift on which state wins, and unit-testable without a view.
+/// What one source's block of the results area is showing. Shared by both
+/// layouts so the two can't drift on which state wins, and unit-testable
+/// without a view.
 nonisolated enum SubtitleSearchStatus: Equatable {
     case searching
     case failed(String)
-    /// The stream isn't something OpenSubtitles indexes (a live channel).
+    /// The stream isn't something a subtitle source indexes (a live channel).
     case unsupported
     case empty
     case results
+}
+
+/// A source's failure, with the explanation the sheet shows for it.
+protocol SubtitleSourceError: Error {
+    var message: LocalizedStringResource { get }
+}
+
+extension OpenSubtitlesError: SubtitleSourceError {}
+nonisolated extension BazarrError: SubtitleSourceError {}
+
+/// One source's search: its own progress, failure and hits, so a slow or
+/// failing source never hides the other's results.
+nonisolated struct SubtitleSourceSearch<Item> {
+    var status: SubtitleSearchStatus = .empty
+    var items: [Item] = []
+    /// Replaces the layout's own wording for `.empty` when the source knows why.
+    var emptyMessage: LocalizedStringResource?
+
+    init(status: SubtitleSearchStatus = .empty, emptyMessage: LocalizedStringResource? = nil) {
+        self.status = status
+        self.emptyMessage = emptyMessage
+    }
+
+    /// A finished search: `.results`, or `.empty` without hits.
+    init(items: [Item]) {
+        self.items = items
+        status = items.isEmpty ? .empty : .results
+    }
+}
+
+/// Re-runs a source's search when the title or the language selection changes.
+private nonisolated struct SubtitleSearchKey: Hashable {
+    let mediaID: String
+    let languages: [String]
 }
 
 struct SubtitleSearchView: View {
@@ -41,12 +78,11 @@ struct SubtitleSearchView: View {
     @Environment(\.dismiss) var dismiss
 
     @State var service = OpenSubtitlesService.shared
-    @State var query: OpenSubtitlesQuery?
-    @State var results: [OnlineSubtitle] = []
-    @State var isSearching = false
-    @State var errorMessage: String?
-    /// The result currently being downloaded, so its row can show progress and
-    /// a second tap can't spend two downloads from the daily quota.
+    @State var bazarr = BazarrService.shared
+    @State var openSubtitles = SubtitleSourceSearch<OnlineSubtitle>()
+    @State var bazarrSearch = SubtitleSourceSearch<BazarrSubtitle>()
+    /// The result currently being downloaded, from either source, so its row
+    /// can show progress and a second tap can't start another download.
     @State var downloadingID: String?
 
     var body: some View {
@@ -57,21 +93,23 @@ struct SubtitleSearchView: View {
                 standardBody
             #endif
         }
-        .task(id: media.id) { await runSearch() }
-        // Re-run when the viewer changes languages; the API filters server-side,
-        // so a new selection is a new search rather than a local filter.
-        .onChange(of: service.preferredLanguages) { _, _ in
-            Task { await runSearch() }
+        // The Bazarr library is fetched once per title; a language change only
+        // filters it again. Synchronous, so it lands before the search tasks start.
+        .onChange(of: media.id, initial: true) { bazarr.beginSearchSession() }
+        .task(id: searchKey) {
+            // Resolving the ids touches SwiftData on the main actor; the
+            // searches that follow are off it.
+            let lookup = SubtitleLookup.resolve(for: media.contentRef, in: modelContext)
+            async let openSubtitles: Void = runOpenSubtitlesSearch(lookup)
+            async let bazarr: Void = runBazarrSearch(lookup)
+            _ = await (openSubtitles, bazarr)
         }
     }
 
     // MARK: - Shared state
 
-    var status: SubtitleSearchStatus {
-        if isSearching { return .searching }
-        if let errorMessage { return .failed(errorMessage) }
-        if query == nil { return .unsupported }
-        return results.isEmpty ? .empty : .results
+    private var searchKey: SubtitleSearchKey {
+        SubtitleSearchKey(mediaID: media.id, languages: service.preferredLanguages)
     }
 
     var languageSummary: String {
@@ -81,44 +119,106 @@ struct SubtitleSearchView: View {
 
     // MARK: - Actions
 
-    func runSearch() async {
-        errorMessage = nil
-        results = []
-        // Resolving the ids touches SwiftData on the main actor; the fetch that
-        // follows is off it.
-        guard let resolved = SubtitleSearchQuery.resolve(for: media.contentRef, in: modelContext) else {
-            query = nil
+    /// The OpenSubtitles API filters languages server-side, so a new selection
+    /// is a new search rather than a local filter.
+    private func runOpenSubtitlesSearch(_ resolved: SubtitleLookup?) async {
+        guard service.isConfigured else { return }
+        guard let query = resolved?.openSubtitlesQuery else {
+            openSubtitles = SubtitleSourceSearch(status: .unsupported)
             return
         }
-        query = resolved
-        isSearching = true
-        defer { isSearching = false }
+        openSubtitles = SubtitleSourceSearch(status: .searching)
+        let result: SubtitleSourceSearch<OnlineSubtitle>
         do {
-            results = try await service.search(resolved)
+            result = try await SubtitleSourceSearch(items: service.search(query))
         } catch let error as OpenSubtitlesError {
-            errorMessage = String(localized: error.message)
+            result = SubtitleSourceSearch(status: .failed(String(localized: error.message)))
         } catch {
-            errorMessage = error.localizedDescription
+            result = SubtitleSourceSearch(status: .failed(error.localizedDescription))
+        }
+        guard !Task.isCancelled else { return }
+        openSubtitles = result
+    }
+
+    private func runBazarrSearch(_ resolved: SubtitleLookup?) async {
+        guard bazarr.isConfigured else { return }
+        guard let resolved else {
+            bazarrSearch = SubtitleSourceSearch(status: .unsupported)
+            return
+        }
+        guard let lookup = resolved.bazarrLookup else {
+            bazarrSearch = Self.notInBazarrLibrary
+            return
+        }
+        let languages = service.preferredLanguages
+        if let cached = bazarr.cachedSubtitles(for: lookup, languages: languages) {
+            bazarrSearch = Self.search(for: cached)
+            return
+        }
+        bazarrSearch = SubtitleSourceSearch(status: .searching)
+        let result: SubtitleSourceSearch<BazarrSubtitle>
+        do {
+            result = try await Self.search(for: bazarr.availableSubtitles(for: lookup, languages: languages))
+        } catch {
+            result = SubtitleSourceSearch(status: .failed(String(localized: error.message)))
+        }
+        guard !Task.isCancelled else { return }
+        bazarrSearch = result
+    }
+
+    private static let notInBazarrLibrary = SubtitleSourceSearch<BazarrSubtitle>(
+        emptyMessage: "Not in your Bazarr library"
+    )
+
+    private static func search(for availability: BazarrAvailability) -> SubtitleSourceSearch<BazarrSubtitle> {
+        switch availability {
+        case .notInLibrary: notInBazarrLibrary
+        case let .subtitles(subtitles): SubtitleSourceSearch(items: subtitles)
         }
     }
 
     func pick(_ subtitle: OnlineSubtitle) {
+        load(
+            id: subtitle.id,
+            label: "\(subtitle.languageName) · OpenSubtitles",
+            download: { try await service.download(subtitle) },
+            onError: { openSubtitles.status = .failed($0) }
+        )
+    }
+
+    func pick(_ subtitle: BazarrSubtitle) {
+        load(
+            id: Self.downloadID(for: subtitle),
+            label: "\(subtitle.languageName) · Bazarr",
+            download: { try await bazarr.download(subtitle) },
+            onError: { bazarrSearch.status = .failed($0) }
+        )
+    }
+
+    /// Bazarr ids are hashes of the server path and OpenSubtitles ids are
+    /// numbers; the prefix keeps the two apart all the same.
+    static func downloadID(for subtitle: BazarrSubtitle) -> String {
+        "bazarr-\(subtitle.id)"
+    }
+
+    private func load(
+        id: String,
+        label: String,
+        download: @escaping () async throws -> URL,
+        onError: @escaping (String) -> Void
+    ) {
         guard downloadingID == nil else { return }
-        downloadingID = subtitle.id
+        downloadingID = id
         Task {
             defer { downloadingID = nil }
             do {
-                let fileURL = try await service.download(subtitle)
-                onPick(ExternalSubtitle(
-                    id: subtitle.id,
-                    label: "\(subtitle.languageName) · OpenSubtitles",
-                    fileURL: fileURL
-                ))
+                let fileURL = try await download()
+                onPick(ExternalSubtitle(id: id, label: label, fileURL: fileURL))
                 dismiss()
-            } catch let error as OpenSubtitlesError {
-                errorMessage = String(localized: error.message)
+            } catch let error as any SubtitleSourceError {
+                onError(String(localized: error.message))
             } catch {
-                errorMessage = error.localizedDescription
+                onError(error.localizedDescription)
             }
         }
     }
@@ -129,11 +229,16 @@ struct SubtitleSearchView: View {
         private var standardBody: some View {
             NavigationStack {
                 List {
-                    if !service.isSignedIn {
-                        OpenSubtitlesSignInSection()
-                    }
                     languageSection
-                    resultsSection
+                    if bazarr.isConfigured {
+                        bazarrSection
+                    }
+                    if service.isConfigured {
+                        openSubtitlesSection
+                        if !service.isSignedIn {
+                            OpenSubtitlesSignInSection(showsHeader: false)
+                        }
+                    }
                 }
                 .platformNavigationTitle("Subtitles")
                 .toolbar {
@@ -157,45 +262,39 @@ struct SubtitleSearchView: View {
                             .lineLimit(1)
                     }
                 }
+            } header: {
+                Text(verbatim: media.title)
             }
         }
 
-        private var resultsSection: some View {
+        private var bazarrSection: some View {
             Section {
-                switch status {
-                case .searching:
-                    HStack(spacing: 10) {
-                        ProgressView()
-                        Text("Searching…")
-                            .foregroundStyle(.secondary)
-                    }
-                case let .failed(message):
-                    Text(message)
-                        .foregroundStyle(.red)
-                case .unsupported:
-                    Text("Subtitle search is only available for movies and episodes.")
-                        .foregroundStyle(.secondary)
-                case .empty:
-                    Text("No subtitles found for this title.")
-                        .foregroundStyle(.secondary)
-                case .results:
-                    ForEach(results) { subtitle in
-                        Button {
-                            pick(subtitle)
-                        } label: {
-                            SubtitleResultRow(
-                                subtitle: subtitle,
-                                isDownloading: downloadingID == subtitle.id
-                            )
-                        }
-                        // Without this the whole row inherits the tint and every
-                        // line renders blue, including the release name and count.
-                        .buttonStyle(.plain)
-                        .disabled(downloadingID != nil)
-                    }
+                SubtitleSourceResults(
+                    search: bazarrSearch,
+                    emptyText: "No subtitles in your languages",
+                    isDisabled: downloadingID != nil
+                ) {
+                    pick($0)
+                } row: { subtitle in
+                    BazarrSubtitleRow(
+                        subtitle: subtitle,
+                        isDownloading: downloadingID == Self.downloadID(for: subtitle)
+                    )
                 }
             } header: {
-                Text(media.title)
+                Text(verbatim: "Bazarr")
+            }
+        }
+
+        private var openSubtitlesSection: some View {
+            Section {
+                SubtitleSourceResults(search: openSubtitles, isDisabled: downloadingID != nil) {
+                    pick($0)
+                } row: { subtitle in
+                    SubtitleResultRow(subtitle: subtitle, isDownloading: downloadingID == subtitle.id)
+                }
+            } header: {
+                Text(verbatim: "OpenSubtitles")
             } footer: {
                 if let remaining = service.remainingDownloads {
                     Text("\(remaining) downloads left today.")
@@ -205,9 +304,88 @@ struct SubtitleSearchView: View {
     #endif
 }
 
-// MARK: - Result row (iOS / macOS / visionOS)
+// MARK: - Rows (iOS / macOS / visionOS)
 
 #if !os(tvOS)
+    /// One source's hits, each a button that fetches it, or its status row.
+    private struct SubtitleSourceResults<Item: Identifiable, Row: View>: View {
+        let search: SubtitleSourceSearch<Item>
+        var emptyText: LocalizedStringResource = "No subtitles found for this title."
+        let isDisabled: Bool
+        let pick: (Item) -> Void
+        @ViewBuilder let row: (Item) -> Row
+
+        var body: some View {
+            if search.status == .results {
+                ForEach(search.items) { item in
+                    Button {
+                        pick(item)
+                    } label: {
+                        row(item)
+                    }
+                    // Without this the whole row inherits the tint and every
+                    // line renders blue, including the release name and count.
+                    .buttonStyle(.plain)
+                    .disabled(isDisabled)
+                }
+            } else {
+                SubtitleSearchStatusRow(status: search.status, emptyText: search.emptyMessage ?? emptyText)
+            }
+        }
+    }
+
+    /// Every state but a result list, worded the same for both sources.
+    private struct SubtitleSearchStatusRow: View {
+        let status: SubtitleSearchStatus
+        let emptyText: LocalizedStringResource
+
+        var body: some View {
+            switch status {
+            case .searching:
+                HStack(spacing: 10) {
+                    ProgressView()
+                    Text("Searching…")
+                        .foregroundStyle(.secondary)
+                }
+            case let .failed(message):
+                Text(verbatim: message)
+                    .foregroundStyle(.red)
+            case .unsupported:
+                Text("Subtitle search is only available for movies and episodes.")
+                    .foregroundStyle(.secondary)
+            case .empty:
+                Text(emptyText)
+                    .foregroundStyle(.secondary)
+            case .results:
+                EmptyView()
+            }
+        }
+    }
+
+    private struct BazarrSubtitleRow: View {
+        let subtitle: BazarrSubtitle
+        let isDownloading: Bool
+
+        var body: some View {
+            HStack(spacing: 12) {
+                HStack(spacing: 6) {
+                    Text(verbatim: subtitle.languageName)
+                        .font(.headline)
+                    ForEach(subtitle.badges) { badge in
+                        Image(systemName: badge.systemImage)
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: 8)
+                if isDownloading {
+                    ProgressView()
+                }
+            }
+            .contentShape(Rectangle())
+        }
+    }
+
     private struct SubtitleResultRow: View {
         let subtitle: OnlineSubtitle
         let isDownloading: Bool
@@ -246,8 +424,8 @@ struct SubtitleSearchView: View {
 
 // MARK: - Row badges
 
-/// The at-a-glance marks on a result: hearing-impaired, uploader-trusted, and
-/// machine/AI-translated. Shared by both layouts so the two agree on which
+/// The at-a-glance marks on a result: hearing-impaired, forced, uploader-trusted
+/// and machine/AI-translated. Shared by both layouts so the two agree on which
 /// glyph means what.
 nonisolated struct SubtitleBadge: Identifiable {
     let id: String
@@ -264,11 +442,20 @@ extension OnlineSubtitle {
     }
 }
 
+extension BazarrSubtitle {
+    var badges: [SubtitleBadge] {
+        var badges: [SubtitleBadge] = []
+        if isHearingImpaired { badges.append(SubtitleBadge(id: "cc", systemImage: "captions.bubble")) }
+        if isForced { badges.append(SubtitleBadge(id: "forced", systemImage: "exclamationmark.bubble")) }
+        return badges
+    }
+}
+
 // MARK: - Language picker
 
-/// Multi-select over the languages OpenSubtitles indexes. Writes straight
-/// through to `OpenSubtitlesService.preferredLanguages`, which persists the
-/// choice and re-runs the search.
+/// Multi-select over `OpenSubtitlesService.languages()`. Writes straight through to
+/// `OpenSubtitlesService.preferredLanguages`, which persists the choice and
+/// re-runs the search.
 struct SubtitleLanguagePicker: View {
     // Not `private`: the tvOS layout lives in an extension in its own file.
     @State var service = OpenSubtitlesService.shared
@@ -283,7 +470,9 @@ struct SubtitleLanguagePicker: View {
                 standardBody
             #endif
         }
-        .task { languages = await service.languages() }
+        .task {
+            languages = await service.languages()
+        }
     }
 
     var filtered: [OpenSubtitlesLanguage] {
@@ -334,7 +523,7 @@ struct SubtitleLanguagePicker: View {
 // MARK: - Presentation
 
 extension View {
-    /// Presents the OpenSubtitles browser for `media`. Applied by the engine
+    /// Presents the subtitle browser for `media`. Applied by the engine
     /// views (not their controls overlays) so the sheet outlives the controls
     /// auto-hiding underneath it.
     func subtitleSearch(

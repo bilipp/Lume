@@ -137,7 +137,7 @@ struct RecordingPlaybackTests {
         #expect(PlayerContentLookup.playlist(for: ref, in: context) == nil)
         #expect(!PlayerFavorites.isFavorite(for: ref, in: context))
         #expect(!PlayerFavorites.toggle(for: ref, in: context))
-        #expect(SubtitleSearchQuery.resolve(for: ref, in: context) == nil)
+        #expect(SubtitleLookup.resolve(for: ref, in: context) == nil)
         #expect(IntroSkipResolver.lookup(for: ref, in: context) == nil)
         #expect(NextEpisodeResolver.nextMedia(after: ref, in: context) == nil)
     }

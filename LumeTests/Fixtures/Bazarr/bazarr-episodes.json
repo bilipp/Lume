@@ -1,0 +1,32 @@
+{
+  "data": [
+    {
+      "audio_language": [{"name": "English", "code2": "en", "code3": "eng"}],
+      "episode": 1,
+      "missing_subtitles": [],
+      "monitored": true,
+      "path": "/tv/Example Series/Season 01/Example Series - S01E01 - Pilot.mkv",
+      "season": 1,
+      "sonarrEpisodeId": 70,
+      "sonarrSeriesId": 7,
+      "subtitles": [
+        {"name": "English", "code2": "en", "code3": "eng", "path": "/tv/Example Series/Season 01/Example Series - S01E01 - Pilot.en.srt", "forced": false, "hi": false, "file_size": 52, "embedded_track_id": null, "id": 1}
+      ],
+      "title": "Pilot",
+      "sceneName": null
+    },
+    {
+      "audio_language": [{"name": "English", "code2": "en", "code3": "eng"}],
+      "episode": 2,
+      "missing_subtitles": [{"name": "English", "code2": "en", "code3": "eng", "forced": false, "hi": false}],
+      "monitored": true,
+      "path": "/tv/Example Series/Season 01/Example Series - S01E02 - Second Wind.mkv",
+      "season": 1,
+      "sonarrEpisodeId": 71,
+      "sonarrSeriesId": 7,
+      "subtitles": [],
+      "title": "Second Wind",
+      "sceneName": null
+    }
+  ]
+}

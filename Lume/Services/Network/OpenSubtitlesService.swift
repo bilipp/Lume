@@ -67,13 +67,6 @@ final class OpenSubtitlesService {
         session != nil
     }
 
-    /// Whether the in-player search should be offered for `media`. Live channels
-    /// are excluded: OpenSubtitles indexes films and episodes, and a live stream
-    /// has neither an id nor a stable title to match on.
-    static func supportsSearch(for media: PlayableMedia) -> Bool {
-        shared.isConfigured && !media.isLive
-    }
-
     /// The app's UI language as an OpenSubtitles language code. OpenSubtitles
     /// keys on the bare language part (`de`, `pt-br`), so a full identifier like
     /// `de-DE` is trimmed back to its language code.
@@ -209,13 +202,14 @@ final class OpenSubtitlesService {
     }
 
     /// The full language list for the search sheet's filter, fetched once per
-    /// app run.
+    /// app run. Without it (no API key, or the fetch failed) the device's own
+    /// list, so the selection that also filters Bazarr stays editable.
     func languages() async -> [OpenSubtitlesLanguage] {
         if !cachedLanguages.isEmpty {
             return cachedLanguages
         }
         cachedLanguages = await (try? client.languages(host: host)) ?? []
-        return cachedLanguages
+        return cachedLanguages.isEmpty ? SubtitleLanguageList.cachedDeviceLanguages() : cachedLanguages
     }
 
     // MARK: - Download
