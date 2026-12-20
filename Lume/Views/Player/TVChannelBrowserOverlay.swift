@@ -74,6 +74,8 @@
 
         typealias GuideEntry = TVPlayerContent.GuideEntry
 
+        private static let cornerRadius: CGFloat = 36
+
         /// The focused channel's model, resolved from the loaded column — the
         /// source of truth for catch-up availability and building playback.
         private var guideStream: LiveStream? {
@@ -167,12 +169,17 @@
                         rows()
                     }
                     .padding(.horizontal, 20)
+                    .padding(.top, 4) // room for the focused row's lift
                     .padding(.bottom, 24)
                 }
+                // tvOS scroll views draw outside their bounds (for focus
+                // effects), so a long list ran past the card's bottom and over
+                // its title. Clip to the card's rounded bottom corners.
+                .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: Self.cornerRadius, bottomTrailingRadius: Self.cornerRadius))
             }
             .frame(width: width)
             .frame(maxHeight: .infinity)
-            .glassEffectCompat(.regular, in: RoundedRectangle(cornerRadius: 36))
+            .glassEffectCompat(.regular, in: RoundedRectangle(cornerRadius: Self.cornerRadius))
             .focusSection()
         }
 
