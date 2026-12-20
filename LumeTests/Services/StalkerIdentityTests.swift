@@ -30,6 +30,16 @@ struct StalkerIdentityTests {
         #expect(try StalkerPrivateProfile.decode(Data(padded.utf8)).mac == "00:1A:79:AB:CD:EF")
     }
 
+    @Test func `legacy account matching normalizes MAC and URL whitespace but preserves credentials`() {
+        let playlist = Playlist(name: "Synthetic", serverURL: "https://portal.example.invalid/", username: "", password: "")
+        playlist.macAddress = "00:1a:79:00:00:01"
+        let account = [" \(playlist.serverURL) ", " 00:1A:79:00:00:01 ", "", ""]
+        #expect(StalkerIdentityStore.legacyAccountMatches(account, playlist: playlist))
+        #expect(!StalkerIdentityStore.legacyAccountMatches([], playlist: playlist))
+        playlist.password = "CHANGED"
+        #expect(!StalkerIdentityStore.legacyAccountMatches(account, playlist: playlist))
+    }
+
     @Test func `block reasons classify common portal refusals without leaking identifiers`() {
         #expect(StalkerBlockReason.classify("Device conflict - Serial Number mismatch (SN1001)") == .serialMismatch)
         #expect(StalkerBlockReason.classify("Device conflict on another device") == .deviceMismatch)

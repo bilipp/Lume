@@ -1,6 +1,7 @@
 import Foundation
 @testable import Lume
 import LumeCloudKit
+import Security
 import SwiftData
 import Testing
 
@@ -70,6 +71,59 @@ struct StalkerIdentityStorageTests {
         #expect(StalkerClient.Configuration(playlist: playlist).identityUnavailable)
     }
 
+    @Test func `legacy local keychain records migrate in place without losing identity`() throws {
+        let playlist = playlist()
+        let store = StalkerIdentityStore(service: "LumeTests.stalker.\(UUID().uuidString)")
+        let reference = UUID().uuidString
+        playlist.stalkerIdentityReference = reference
+        playlist.stalkerIdentityRequired = true
+        let identity = StalkerIdentity(serialNumber: "SYNTHETIC-SERIAL", deviceId1: "ONE", deviceId2: "TWO")
+        let old = LegacyRecord(account: [
+            playlist.serverURL, " 00:1A:79:00:00:01 ", playlist.username, playlist.password
+        ], identity: identity)
+        let item: [String: Any] = try [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: store.service,
+            kSecAttrAccount as String: reference,
+            kSecAttrSynchronizable as String: false,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecValueData as String: JSONEncoder().encode(old)
+        ]
+        #expect(SecItemAdd(item as CFDictionary, nil) == errSecSuccess)
+        defer { store.remove(reference: reference) }
+        #expect(try store.load(for: playlist) == identity)
+        #expect(playlist.stalkerIdentityReference == reference)
+        playlist.password = "ROTATED-PASSWORD"
+        #expect(try store.load(for: playlist) == identity)
+        let other = self.playlist()
+        other.stalkerIdentityReference = reference
+        #expect(throws: StalkerIdentityError.self) { try store.load(for: other) }
+    }
+
+    @Test func `legacy keychain records never attach to a different account`() throws {
+        let playlist = playlist()
+        let store = StalkerIdentityStore(service: "LumeTests.stalker.\(UUID().uuidString)")
+        let reference = UUID().uuidString
+        playlist.stalkerIdentityReference = reference
+        playlist.stalkerIdentityRequired = true
+        let old = LegacyRecord(account: [
+            playlist.serverURL, playlist.macAddress ?? "", "OTHER-ACCOUNT", playlist.password
+        ], identity: StalkerIdentity(deviceId1: "ONE"))
+        let item: [String: Any] = try [
+            kSecClass as String: kSecClassGenericPassword,
+            kSecAttrService as String: store.service,
+            kSecAttrAccount as String: reference,
+            kSecAttrSynchronizable as String: false,
+            kSecUseDataProtectionKeychain as String: true,
+            kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+            kSecValueData as String: JSONEncoder().encode(old)
+        ]
+        #expect(SecItemAdd(item as CFDictionary, nil) == errSecSuccess)
+        defer { store.remove(reference: reference) }
+        #expect(throws: StalkerIdentityError.self) { try store.load(for: playlist) }
+    }
+
     @Test func `sync carries required marker but never advanced values and blocks a fresh device`() throws {
         let local = playlist()
         local.stalkerIdentityRequired = true
@@ -98,6 +152,11 @@ struct StalkerIdentityStorageTests {
         legacyPayload.data.removeValue(forKey: "stalkerIdentityRequired")
         try LumeCloudPayloadCodec.apply(legacyPayload, to: cloudCopy)
         #expect(cloudCopy.stalkerIdentityRequired)
+    }
+
+    private struct LegacyRecord: Codable {
+        let account: [String]
+        let identity: StalkerIdentity
     }
 
     @Test func `historical shadow without identity marker still decodes`() throws {
