@@ -45,8 +45,17 @@ actor ContentSyncManager {
 
     // MARK: - Playlist Sync
 
-    /// Performs a full sync of a playlist (categories and content)
-    func syncPlaylist(_ playlist: Playlist, progress: SyncProgress? = nil, full: Bool = false) async throws {
+    /// Performs a full sync of a playlist (categories and content).
+    ///
+    /// `profiles` is where the other profiles' hidden categories are read
+    /// from; without it, only the catalog's own (the active profile's) count.
+    @discardableResult
+    func syncPlaylist(
+        _ playlist: Playlist,
+        progress: SyncProgress? = nil,
+        full: Bool = false,
+        profiles: ProfileHiddenStateSource? = nil
+    ) async throws -> SyncOutcome {
         let playlistId = playlist.id
 
         guard !activeSyncPlaylistIDs.contains(playlistId) else {
@@ -56,11 +65,12 @@ actor ContentSyncManager {
         activeSyncPlaylistIDs.insert(playlistId)
         defer { activeSyncPlaylistIDs.remove(playlistId) }
 
+        let outcome: SyncOutcome
         do {
             // Run directly in the caller's task — no wrapping unstructured Task —
             // so cancelling the caller (e.g. the user aborting from the progress
             // sheet) propagates here and tears the sync down.
-            try await performSync(playlistId: playlistId, progress: progress, full: full)
+            outcome = try await performSync(playlistId: playlistId, progress: progress, full: full, profiles: profiles)
         } catch {
             // An aborted sync isn't a failure: restore the playlist to idle so it
             // can be retried cleanly, rather than wedging it in the error state.
@@ -79,9 +89,15 @@ actor ContentSyncManager {
         // Nudge iCloud sync: a freshly fetched catalog may now be able to apply
         // cloud user state (favorites / progress) that was waiting for it.
         NotificationCenter.default.post(name: .lumeContentSyncDidComplete, object: nil)
+        return outcome
     }
 
-    private func performSync(playlistId: UUID, progress: SyncProgress?, full: Bool) async throws {
+    private func performSync(
+        playlistId: UUID,
+        progress: SyncProgress?,
+        full: Bool,
+        profiles: ProfileHiddenStateSource?
+    ) async throws -> SyncOutcome {
         // Whole-sync interval: the umbrella every phase below nests under, so a
         // trace (or `XCTOSSignpostMetric`) shows both the total and the split.
         let interval = Perf.begin(.playlistSync)
@@ -99,21 +115,32 @@ actor ContentSyncManager {
         playlist.syncStatus = .syncing
         try statusContext.save()
 
+        let skip = SyncSkipResolver.resolve(playlistId: playlistId, catalog: modelContainer, profiles: profiles)
+        logSkipSet(skip, playlistId: playlistId)
+        await progress?.skipContent(of: skip.kinds)
+
+        var failedSteps: [SyncStep] = []
         switch playlist.sourceType {
         case .xtream:
-            try await performXtreamSync(playlist: playlist, playlistId: playlistId, progress: progress, full: full)
+            failedSteps = try await performXtreamSync(
+                playlist: playlist, playlistId: playlistId, progress: progress, full: full, skip: skip
+            )
         case .m3u:
-            try await performM3USync(playlist: playlist, playlistId: playlistId, progress: progress)
+            try await performM3USync(playlist: playlist, playlistId: playlistId, progress: progress, skip: skip)
         case .stalker:
-            try await performStalkerSync(playlist: playlist, playlistId: playlistId, progress: progress, full: full)
+            failedSteps = try await performStalkerSync(
+                playlist: playlist, playlistId: playlistId, progress: progress, full: full, skip: skip
+            )
         case .webdav:
-            try await performWebDAVSync(playlist: playlist, playlistId: playlistId, progress: progress)
+            try await performWebDAVSync(playlist: playlist, playlistId: playlistId, progress: progress, skip: skip)
         case .jellyfin, .emby, .silo:
             // All three speak the same API; the flavour only tags the rows.
             let flavor = MediaServerFlavor(sourceType: playlist.sourceType) ?? .jellyfin
-            try await performMediaServerSync(playlist: playlist, playlistId: playlistId, flavor: flavor, progress: progress)
+            try await performMediaServerSync(
+                playlist: playlist, playlistId: playlistId, flavor: flavor, progress: progress, skip: skip
+            )
         case .plex:
-            try await performPlexSync(playlist: playlist, playlistId: playlistId, progress: progress)
+            try await performPlexSync(playlist: playlist, playlistId: playlistId, progress: progress, skip: skip)
         }
 
         // Every source writes the same unread history rows (see the method).
@@ -128,32 +155,44 @@ actor ContentSyncManager {
             dpl.lastSyncDate = Date()
             try doneContext.save()
         }
+        let outcome = SyncOutcome(failedSteps: failedSteps)
+        SyncPartialFailureStore.note(outcome, playlistId: playlistId)
+        return outcome
+    }
+
+    private func logSkipSet(_ skip: SyncSkipSet, playlistId: UUID) {
+        guard !skip.isEmpty else { return }
+        let kinds = skip.kinds.map(\.rawValue).sorted().joined(separator: ",")
+        let categoryCount = skip.categoryIDs.count
+        Logger.database.notice(
+            "Sync of playlist \(playlistId.uuidString, privacy: .public) skips kinds [\(kinds, privacy: .public)] and \(categoryCount, privacy: .public) hidden categories"
+        )
     }
 
     /// The Xtream pipeline: authenticate, then pull categories and content
-    /// through the provider's JSON API.
-    private func performXtreamSync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?, full: Bool) async throws {
+    /// through the provider's JSON API. Answers the content steps that failed
+    /// without ending the sync.
+    private func performXtreamSync(
+        playlist: Playlist,
+        playlistId: UUID,
+        progress: SyncProgress?,
+        full: Bool,
+        skip: SyncSkipSet
+    ) async throws -> [SyncStep] {
         await progress?.start(.authenticating)
         let authResponse = try await xtreamClient.getInfo(playlist: playlist)
         updatePlaylistInfo(playlistId, with: authResponse)
         await progress?.complete(.authenticating)
 
+        // Every category list, hidden ones included, so Content Management
+        // can show them again.
         try await syncAllCategories(for: playlist, playlistId: playlistId, progress: progress, full: full)
 
-        // Live TV first: its list is small, while a large provider's movie and
-        // series lists take minutes and peak in memory. A sync cut short during
-        // those starts over next time, so channels behind them might never land.
-        //
-        // Serialized and spaced apart on purpose — see
-        // `spaceContentPhaseRequests` for the connection-cap reason.
         // A manual full sync re-imports every phase; a scheduled one skips a
         // phase whose payload is byte-identical to its last import.
-        let reuse = !full
-        try await syncLiveStreams(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-        try await spaceContentPhaseRequests()
-        try await syncMovies(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
-        try await spaceContentPhaseRequests()
-        try await syncSeries(for: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: reuse)
+        return try await syncXtreamContent(
+            playlist: playlist, playlistId: playlistId, progress: progress, reuseUnchanged: !full, skip: skip
+        )
     }
 
     func syncAllCategories(for playlist: Playlist, playlistId: UUID, progress: SyncProgress? = nil, full _: Bool = false) async throws {

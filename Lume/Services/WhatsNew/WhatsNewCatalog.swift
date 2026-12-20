@@ -62,6 +62,10 @@ nonisolated enum WhatsNewCatalog {
                     "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
                 ),
                 text(
+                    "whatsNew.3_6.fasterSync.note",
+                    "Playlists now sync faster: Lume skips the categories and tabs you’ve hidden, and you can sync every 2 hours or only when you ask."
+                ),
+                text(
                     "whatsNew.3_6.sportsHub.note",
                     "Darts and EuroLeague basketball are now in the Sports Hub."
                 ),

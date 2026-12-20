@@ -1182,6 +1182,136 @@ Core Data's `NSBatchUpdateRequest` on the same store): no schema change, but
 it bypasses `ModelContext`, so open contexts have to be merged from history
 and the re-elect has to work from the keys rather than the saved rows.
 
+### Xtream end to end
+
+`XtreamColdImportBenchmarks` drives the production `ContentSyncManager.syncPlaylist`
+for an Xtream playlist: auth, the three category lists, live, movies and series
+with the real 2 s phase spacing, the digests and the history purge, into an
+on-disk store. `XtreamClient(configuration:urlSession:)` gets a session whose
+only protocol is a file-backed stub: `setUp` writes every `player_api.php`
+response from `PerfFixtures.xtream*JSON` (fixed seed) to a scratch file, and the
+stub maps that file per request (`Data(contentsOf:options: .alwaysMapped)`), so
+~160 MB of payload never counts against the sync's peak memory.
+
+- **Scale.** 58,000 live, 180,000 movies, 50,000 series, filed under 910 / 441 /
+  374 categories: the measured provider's shape (56,858 / 178,231 / ~47.4k).
+- **Network.** The stub answers instantly, so no download time is in these
+  numbers. A change that only overlaps downloads with writes cannot show here;
+  it needs a stub with a delay or a real provider.
+- **Five passes.** A cold import into an empty store; an unchanged refresh (the
+  same payloads a second time on the same store; the cold sync before it is not
+  measured), so every phase's digest matches; cold imports with 80% and with
+  half of every kind's categories hidden (four of every five, or every other
+  one, per kind, seeded as hidden `Category` rows in the only profile; the lists
+  are still fetched whole); and a cold import with the Movies and Series tabs
+  hidden (`liveOnly`, neither list requested). The category passes assert the
+  exact row counts the round-robin fixture leaves visible, so a filter that
+  wrote too much or too little fails.
+
+`.syncCategories` is emitted three times and `.xtreamPhaseSpacing` up to twice
+per pass; `XCTOSSignpostMetric` reports the first of each. A cold pass pays no
+spacing (decode and writes outlast the 2 s), so it reports none.
+
+#### Before: `main` at f611390f
+
+iPhone 17 Pro simulator (iOS 27.0), Benchmark configuration, 2026-12-18, one
+pass each. Measured in a detached worktree of `main` with only this suite added,
+before any of the sync-performance work.
+
+| | Cold import | Unchanged refresh |
+|---|---|---|
+| Clock | 107.1 s | 4.9 s |
+| Peak physical memory | 284,167 kB | 123,325 kB |
+| PlaylistSync | 108.8 s | 4.95 s |
+| SyncLiveStreams | 9.2 s | 0.14 s |
+| SyncMovies | 79.6 s | 0.43 s |
+| SyncSeries | 18.9 s | 0.26 s |
+| XtreamDecodeMovies / Series / Live | 1.10 / 0.29 / 0.22 s | not decoded |
+| XtreamPhaseSpacing | — | 1.99 s (×2) |
+| CatalogPurgeHistory | 0.25 s | 0.003 s |
+
+Movies are 73% of a cold import and the decode is ~1% of it: the cost is the
+store writes, as in "What the import actually costs". An unchanged refresh is
+~4 s of phase spacing and almost nothing else.
+
+The same run on `feature/sync-performance` with the skip set, prefetch and phase
+isolation in the tree (nothing hidden): cold 109.1 s / 282,660 kB, unchanged
+refresh 4.2 s / 118,017 kB. Within noise of `main`, as expected with an instant
+stub and nothing hidden. That branch then began `SyncMovies`/`SyncSeries`/
+`SyncLiveStreams` after the digest check, so an unchanged refresh reported none
+of the three; they have since gone back to `main`'s meaning (download, an
+unchanged answer and the write), and the write alone is `ImportMovies`/
+`ImportSeries`/`ImportLiveStreams`.
+
+#### After: skip set, prefetch, phase isolation
+
+`feature/sync-performance` with every task of that work in the tree, iPhone 17
+Pro simulator (iOS 27.0, a fresh throwaway device), Benchmark configuration,
+2026-12-18, one pass each, machine otherwise idle. Simulator only: the Apple TV
+figures are pending an `xctrace` run on a device ("Tracing a real Apple TV").
+
+| | Before: cold | After: cold | After: unchanged refresh | After: 80% hidden | After: live only |
+|---|---|---|---|---|---|
+| Clock | 107.1 s | 104.1 s | 4.5 s | **22.4 s** | **9.7 s** |
+| Peak physical memory | 284,167 kB | 274,828 kB | 119,737 kB | 274,861 kB | **119,688 kB** |
+| PlaylistSync | 108.8 s | 105.8 s | 4.6 s | 22.8 s | 9.9 s |
+| SyncLiveStreams | 9.2 s | 8.8 s | — | 1.8 s | 8.8 s |
+| SyncMovies | 79.6 s | 76.0 s | — | 14.9 s | not requested |
+| SyncSeries | 18.9 s | 18.0 s | — | 3.7 s | not requested |
+| XtreamDecodeMovies / Series / Live | 1.10 / 0.29 / 0.22 s | 1.08 / 0.28 / 0.20 s | not decoded | 1.09 / 0.28 / 0.21 s | — / — / 0.21 s |
+| XtreamPhaseSpacing | — | — | 2.05 s | — | — |
+| CatalogPurgeHistory | 0.25 s | 0.25 s | 0.000 s | 0.06 s | 0.04 s |
+
+The unchanged refresh before was 4.9 s / 123,325 kB.
+
+- **Nothing hidden is unchanged**, as it should be: cold 104.1 s against 107.1 s
+  and the refresh 4.5 s against 4.9 s are within one sitting's noise. The skip
+  filter (one set lookup per row) costs nothing measurable.
+- **80% hidden: 4.6× faster, same peak.** The writes scale with the rows kept
+  (SyncMovies 76.0 s → 14.9 s for a fifth of the movies), but every list is
+  still downloaded and decoded whole, so peak memory does not move. That is the
+  owner's call (whole lists, never per category) and the price of it.
+- **Live only: 10.7× faster and 56% less peak.** Neither the movie nor the
+  series list is requested, so their bodies and DTOs are never in memory; what
+  is left is the live import, which matches its share of the cold pass.
+- **Prefetch is not in these numbers.** The stub answers instantly, so there is
+  no download to overlap. `canPrefetchNextPhase` reads free memory and has no
+  test seam to force the sequential path, so there is no on/off pair here
+  either; measure it against a real provider or a delaying stub.
+
+The half-hidden pass was first measured at a smaller scale, in a suite of its
+own since folded into this one (20,000 live, 150,000 movies, 30,000 series, cold
+store, iPhone simulator on iOS 27.1, Benchmark configuration, one pass each,
+2026-12-18). Not comparable with the tables above; compare its rows with each
+other only.
+
+| | Clock | Peak memory | SyncMovies | SyncSeries |
+|---|---|---|---|---|
+| Nothing hidden | 92.6 s | 349,212 kB | 63.1 s | 25.3 s |
+| Half the categories hidden | 39.1 s | 353,193 kB | 30.4 s | 5.4 s |
+| Movies + Series tabs hidden | 3.8 s | 186,895 kB | — | — |
+
+Peak memory barely moves with hidden categories: the whole list is still
+downloaded and decoded, only the writes are skipped.
+
+#### M3U cold import on the same sitting
+
+`M3UColdImportBenchmarks` (600,000 entries) on the same simulator, `main` at
+f611390f against this branch, one pass each, nothing hidden: the m3u path gained
+per-row skip checks and a skip fingerprint in its digest, and none of it shows.
+
+| | `main` | `feature/sync-performance` |
+|---|---|---|
+| Clock | 136.7 s | 133.0 s |
+| M3UImport | 138.3 s | 134.5 s |
+| Peak physical memory | 62,622 kB | 62,295 kB |
+| M3UPruneEpisodes | 9.89 s | 9.78 s |
+| M3UTitleGroupPrimaries | 4.15 s | 4.06 s |
+| CatalogPurgeHistory | 0.58 s | 0.56 s |
+
+These are not comparable with "Baseline vs final" above (iOS 26.4 simulator,
+another sitting, older code): compare the two columns with each other only.
+
 ## Baselines
 
 Xcode stores accepted baselines in

@@ -239,7 +239,7 @@ extension ContentSyncManager {
     private static let uncategorizedGroup = "Uncategorized"
 
     /// The m3u pipeline: download → classify/import → EPG.
-    func performM3USync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?) async throws {
+    func performM3USync(playlist: Playlist, playlistId: UUID, progress: SyncProgress?, skip: SyncSkipSet = .none) async throws {
         let serverURL = playlist.serverURL
         let storedEPGURL = playlist.epgURL
         let userAgent = playlist.effectiveUserAgent
@@ -259,7 +259,8 @@ extension ContentSyncManager {
         defer { if isRemote { try? FileManager.default.removeItem(at: fileURL) } }
         await progress?.complete(.playlistDownload)
 
-        if m3uImportIsRedundant(digest: download.digest, playlistId: playlistId) {
+        let digest = download.digest.map(skip.combinedDigest)
+        if m3uImportIsRedundant(digest: digest, playlistId: playlistId) {
             await completeSkippedM3USync(
                 playlistId: playlistId, fileURL: fileURL, storedEPGURL: storedEPGURL, progress: progress
             )
@@ -273,10 +274,10 @@ extension ContentSyncManager {
         // `Perf.measure` again, for the same reason: a cancelled import throws,
         // and that is now a routine path rather than an edge case.
         let summary = try await Perf.measure(.m3uImport) {
-            try await importM3UFile(fileURL, playlistId: playlistId, progress: progress)
+            try await importM3UFile(fileURL, playlistId: playlistId, progress: progress, skip: skip)
         }
         let imported = summary.liveCount + summary.movieCount + summary.episodeCount
-        recordM3UDigest(download.digest, playlistId: playlistId, importedCount: imported)
+        recordM3UDigest(digest, playlistId: playlistId, importedCount: imported)
         Logger.database.info(
             "m3u import finished: \(summary.liveCount) live, \(summary.movieCount) movies, \(summary.episodeCount) episodes"
         )
@@ -303,12 +304,19 @@ extension ContentSyncManager {
 
         try ensureCategories(for: batch, playlistId: playlistId, state: state, context: context)
         var touched = TitleGroupPrimaries.Touched()
-        Perf.measure(.m3uUpsertLive) { importLive(batch.live, playlistId: playlistId, state: state, context: context) }
-        Perf.measure(.m3uUpsertMovies) {
-            importMovies(batch.movies, playlistId: playlistId, state: state, context: context, touched: &touched.movies)
+        let skip = state.skip
+        if !skip.skipsKind(.live) {
+            Perf.measure(.m3uUpsertLive) { importLive(batch.live, playlistId: playlistId, state: state, context: context) }
         }
-        Perf.measure(.m3uUpsertEpisodes) {
-            importEpisodes(batch.episodes, playlistId: playlistId, state: state, context: context, touched: &touched.series)
+        if !skip.skipsKind(.vod) {
+            Perf.measure(.m3uUpsertMovies) {
+                importMovies(batch.movies, playlistId: playlistId, state: state, context: context, touched: &touched.movies)
+            }
+        }
+        if !skip.skipsKind(.series) {
+            Perf.measure(.m3uUpsertEpisodes) {
+                importEpisodes(batch.episodes, playlistId: playlistId, state: state, context: context, touched: &touched.series)
+            }
         }
         // Elected once after the last batch (`electDeferredTitleGroupPrimaries`):
         // a title split across batches would otherwise be re-fetched and
@@ -376,16 +384,17 @@ extension ContentSyncManager {
         }
     }
 
-    private func categoryId(for group: String?, type: CategoryType, playlistId: UUID) -> String {
+    func categoryId(for group: String?, type: CategoryType, playlistId: UUID) -> String {
         let name = (group?.isEmpty == false) ? group! : Self.uncategorizedGroup
         return "\(playlistId.uuidString)-\(type.rawValue)-\(name)"
     }
 
     private func importLive(_ entries: [M3UEntry], playlistId: UUID, state: M3UImportState, context: ModelContext) {
         guard !entries.isEmpty else { return }
-        let ids = entries.map {
-            M3UIdentity.liveId(playlistId: playlistId, entry: $0, firstOccurrences: &state.liveFirstOccurrences)
-        }
+        state.importedLive += entries.count
+        let kept = keptLive(entries, playlistId: playlistId, state: state)
+        guard !kept.isEmpty else { return }
+        let ids = kept.map(\.id)
         state.seenLiveIds.formUnion(ids.lazy.map(M3UIdentity.hash64))
         var existing: [String: LiveStream] = [:]
         let fetched = (try? context.fetch(
@@ -395,7 +404,7 @@ extension ContentSyncManager {
             existing[stream.id] = stream
         }
 
-        for (entry, id) in zip(entries, ids) {
+        for (entry, id, category) in kept {
             let stream: LiveStream
             if let found = existing[id] {
                 stream = found
@@ -410,14 +419,9 @@ extension ContentSyncManager {
                 stream.num = state.liveNum
                 state.liveNum += 1
             }
-            applyM3ULiveStreamFields(
-                from: entry,
-                to: stream,
-                categoryId: categoryId(for: entry.group, type: .live, playlistId: playlistId)
-            )
+            applyM3ULiveStreamFields(from: entry, to: stream, categoryId: category)
             Self.applyM3UCatchupFields(from: entry, to: stream)
         }
-        state.importedLive += entries.count
     }
 
     private func importMovies(
@@ -428,7 +432,10 @@ extension ContentSyncManager {
         touched: inout Set<TitleGroupPrimaries.CategoryKey>
     ) {
         guard !entries.isEmpty else { return }
-        let ids = entries.map { "\(playlistId.uuidString)-movie-\(M3UIdentity.key(for: $0.url))" }
+        state.importedMovies += entries.count
+        let kept = keptMovies(entries, playlistId: playlistId, state: state)
+        guard !kept.isEmpty else { return }
+        let ids = kept.map(\.id)
         state.seenMovieIds.formUnion(ids.lazy.map(M3UIdentity.hash64))
         var existing: [String: Movie] = [:]
         let fetched = (try? context.fetch(
@@ -438,7 +445,7 @@ extension ContentSyncManager {
             existing[movie.id] = movie
         }
 
-        for (entry, id) in zip(entries, ids) {
+        for (entry, id, category) in kept {
             let movie: Movie
             if let found = existing[id] {
                 movie = found
@@ -452,23 +459,19 @@ extension ContentSyncManager {
                 state.movieNum += 1
             }
             TitleGroupPrimaries.track(movie, into: &touched) {
-                applyM3UMovieFields(
-                    from: entry,
-                    to: movie,
-                    categoryId: categoryId(for: entry.group, type: .vod, playlistId: playlistId)
-                )
+                applyM3UMovieFields(from: entry, to: movie, categoryId: category)
             }
         }
-        state.importedMovies += entries.count
     }
 
     private func importEpisodes(
-        _ entries: [M3UClassifiedEpisode],
+        _ allEntries: [M3UClassifiedEpisode],
         playlistId: UUID,
         state: M3UImportState,
         context: ModelContext,
         touched: inout Set<TitleGroupPrimaries.CategoryKey>
     ) {
+        let entries = keptEpisodes(allEntries, playlistId: playlistId, state: state)
         guard !entries.isEmpty else { return }
 
         let seriesIds = entries.map { M3UIdentity.seriesId(playlistId: playlistId, name: $0.series) }

@@ -50,41 +50,62 @@ extension ContentSyncManager {
     // `fetchedCount` carries the payload's row count, which the array no longer
     // can once it has been released.
 
-    func pruneMovies(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int) {
+    func pruneMovies(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int, frozen: FrozenRows = .none) {
         guard fetchedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<Movie>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "movie", seenCount: seenIds.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "movie", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+            excludingStored: frozenStoredCount(frozen, counting: frozenMovieCount)
+        ) else {
             return
         }
-        pruneStaleMovies(playlistId: playlistId, seenIds: seenIds)
+        let categories = frozen.categoryIDs
+        sweepMovies(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
     }
 
-    func pruneSeries(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int) {
+    func pruneSeries(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int, frozen: FrozenRows = .none) {
         guard fetchedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<Series>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "series", seenCount: seenIds.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "series", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+            excludingStored: frozenStoredCount(frozen, counting: frozenSeriesCount)
+        ) else {
             return
         }
-        pruneStaleSeries(playlistId: playlistId, seenIds: seenIds)
+        let categories = frozen.categoryIDs
+        sweepSeries(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
     }
 
-    func pruneLiveStreams(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int) {
+    func pruneLiveStreams(playlistId: UUID, seenIds: Set<String>, fetchedCount: Int, frozen: FrozenRows = .none) {
         guard fetchedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "live", seenCount: seenIds.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "live", seenCount: seenIds.count - frozen.seenCount, storedMatching: scope,
+            excludingStored: frozenStoredCount(frozen, counting: frozenLiveCount)
+        ) else {
             return
         }
-        pruneStaleLiveStreams(playlistId: playlistId, seenIds: seenIds)
+        let categories = frozen.categoryIDs
+        sweepLiveStreams(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: categories))
+    }
+
+    /// The stored rows of `frozen`'s categories, which the coverage gate
+    /// leaves out.
+    private func frozenStoredCount(_ frozen: FrozenRows, counting count: (Set<String>) -> Int) -> Int {
+        guard !frozen.categoryIDs.isEmpty else { return 0 }
+        let interval = Perf.begin(.xtreamSkipFilter)
+        defer { Perf.end(interval) }
+        return count(frozen.categoryIDs)
     }
 
     // MARK: - Per-kind sweeps
 
     /// Deletes movies for `playlistId` whose id is absent from `seenIds`.
-    func pruneStaleMovies(playlistId: UUID, seenIds: Set<String>) {
-        sweepMovies(playlistId: playlistId) { seenIds.contains($0) }
+    func pruneStaleMovies(playlistId: UUID, seenIds: Set<String>, keepingCategories frozen: Set<String> = []) {
+        sweepMovies(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: frozen))
     }
 
     /// Deletes series for `playlistId` whose id is absent from `seenIds`. Each
@@ -92,13 +113,13 @@ extension ContentSyncManager {
     /// the sweep deletes row by row instead of `delete(model:where:)`, whose
     /// bulk delete would leave those children (and the watch progress on them)
     /// orphaned.
-    func pruneStaleSeries(playlistId: UUID, seenIds: Set<String>) {
-        sweepSeries(playlistId: playlistId) { seenIds.contains($0) }
+    func pruneStaleSeries(playlistId: UUID, seenIds: Set<String>, keepingCategories frozen: Set<String> = []) {
+        sweepSeries(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: frozen))
     }
 
     /// Deletes live streams for `playlistId` whose id is absent from `seenIds`.
-    func pruneStaleLiveStreams(playlistId: UUID, seenIds: Set<String>) {
-        sweepLiveStreams(playlistId: playlistId) { seenIds.contains($0) }
+    func pruneStaleLiveStreams(playlistId: UUID, seenIds: Set<String>, keepingCategories frozen: Set<String> = []) {
+        sweepLiveStreams(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: frozen))
     }
 
     /// Deletes episodes for `playlistId` whose id is absent from `seenIds`,
@@ -106,7 +127,7 @@ extension ContentSyncManager {
     /// are imported alongside the rest of the catalog; the Xtream pipeline pulls
     /// episodes lazily per-series and so isn't swept here.
     func pruneStaleEpisodes(playlistId: UUID, seenIds: Set<String>) {
-        sweepEpisodes(playlistId: playlistId) { seenIds.contains($0) }
+        sweepEpisodes(playlistId: playlistId, isSeen: { seenIds.contains($0) })
     }
 
     // MARK: - m3u sweep entry points
@@ -122,19 +143,19 @@ extension ContentSyncManager {
     // sweep KEEPS it. It can never delete a row the file still carries.
 
     func pruneStaleM3UMovies(playlistId: UUID, seenHashes: Set<UInt64>) {
-        sweepMovies(playlistId: playlistId) { seenHashes.contains(M3UIdentity.hash64($0)) }
+        sweepMovies(playlistId: playlistId, isSeen: { seenHashes.contains(M3UIdentity.hash64($0)) })
     }
 
     func pruneStaleM3USeries(playlistId: UUID, seenHashes: Set<UInt64>) {
-        sweepSeries(playlistId: playlistId) { seenHashes.contains(M3UIdentity.hash64($0)) }
+        sweepSeries(playlistId: playlistId, isSeen: { seenHashes.contains(M3UIdentity.hash64($0)) })
     }
 
     func pruneStaleM3ULiveStreams(playlistId: UUID, seenHashes: Set<UInt64>) {
-        sweepLiveStreams(playlistId: playlistId) { seenHashes.contains(M3UIdentity.hash64($0)) }
+        sweepLiveStreams(playlistId: playlistId, isSeen: { seenHashes.contains(M3UIdentity.hash64($0)) })
     }
 
     func pruneStaleM3UEpisodes(playlistId: UUID, seenHashes: Set<UInt64>) {
-        sweepEpisodes(playlistId: playlistId) { seenHashes.contains(M3UIdentity.hash64($0)) }
+        sweepEpisodes(playlistId: playlistId, isSeen: { seenHashes.contains(M3UIdentity.hash64($0)) })
     }
 
     // MARK: - m3u guarded sweep entry points
@@ -161,44 +182,81 @@ extension ContentSyncManager {
     // The coverage floor counts the seen set against the playlist-scoped stored
     // rows, so it reads the same whether the set holds ids or their hashes.
 
-    func pruneLiveStreams(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int) {
+    func pruneLiveStreams(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int, frozen: FrozenRows = .none) {
         guard importedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "live", seenCount: seenHashes.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "live", seenCount: seenHashes.count, storedMatching: scope,
+            excludingStored: frozenLiveCount(frozen.categoryIDs)
+        ) else {
             return
         }
-        pruneStaleM3ULiveStreams(playlistId: playlistId, seenHashes: seenHashes)
+        let frozenHashes = frozen.hashes
+        sweepLiveStreams(
+            playlistId: playlistId,
+            isSeen: { let hash = M3UIdentity.hash64($0); return seenHashes.contains(hash) || frozenHashes.contains(hash) },
+            keep: Self.keepRows(in: frozen.categoryIDs)
+        )
     }
 
-    func pruneMovies(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int) {
+    func pruneMovies(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int, frozen: FrozenRows = .none) {
         guard importedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<Movie>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "movie", seenCount: seenHashes.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "movie", seenCount: seenHashes.count, storedMatching: scope,
+            excludingStored: frozenMovieCount(frozen.categoryIDs)
+        ) else {
             return
         }
-        pruneStaleM3UMovies(playlistId: playlistId, seenHashes: seenHashes)
+        let frozenHashes = frozen.hashes
+        sweepMovies(
+            playlistId: playlistId,
+            isSeen: { let hash = M3UIdentity.hash64($0); return seenHashes.contains(hash) || frozenHashes.contains(hash) },
+            keep: Self.keepRows(in: frozen.categoryIDs)
+        )
     }
 
-    func pruneEpisodes(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int) {
+    /// `frozen.categoryIDs` are series categories here: an episode is kept
+    /// when its series is filed under one of them.
+    func pruneEpisodes(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int, frozen: FrozenRows = .none) {
         guard importedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<Episode>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "episode", seenCount: seenHashes.count, storedMatching: scope) else {
+        let frozenSeries = frozenSeriesIDs(frozen.categoryIDs)
+        let excluded = frozenSeries.isEmpty ? 0 : frozenEpisodeCount(frozen.categoryIDs)
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "episode", seenCount: seenHashes.count, storedMatching: scope,
+            excludingStored: excluded
+        ) else {
             return
         }
-        pruneStaleM3UEpisodes(playlistId: playlistId, seenHashes: seenHashes)
+        let frozenHashes = frozen.hashes
+        sweepEpisodes(playlistId: playlistId) { id in
+            let hash = M3UIdentity.hash64(id)
+            if seenHashes.contains(hash) || frozenHashes.contains(hash) { return true }
+            guard !frozenSeries.isEmpty, let marker = id.range(of: "-episode-") else { return false }
+            return frozenSeries.contains(String(id[..<marker.lowerBound]))
+        }
     }
 
-    func pruneSeries(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int) {
+    func pruneSeries(playlistId: UUID, seenHashes: Set<UInt64>, importedCount: Int, frozen: FrozenRows = .none) {
         guard importedCount > 0 else { return }
         let prefix = playlistId.uuidString
         let scope = FetchDescriptor<Series>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        guard sweepIsAllowed(playlistId: playlistId, kind: "series", seenCount: seenHashes.count, storedMatching: scope) else {
+        guard sweepIsAllowed(
+            playlistId: playlistId, kind: "series", seenCount: seenHashes.count, storedMatching: scope,
+            excludingStored: frozenSeriesCount(frozen.categoryIDs)
+        ) else {
             return
         }
-        pruneStaleM3USeries(playlistId: playlistId, seenHashes: seenHashes)
+        let frozenHashes = frozen.hashes
+        sweepSeries(
+            playlistId: playlistId,
+            isSeen: { let hash = M3UIdentity.hash64($0); return seenHashes.contains(hash) || frozenHashes.contains(hash) },
+            keep: Self.keepRows(in: frozen.categoryIDs)
+        )
     }
 
     /// Guarded `pruneStaleCategories`. Scoped per type, and so is the skip
@@ -221,13 +279,13 @@ extension ContentSyncManager {
 
     // MARK: - Shared sweep bodies
 
-    private func sweepMovies(playlistId: UUID, isSeen: (String) -> Bool) {
+    private func sweepMovies(playlistId: UUID, isSeen: (String) -> Bool, keep: ((Movie) -> Bool)? = nil) {
         // Scope to the playlist via its UUID, which anchors every id this
         // playlist produced (see PlaylistDeletion). `starts(with:)` compiles to
         // a range seek on the unique `id` index; the substring match used before
         // was a LIKE-%…% scan that touched every row on each sync's sweep.
         let prefix = playlistId.uuidString
-        let removed = sweepPaged(after: prefix, isSeen: isSeen, idOf: { (movie: Movie) in movie.id }, page: { cursor, limit in
+        let removed = sweepPaged(after: prefix, isSeen: isSeen, keep: keep, idOf: { (movie: Movie) in movie.id }, page: { cursor, limit in
             var descriptor = FetchDescriptor<Movie>(
                 predicate: #Predicate { $0.id.starts(with: prefix) && $0.id > cursor },
                 sortBy: [SortDescriptor(\.id, comparator: .lexical)]
@@ -244,9 +302,9 @@ extension ContentSyncManager {
         Logger.database.info("Pruned \(removed) stale movie(s) for playlist \(prefix)")
     }
 
-    private func sweepSeries(playlistId: UUID, isSeen: (String) -> Bool) {
+    private func sweepSeries(playlistId: UUID, isSeen: (String) -> Bool, keep: ((Series) -> Bool)? = nil) {
         let prefix = playlistId.uuidString
-        let removed = sweepPaged(after: prefix, isSeen: isSeen, idOf: { (show: Series) in show.id }, page: { cursor, limit in
+        let removed = sweepPaged(after: prefix, isSeen: isSeen, keep: keep, idOf: { (show: Series) in show.id }, page: { cursor, limit in
             var descriptor = FetchDescriptor<Series>(
                 predicate: #Predicate { $0.id.starts(with: prefix) && $0.id > cursor },
                 sortBy: [SortDescriptor(\.id, comparator: .lexical)]
@@ -263,9 +321,9 @@ extension ContentSyncManager {
         Logger.database.info("Pruned \(removed) stale series for playlist \(prefix)")
     }
 
-    private func sweepLiveStreams(playlistId: UUID, isSeen: (String) -> Bool) {
+    private func sweepLiveStreams(playlistId: UUID, isSeen: (String) -> Bool, keep: ((LiveStream) -> Bool)? = nil) {
         let prefix = playlistId.uuidString
-        let removed = sweepPaged(after: prefix, isSeen: isSeen, idOf: { (stream: LiveStream) in stream.id }, page: { cursor, limit in
+        let removed = sweepPaged(after: prefix, isSeen: isSeen, keep: keep, idOf: { (stream: LiveStream) in stream.id }, page: { cursor, limit in
             var descriptor = FetchDescriptor<LiveStream>(
                 predicate: #Predicate { $0.id.starts(with: prefix) && $0.id > cursor },
                 sortBy: [SortDescriptor(\.id, comparator: .lexical)]
@@ -357,6 +415,7 @@ extension ContentSyncManager {
     private func sweepPaged<T: PersistentModel>(
         after: String,
         isSeen: (String) -> Bool,
+        keep: ((T) -> Bool)? = nil,
         idOf: (T) -> String,
         pageSize: Int = 2000,
         page: (_ cursor: String, _ limit: Int) -> FetchDescriptor<T>,
@@ -378,7 +437,7 @@ extension ContentSyncManager {
                 if let last = rows.last { cursor = idOf(last) }
 
                 var deleted: [T] = []
-                for row in rows where !isSeen(idOf(row)) {
+                for row in rows where !isSeen(idOf(row)) && keep?(row) != true {
                     context.delete(row)
                     deleted.append(row)
                 }
@@ -414,11 +473,12 @@ extension ContentSyncManager {
     private func sweepIsSafe(
         seenCount: Int,
         storedMatching descriptor: FetchDescriptor<some PersistentModel>,
+        excludingStored excluded: Int,
         minimumCoverage: Double = 0.1
     ) -> Bool {
         let context = ModelContext(modelContainer)
         guard let stored = try? context.fetchCount(descriptor) else { return false }
-        return Double(seenCount) >= Double(stored) * minimumCoverage
+        return Double(seenCount) >= Double(max(0, stored - excluded)) * minimumCoverage
     }
 
     /// Consecutive low-coverage payloads tolerated before a sweep runs anyway.
@@ -447,10 +507,11 @@ extension ContentSyncManager {
         playlistId: UUID,
         kind: String,
         seenCount: Int,
-        storedMatching descriptor: FetchDescriptor<some PersistentModel>
+        storedMatching descriptor: FetchDescriptor<some PersistentModel>,
+        excludingStored excluded: Int = 0
     ) -> Bool {
         let prefix = playlistId.uuidString
-        if sweepIsSafe(seenCount: seenCount, storedMatching: descriptor) {
+        if sweepIsSafe(seenCount: seenCount, storedMatching: descriptor, excludingStored: excluded) {
             clearSweepSkips(playlistId: playlistId, kind: kind)
             return true
         }

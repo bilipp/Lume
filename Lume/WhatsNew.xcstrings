@@ -17350,6 +17350,96 @@
         }
       }
     },
+    "whatsNew.3_6.fasterSync.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تتم مزامنة قوائم التشغيل الآن بشكل أسرع: يتخطى Lume الفئات وعلامات التبويب التي أخفيتها، ويمكنك المزامنة كل ساعتين أو عند الطلب فقط."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists synchronisieren jetzt schneller: Lume überspringt die Kategorien und Tabs, die du ausgeblendet hast, und du kannst alle 2 Stunden oder nur auf Wunsch synchronisieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists now sync faster: Lume skips the categories and tabs you’ve hidden, and you can sync every 2 hours or only when you ask."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las listas se sincronizan más rápido: Lume omite las categorías y pestañas que has ocultado, y puedes sincronizar cada 2 horas o solo cuando lo pidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les playlists se synchronisent plus vite : Lume ignore les catégories et onglets que vous avez masqués, et vous pouvez synchroniser toutes les 2 heures ou seulement à la demande."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le playlist si sincronizzano più velocemente: Lume salta le categorie e le schede che hai nascosto, e puoi sincronizzare ogni 2 ore o solo quando lo chiedi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレイリストの同期が速くなりました。非表示にしたカテゴリやタブはスキップされ、2時間ごと、または手動でのみ同期することもできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "재생목록 동기화가 더 빨라졌습니다. Lume이 숨긴 카테고리와 탭을 건너뛰며, 2시간마다 또는 요청할 때만 동기화할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlists synchroniseren nu sneller: Lume slaat de categorieën en tabbladen over die je hebt verborgen, en je kunt elke 2 uur of alleen op verzoek synchroniseren."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Playlisty synchronizują się teraz szybciej: Lume pomija ukryte przez Ciebie kategorie i karty, a synchronizować możesz co 2 godziny lub tylko na żądanie."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As playlists sincronizam mais depressa: o Lume ignora as categorias e separadores que ocultou, e pode sincronizar a cada 2 horas ou só quando pedir."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плейлисты теперь синхронизируются быстрее: Lume пропускает скрытые вами категории и вкладки, а синхронизировать можно каждые 2 часа или только по запросу."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oynatma listeleri artık daha hızlı eşitleniyor: Lume gizlediğiniz kategorileri ve sekmeleri atlıyor; her 2 saatte bir ya da yalnızca istediğinizde eşitleyebilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放列表现在同步更快：Lume 会跳过你隐藏的分类和标签页，你还可以每 2 小时同步一次，或仅在需要时手动同步。"
+          }
+        }
+      }
+    },
     "whatsNew.3_6.guideHistory.summary" : {
       "comment" : "What’s New 3.6 highlight summary.",
       "extractionState" : "manual",

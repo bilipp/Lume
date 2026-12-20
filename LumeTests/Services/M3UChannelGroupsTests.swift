@@ -120,4 +120,27 @@ struct M3UChannelGroupsTests {
         let favorite = try #require(streams.first { $0.categoryId == sportsCategory })
         #expect(favorite.isFavorite)
     }
+
+    @Test func `a channel in a hidden group still imports in its visible one`() async throws {
+        let container = try makeTestContainer()
+        let (playlist, fileURL) = try await sync(curatedPlaylist, container: container)
+        defer { try? FileManager.default.removeItem(at: fileURL) }
+
+        let guideId = "\(playlist.id.uuidString)-live-Guide"
+        do {
+            let context = ModelContext(container)
+            let guide = try #require(try context.fetch(FetchDescriptor<Lume.Category>(predicate: #Predicate { $0.id == guideId })).first)
+            guide.isHidden = true
+            try context.delete(model: LiveStream.self)
+            try context.save()
+        }
+
+        try await ContentSyncManager(modelContainer: container).syncPlaylist(playlist)
+
+        let groups = try channelsByGroup(container, playlistId: playlist.id)
+        #expect(groups["Guide"] == nil)
+        #expect(groups["Sport Networks"] == ["http://example.com/live/u/p/2.ts"])
+        #expect(groups["News"] == ["http://example.com/live/u/p/1.ts"])
+        #expect(try ModelContext(container).fetchCount(FetchDescriptor<LiveStream>()) == 4)
+    }
 }

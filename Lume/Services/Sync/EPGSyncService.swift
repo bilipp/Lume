@@ -168,7 +168,7 @@ final class EPGSyncService {
         // columns on their next launch.
         if EPGSyncSchedule.schemaVersion < SyncFrequency.epgCurrentSchemaVersion { return true }
         let raw = UserDefaults.standard.string(forKey: SyncFrequency.epgStorageKey) ?? ""
-        let frequency = SyncFrequency.resolveEPG(raw)
+        let frequency = EPGSyncFrequency.resolve(raw)
         return frequency.isDue(lastSyncDate: EPGSyncSchedule.lastSyncDate)
     }
 

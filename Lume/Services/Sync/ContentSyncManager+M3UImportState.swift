@@ -52,6 +52,15 @@ final nonisolated class M3UImportState {
     var seenMovieIds: Set<UInt64> = []
     var seenSeriesIds: Set<UInt64> = []
     var seenEpisodeIds: Set<UInt64> = []
+    /// What this import leaves alone (`SyncSkipSet`), and the hashes of the
+    /// file's rows it left alone, which the sweeps keep alongside the seen
+    /// rows. Kept apart from the seen-sets so the coverage gate counts only
+    /// rows that were imported.
+    var skip = SyncSkipSet.none
+    var frozenLiveIds: Set<UInt64> = []
+    var frozenMovieIds: Set<UInt64> = []
+    var frozenSeriesIds: Set<UInt64> = []
+    var frozenEpisodeIds: Set<UInt64> = []
     /// Category keys stay strings: 1,544 groups is too few to matter, and
     /// `pruneStaleCategories` filters them by type prefix.
     var seenCategoryKeys: Set<String> = []

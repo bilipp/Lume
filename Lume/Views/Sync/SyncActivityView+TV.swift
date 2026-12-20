@@ -15,7 +15,7 @@
         var content: some View {
             HStack(alignment: .center, spacing: 96) {
                 VStack(spacing: 44) {
-                    SyncActivityHeader(phase: phase, job: job, progress: progress, ringSize: 220, ringWidth: 16, isCompact: false)
+                    SyncActivityHeader(phase: phase, title: title, progress: progress, ringSize: 220, ringWidth: 16, isCompact: false)
                         .animation(.snappy, value: phase)
                     tvActions
                 }
@@ -26,6 +26,12 @@
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(progress.steps) { step in
                                 TVSyncStepRow(step: step, progress: progress)
+                            }
+                        }
+                    } else if phase == .idle, !syncTargets.isEmpty {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(syncTargets) { playlist in
+                                TVLastSyncedRow(name: playlist.name, date: playlist.lastSyncDate)
                             }
                         }
                     }
@@ -51,6 +57,21 @@
 
         private var tvActions: some View {
             VStack(spacing: 18) {
+                // Outside the switch so starting a sync keeps focus on it: in
+                // the tab, the next button down would be Stop Sync.
+                if showsSyncNow {
+                    Button {
+                        if !isQueueBusy { syncNow() }
+                    } label: {
+                        if phase == .syncing {
+                            Text("Syncing…")
+                        } else {
+                            Label("Sync Now", systemImage: "arrow.triangle.2.circlepath")
+                        }
+                    }
+                    .buttonStyle(TVSettingsActionButtonStyle(prominent: true))
+                    .focused($isSyncNowFocused)
+                }
                 switch phase {
                 case .syncing:
                     // As a tab there is nothing to close: the sync carries
@@ -76,9 +97,63 @@
                         .buttonStyle(TVSettingsActionButtonStyle())
                 case .finished, .idle:
                     Button("Done") { close() }
-                        .buttonStyle(TVSettingsActionButtonStyle(prominent: true))
+                        .buttonStyle(TVSettingsActionButtonStyle(prominent: syncTargets.isEmpty))
                 }
             }
+            .focusSection()
+            .defaultFocus($isSyncNowFocused, true)
+            .onChange(of: router?.pendingSyncNowFocus, initial: true) { _, pending in
+                guard pending == true else { return }
+                router?.pendingSyncNowFocus = false
+                focusSyncNowAfterQuickSwitch()
+            }
+        }
+
+        /// The quick switch closing hands focus back to the tab bar. Moved
+        /// once the overlay has gone and the tabs are enabled again: a write
+        /// while they are still disabled is dropped.
+        private func focusSyncNowAfterQuickSwitch() {
+            Task {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard showsSyncNow else { return }
+                isSyncNowFocused = true
+            }
+        }
+
+        /// A disabled button would give up focus, so busy is checked on press.
+        private var showsSyncNow: Bool {
+            guard !syncTargets.isEmpty else { return false }
+            switch phase {
+            case .finished, .idle: return true
+            case .syncing: return onClose != nil
+            case .failed: return false
+            }
+        }
+    }
+
+    private struct TVLastSyncedRow: View {
+        let name: String
+        let date: Date?
+
+        var body: some View {
+            HStack(spacing: 22) {
+                Image(systemName: "tv")
+                    .font(.system(size: 26))
+                    .frame(width: 44)
+
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(verbatim: name)
+                        .font(.system(size: 28))
+                        .lineLimit(1)
+
+                    SyncLastSyncedText(date: date)
+                        .font(.system(size: 22))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.vertical, 12)
+            .padding(.horizontal, TVSettingsMetrics.rowHPadding)
         }
     }
 
@@ -107,24 +182,19 @@
                 status(state)
                     .frame(width: 40, height: 40)
             }
-            .foregroundStyle(state == .pending ? .secondary : .primary)
+            .foregroundStyle(state.isDimmed ? .secondary : .primary)
             .padding(.vertical, 12)
             .padding(.horizontal, TVSettingsMetrics.rowHPadding)
         }
 
         @ViewBuilder
         private func status(_ state: SyncStepState) -> some View {
-            switch state {
-            case .pending:
-                Image(systemName: "circle")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.tertiary)
-            case .active:
+            if let symbol = state.statusSymbol {
+                Image(systemName: symbol)
+                    .font(.system(size: state == .completed || state == .failed ? 30 : 28))
+                    .foregroundStyle(state.statusTint)
+            } else {
                 ProgressView()
-            case .completed:
-                Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 30))
-                    .foregroundStyle(.green)
             }
         }
     }

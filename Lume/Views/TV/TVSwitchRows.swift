@@ -99,8 +99,9 @@
         }
     }
 
-    /// Sync Now under a playlist column, for the playlists on screen. While a
-    /// sync runs it says so, and the press goes to its progress instead.
+    /// Sync under a playlist column, for the playlists on screen: the press
+    /// goes to the sync activity, starting a sync only when one is due. While
+    /// a sync runs it says so.
     struct TVSyncSwitchRow: View {
         let isSyncing: Bool
         let action: () -> Void
@@ -112,7 +113,7 @@
                     if isSyncing {
                         Text("Syncing…")
                     } else {
-                        Text("Sync Now")
+                        Text("Sync")
                     }
                     Spacer(minLength: 0)
                 }

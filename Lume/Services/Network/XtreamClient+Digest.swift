@@ -14,17 +14,24 @@
 import CryptoKit
 import Foundation
 
-/// A bulk fetch that may have found the payload unchanged.
+/// A bulk fetch that may have found the payload unchanged. Both carry the
+/// size of the response body.
 nonisolated enum XtreamFetch<Value: Sendable> {
     /// The response hashed to the digest the caller already holds.
-    case unchanged
+    case unchanged(byteCount: Int)
     /// A new payload, with the SHA-256 digest of its bytes.
-    case fetched(Value, digest: String)
+    case fetched(Value, digest: String, byteCount: Int)
+
+    var byteCount: Int {
+        switch self {
+        case let .unchanged(byteCount), let .fetched(_, _, byteCount): byteCount
+        }
+    }
 
     func map<Mapped: Sendable>(_ transform: (Value) -> Mapped) -> XtreamFetch<Mapped> {
         switch self {
-        case .unchanged: .unchanged
-        case let .fetched(value, digest): .fetched(transform(value), digest: digest)
+        case let .unchanged(byteCount): .unchanged(byteCount: byteCount)
+        case let .fetched(value, digest, byteCount): .fetched(transform(value), digest: digest, byteCount: byteCount)
         }
     }
 }
@@ -71,9 +78,9 @@ extension XtreamClient {
         return try await withRetries(action: action) {
             let (data, response) = try await fetchValidated(url, userAgent: playlist.effectiveUserAgent, action: action, phases: phases)
             let digest = await Self.sha256Hex(of: data)
-            if digest == knownDigest { return .unchanged }
+            if digest == knownDigest { return .unchanged(byteCount: data.count) }
             let value = try await decodeResponse(T.self, data: data, response: response, action: action, phases: phases)
-            return .fetched(value, digest: digest)
+            return .fetched(value, digest: digest, byteCount: data.count)
         }
     }
 

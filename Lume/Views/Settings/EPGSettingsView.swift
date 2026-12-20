@@ -15,7 +15,7 @@ struct EPGSettingsView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \EPGSource.addedAt) private var sources: [EPGSource]
     @State private var epgSync = EPGSyncService.shared
-    @AppStorage(SyncFrequency.epgStorageKey) private var freqRaw = SyncFrequency.epgDefaultValue.rawValue
+    @AppStorage(SyncFrequency.epgStorageKey) private var freqRaw = EPGSyncFrequency.defaultValue.rawValue
     @AppStorage(LiveTVGuideSettings.historyHoursKey) private var historyHoursRaw = LiveTVGuideSettings.historyHoursDefault
 
     @State private var showingAdd = false
@@ -24,9 +24,9 @@ struct EPGSettingsView: View {
         @State private var addURL = ""
     #endif
 
-    private var frequency: Binding<SyncFrequency> {
+    private var frequency: Binding<EPGSyncFrequency> {
         Binding(
-            get: { SyncFrequency.resolveEPG(freqRaw) },
+            get: { EPGSyncFrequency.resolve(freqRaw) },
             set: { freqRaw = $0.rawValue }
         )
     }
@@ -142,7 +142,7 @@ struct EPGSettingsView: View {
         var refreshSection: some View {
             Section {
                 Picker("Refresh", selection: frequency) {
-                    ForEach(SyncFrequency.allCases) { frequency in
+                    ForEach(EPGSyncFrequency.allCases) { frequency in
                         Text(frequency.label).tag(frequency)
                     }
                 }
@@ -401,7 +401,7 @@ struct EPGSettingsView: View {
                 TVSettingsSectionLabel("Automatic Refresh")
 
                 VStack(spacing: 2) {
-                    ForEach(SyncFrequency.allCases) { option in
+                    ForEach(EPGSyncFrequency.allCases) { option in
                         Button {
                             frequency.wrappedValue = option
                         } label: {

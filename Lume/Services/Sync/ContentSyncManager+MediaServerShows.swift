@@ -322,7 +322,13 @@ extension ContentSyncManager {
         }
     }
 
-    func pruneJellyfinSeries(playlistId: UUID, flavor: MediaServerFlavor, seen: JellyfinShowsSeen, fetched: Bool) {
+    func pruneJellyfinSeries(
+        playlistId: UUID,
+        flavor: MediaServerFlavor,
+        seen: JellyfinShowsSeen,
+        fetched: Bool,
+        keep: ((Series) -> Bool)? = nil
+    ) {
         guard fetched else { return }
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -332,7 +338,7 @@ extension ContentSyncManager {
         ))) ?? []
         let infix = "-\(flavor.idInfix)-"
         var touched = TitleGroupPrimaries.Touched()
-        for series in rows where series.id.contains(infix) {
+        for series in rows where series.id.contains(infix) && keep?(series) != true {
             if seen.series.contains(series.id) {
                 // Fetched per show, not by this sync: nothing to compare against.
                 if seen.episodesFetchedPerShow.contains(series.id) { continue }
