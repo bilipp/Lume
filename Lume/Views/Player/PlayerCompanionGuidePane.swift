@@ -156,7 +156,10 @@ nonisolated struct PlayerCompanionGuideGridModel: Equatable {
             Group {
                 if let model = loaded?.model {
                     if model.hasGuideData, !model.rows.isEmpty {
-                        PlayerCompanionGuideGrid(model: model, metrics: metrics, onSelectProgramme: selectProgramme)
+                        PlayerCompanionGuideGrid(
+                            model: model, metrics: metrics,
+                            onSelectProgramme: selectProgramme, onSelectChannel: selectChannel
+                        )
                     } else {
                         ContentUnavailableView("No Guide", systemImage: "calendar")
                     }
@@ -257,6 +260,13 @@ nonisolated struct PlayerCompanionGuideGridModel: Equatable {
             } else if route == .showDetails || !watchCatchup(stream, cell) {
                 details = Details(id: cell.id, stream: stream, cell: cell, now: now)
             }
+        }
+
+        /// The channel live. The playing live channel is a no-op: `switchMedia`
+        /// ignores a stream that is already on.
+        private func selectChannel(_ channel: PlayerCompanionGuideChannel) {
+            guard let stream = PlayerContentLookup.liveStream(channel.id, in: modelContext) else { return }
+            watchLive(stream)
         }
 
         /// The channel live, keeping the list the player zaps through.
