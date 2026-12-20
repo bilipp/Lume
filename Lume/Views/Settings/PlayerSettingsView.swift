@@ -21,6 +21,8 @@
         private var chooseSourceBeforePlaying = PlayerSettings.Playback.chooseSourceBeforePlayingDefault
         @AppStorage(PlayerSettings.Playback.rotateToLandscapeKey)
         private var rotateToLandscape = PlayerSettings.Playback.rotateToLandscapeDefault
+        @AppStorage(PlayerSettings.Playback.portraitCompanionKey)
+        private var portraitCompanion = PlayerSettings.Playback.portraitCompanionDefault
         @AppStorage(PlayerSettings.Playback.liveQualitySwitchKey)
         private var liveQualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
         @AppStorage(PlayerSettings.Playback.skipIntervalKey)
@@ -32,13 +34,16 @@
         @AppStorage(PlayerSettings.externalPlayerKey) private var externalPlayerRaw: String = ""
         @AppStorage(PlayerSettings.externalPlayerScopeKey)
         private var externalPlayerScopeRaw: String = ExternalPlayerScope.default.rawValue
+        #if !os(visionOS)
+            @AppStorage(PlayerSettings.Timeshift.windowMinutesKey)
+            private var timeshiftWindowMinutes = PlayerSettings.Timeshift.windowMinutesDefault
+        #endif
         #if os(macOS)
             @AppStorage(PlayerSettings.macPlayerPresentationKey)
             private var macPresentationRaw: String = MacPlayerPresentation.default.rawValue
         #endif
         @State private var premium = PremiumManager.shared
         @State private var showPaywall = false
-        @State private var openSubtitles = OpenSubtitlesService.shared
 
         /// The stored detail level, resolved through the same fallback the player
         /// uses so a stale or unknown raw value reads as the platform default.
@@ -65,6 +70,21 @@
             )
         }
 
+        #if !os(visionOS)
+            /// Snaps a stale or unknown stored value to the default, like the
+            /// skip interval.
+            private var timeshiftWindowSelection: Binding<Int> {
+                Binding(
+                    get: {
+                        PlayerSettings.Timeshift.windowMinutesOptions.contains(timeshiftWindowMinutes)
+                            ? timeshiftWindowMinutes
+                            : PlayerSettings.Timeshift.windowMinutesDefault
+                    },
+                    set: { timeshiftWindowMinutes = $0 }
+                )
+            }
+        #endif
+
         /// iPhone only, like the lock itself — see `PlayerOrientationLock`.
         private var showsRotateToLandscape: Bool {
             #if os(iOS)
@@ -74,11 +94,38 @@
             #endif
         }
 
+        /// iPhone and iPad, where the portrait player has room for a pane below it.
+        private var showsPortraitCompanion: Bool {
+            #if os(iOS)
+                true
+            #else
+                false
+            #endif
+        }
+
+        /// Split View, Slide Over and Stage Manager keep the classic player.
+        private var showsPadFullScreenNote: Bool {
+            #if os(iOS)
+                UIDevice.current.userInterfaceIdiom == .pad
+            #else
+                false
+            #endif
+        }
+
+        /// The lock keeps an iPhone player in landscape, so the pane would never show.
+        private var portraitCompanionBlocked: Bool {
+            showsRotateToLandscape && rotateToLandscape
+        }
+
         var body: some View {
             List {
                 Section {
                     if showsRotateToLandscape {
                         Toggle("Rotate to Landscape", isOn: $rotateToLandscape)
+                    }
+                    if showsPortraitCompanion {
+                        Toggle("Guide and Episodes Below Player", isOn: $portraitCompanion)
+                            .disabled(portraitCompanionBlocked)
                     }
                     premiumToggle("Autoplay Next Episode", isOn: $autoPlayNext)
                     premiumToggle("Show Skip Intro Button", isOn: $showSkipIntroButton)
@@ -94,6 +141,15 @@
                     VStack(alignment: .leading, spacing: 6) {
                         if showsRotateToLandscape {
                             Text("Turns your iPhone to landscape when a video starts, and back to portrait when the player closes.")
+                        }
+                        if showsPortraitCompanion {
+                            Text("In portrait, the player stays at the top with the TV guide, episodes or details below it.")
+                            if showsPadFullScreenNote {
+                                Text("On iPad, only when the player fills the screen.")
+                            }
+                            if portraitCompanionBlocked {
+                                Text("Not available while Rotate to Landscape is on.")
+                            }
                         }
                         Text("Automatically start the next episode when one finishes.")
                         Text("How far skip back and skip forward jump.")
@@ -127,42 +183,32 @@
                 }
 
                 Section {
-                    NavigationLink("Audio Languages") { PreferredLanguageListView() }
+                    NavigationLink("Audio Languages") { PreferredLanguageListView(kind: .audio) }
                 } header: {
                     Text("Languages")
                 }
 
-                Section {
-                    NavigationLink("Subtitle Style") { SubtitleStyleSettingsView() }
-
-                    if openSubtitles.isConfigured {
-                        NavigationLink {
-                            OpenSubtitlesIntegrationView()
-                        } label: {
-                            HStack {
-                                Text(verbatim: "OpenSubtitles")
-                                Spacer()
-                                if let username = openSubtitles.username {
-                                    Text(verbatim: username)
-                                        .foregroundStyle(.secondary)
-                                }
-                            }
-                        }
-                    }
-                } header: {
-                    Text("Subtitles")
-                } footer: {
-                    if openSubtitles.isConfigured {
-                        Text("Download subtitles for anything that ships without them.")
-                    }
-                }
+                PlayerSubtitlesSection()
 
                 Section {
                     Toggle("Show Quality Switch", isOn: $liveQualitySwitch)
+                    #if !os(visionOS)
+                        Picker("Pause Live TV", selection: timeshiftWindowSelection) {
+                            ForEach(PlayerSettings.Timeshift.windowMinutesOptions, id: \.self) { minutes in
+                                Text(verbatim: PlayerSettings.Timeshift.displayName(forMinutes: minutes)).tag(minutes)
+                            }
+                        }
+                        .pickerStyle(.menu)
+                    #endif
                 } header: {
                     Text("Live TV")
                 } footer: {
-                    Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                        #if !os(visionOS)
+                            Text("Pause a live channel and rewind it up to this far. Works when the channel plays with AetherEngine, the default player engine.")
+                        #endif
+                    }
                 }
 
                 // Free for everyone — deliberately not premium-gated like the

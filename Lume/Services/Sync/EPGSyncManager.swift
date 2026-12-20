@@ -62,9 +62,11 @@ actor EPGSyncManager {
     /// - Parameter lockedPlaylistIDs: playlists the free plan locks (see
     ///   `[Playlist].isLocked`). Their linked sources are skipped — the guide
     ///   is fetched from the provider with that playlist's credentials.
+    /// - Parameter userAgents: each playlist's custom User-Agent, by playlist
+    ///   id; a source linked to one downloads with it.
     @discardableResult
-    func syncAllSources(lockedPlaylistIDs: Set<UUID> = []) async -> Bool {
-        let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs)
+    func syncAllSources(lockedPlaylistIDs: Set<UUID> = [], userAgents: [UUID: String] = [:]) async -> Bool {
+        let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
         guard !sources.isEmpty else {
             Logger.database.info("No enabled EPG sources, skipping EPG sync")
             return false
@@ -117,7 +119,8 @@ actor EPGSyncManager {
         let allSourcesRead = downloads.count == sources.count
         deleteListings(
             notIn: seenListingIDs,
-            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs)
+            on: allSourcesRead ? nil : knownChannelIDs.subtracting(unclaimedChannelIDs),
+            historyHours: LiveTVGuideSettings.historyHours()
         )
         return anySucceeded
     }
@@ -157,8 +160,11 @@ actor EPGSyncManager {
         }
         do {
             let isRemote = !(URL(string: source.url)?.isFileURL ?? false)
-            let fileURL = try await client.downloadEPG(from: source.url)
-            return Download(source: source, payload: .file(fileURL, isRemote: isRemote))
+            let fileURL = try await client.downloadEPG(from: source.url, userAgent: source.userAgent)
+            // An imported `.xml.gz` is parsed from a gunzipped temp copy, which
+            // is ours to delete even though the source is local.
+            let isTemporary = isRemote || SyncTempFiles.owns(fileURL)
+            return Download(source: source, payload: .file(fileURL, isRemote: isTemporary))
         } catch {
             // Credential-free detail (never a URL) so it can be public in
             // user-exported diagnostic logs.
@@ -229,13 +235,14 @@ actor EPGSyncManager {
     private struct SourceInfo {
         let id: UUID
         let url: String
+        var userAgent: String?
         /// Set for a Stalker playlist's portal guide.
         var portal: EPGPortalSource?
     }
 
     /// Every enabled source the plan allows, XMLTV files oldest-first, then
     /// portal guides. A portal source whose playlist is gone is skipped.
-    private func enabledSources(lockedPlaylistIDs: Set<UUID>) -> [SourceInfo] {
+    private func enabledSources(lockedPlaylistIDs: Set<UUID>, userAgents: [UUID: String]) -> [SourceInfo] {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         let descriptor = FetchDescriptor<EPGSource>(
@@ -248,7 +255,8 @@ actor EPGSyncManager {
         var portals: [SourceInfo] = []
         for source in sources {
             guard let playlistID = StalkerPortalGuide.playlistID(fromSourceURL: source.url) else {
-                files.append(SourceInfo(id: source.id, url: source.url))
+                let userAgent = source.playlistID.flatMap { userAgents[$0] }
+                files.append(SourceInfo(id: source.id, url: source.url, userAgent: userAgent))
                 continue
             }
             guard let playlist = try? context.fetch(
@@ -425,15 +433,26 @@ actor EPGSyncManager {
     /// Deletes the listings this refresh didn't see: programmes that left the
     /// schedule or moved, and channels no source guides any more. With
     /// `channelIDs`, only on those channels.
-    private func deleteListings(notIn seenListingIDs: Set<Int>, on channelIDs: Set<String>?) {
+    ///
+    /// A Guide History above the default keeps programmes that already aired
+    /// within it: feeds drop what has aired, and the guide reaches that far back.
+    func deleteListings(
+        notIn seenListingIDs: Set<Int>,
+        on channelIDs: Set<String>?,
+        now: Date = Date(),
+        historyHours: Int
+    ) {
         let context = Self.makeContext(modelContainer)
+        let retainsAired = historyHours > LiveTVGuideSettings.historyHoursDefault
+        let historyStart = now.addingTimeInterval(-Double(historyHours) * 3600)
         var descriptor = FetchDescriptor<EPGListing>()
-        descriptor.propertiesToFetch = [\.id, \.channelId]
+        descriptor.propertiesToFetch = [\.id, \.channelId, \.end]
         var outdated: [String] = []
         do {
             try context.enumerate(descriptor, batchSize: 5000) { listing in
                 guard !seenListingIDs.contains(listing.id.hashValue) else { return }
                 if let channelIDs, !channelIDs.contains(listing.channelId) { return }
+                if retainsAired, listing.end <= now, listing.end > historyStart { return }
                 outdated.append(listing.id)
             }
             guard !outdated.isEmpty else { return }

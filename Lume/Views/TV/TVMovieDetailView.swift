@@ -297,8 +297,10 @@
 
         private func enrichIfNeeded(freshSibling: Movie?) async {
             guard let tmdbId = movie.titleTMDBId, !movie.hasFreshTMDBDetails(freshSibling: freshSibling) else { return }
-            let manager = ContentSyncManager(modelContainer: modelContext.container)
-            await manager.enrichMovie(id: movie.id, tmdbId: tmdbId)
+            // On the view's own context, like `MovieDetailView`: replacing the
+            // cast from a background context left this screen holding deleted
+            // `CastMember`s, and the next render trapped reading one.
+            guard await enrichMovieDetails(movie, tmdbId: tmdbId, context: modelContext) else { return }
             refreshToken = UUID()
         }
 

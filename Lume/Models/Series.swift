@@ -229,16 +229,29 @@ extension Series {
     /// and are never swept by playlist sync, so a cached season would otherwise
     /// stick forever — an episode the provider added shows up on whichever
     /// device happened to open the series afterwards and stays missing on the
-    /// others. Sync is what reopens the question: a `lastModified` the provider
-    /// bumped is the exact signal, and a playlist that has synced since the
-    /// fetch covers portals that don't maintain the field.
+    /// others.
     ///
-    /// - Parameter lastSyncedAt: the owning playlist's `lastSyncDate`, stamped
-    ///   only when a sync finishes successfully.
-    func episodesAreStale(lastSyncedAt: Date?) -> Bool {
+    /// The list is only trusted for `episodeCacheLifetime`, so opening a series
+    /// shows what the provider lists now; the lifetime just keeps going back and
+    /// forth between a series and its episodes from asking the provider each
+    /// time. Inside it, sync can still reopen the question: a `lastModified`
+    /// the provider bumped, or a playlist that has synced since the fetch.
+    ///
+    /// - Parameters:
+    ///   - lastSyncedAt: the owning playlist's `lastSyncDate`, stamped only
+    ///     when a sync finishes successfully.
+    ///   - now: the current time.
+    func episodesAreStale(lastSyncedAt: Date?, now: Date = Date()) -> Bool {
         guard let episodesFetchedAt else { return true }
+        // A stamp from the future (clock set back) must not pin the cache.
+        let age = now.timeIntervalSince(episodesFetchedAt)
+        if age < 0 || age >= Self.episodeCacheLifetime { return true }
         if !CatalogAddedDate.sameInstant(episodesFetchedLastModified, lastModified) { return true }
         guard let lastSyncedAt else { return false }
         return lastSyncedAt > episodesFetchedAt
     }
+
+    /// How long a fetched episode list is shown without asking the provider
+    /// again.
+    static let episodeCacheLifetime: TimeInterval = 5 * 60
 }

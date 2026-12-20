@@ -24,6 +24,77 @@ nonisolated enum WhatsNewCatalog {
 
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
+            version: AppVersion(3, 6),
+            highlights: [
+                WhatsNewItem(
+                    id: "3.6.guide-history",
+                    symbol: "clock.arrow.circlepath",
+                    title: text("whatsNew.3_6.guideHistory.title", "See More of the Past in the Guide"),
+                    summary: text(
+                        "whatsNew.3_6.guideHistory.summary",
+                        "On channels with catch-up, the TV guide can now reach up to three days back so you can replay what you missed. Find it in Settings › TV Guide."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.6.portrait-player",
+                    symbol: "rectangle.portrait.topthird.inset.filled",
+                    title: text("whatsNew.3_6.portraitPlayer.title", "More Room in Portrait"),
+                    summary: text(
+                        "whatsNew.3_6.portraitPlayer.summary",
+                        "Hold your iPhone or iPad upright and the player sits at the top, with the TV guide or the episodes below. Turn it off in Settings › Player."
+                    ),
+                    platforms: [.iOS]
+                ),
+                WhatsNewItem(
+                    id: "3.6.live-pause",
+                    symbol: "pause.circle",
+                    title: text("whatsNew.3_6.livePause.title", "Pause Live TV"),
+                    summary: text(
+                        "whatsNew.3_6.livePause.summary",
+                        "Pause a live channel and pick up where you left off, rewind a few minutes, or skip ahead until you’re back to live."
+                    ),
+                    platforms: [.iOS, .macOS, .tvOS]
+                )
+            ],
+            notes: [
+                text(
+                    "whatsNew.3_6.customUserAgent.note",
+                    "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
+                ),
+                text(
+                    "whatsNew.3_6.sportsHub.note",
+                    "Darts and EuroLeague basketball are now in the Sports Hub."
+                ),
+                text(
+                    "whatsNew.3_6.bazarr.note",
+                    "If you run Bazarr, Lume can now load subtitles from it, next to OpenSubtitles. Find it in Settings › Player."
+                )
+            ]
+        ),
+        WhatsNewRelease(
+            version: AppVersion(3, 5),
+            highlights: [
+                WhatsNewItem(
+                    id: "3.5.tab-order",
+                    symbol: "arrow.up.arrow.down",
+                    title: text("whatsNew.3_5.tabOrder.title", "Arrange Your Tabs"),
+                    summary: text(
+                        "whatsNew.3_5.tabOrder.summary",
+                        "Put the tabs in the order you like and hide the ones you don’t use, Home included. Find it in Settings › Library."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.5.subtitle-languages",
+                    symbol: "captions.bubble",
+                    title: text("whatsNew.3_5.subtitleLanguages.title", "Subtitles in Your Language"),
+                    summary: text(
+                        "whatsNew.3_5.subtitleLanguages.summary",
+                        "Lume can turn on subtitles in the languages you choose when a stream has them. Find it in Settings › Player."
+                    )
+                )
+            ]
+        ),
+        WhatsNewRelease(
             version: AppVersion(3, 4),
             highlights: [
                 WhatsNewItem(
@@ -33,6 +104,15 @@ nonisolated enum WhatsNewCatalog {
                     summary: text(
                         "whatsNew.3_4.backgroundSync.summary",
                         "Playlists now sync while you keep browsing. New titles show up as they arrive."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.4.stream-details",
+                    symbol: "info.circle",
+                    title: text("whatsNew.3_4.streamDetails.title", "Stream Details at a Glance"),
+                    summary: text(
+                        "whatsNew.3_4.streamDetails.summary",
+                        "The player now shows the picture size, HDR format, audio and bitrate of what you’re watching."
                     )
                 )
             ]

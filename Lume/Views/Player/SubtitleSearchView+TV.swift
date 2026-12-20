@@ -2,7 +2,7 @@
 //  SubtitleSearchView+TV.swift
 //  Lume
 //
-//  The Apple TV layout for the in-player OpenSubtitles browser.
+//  The Apple TV layout for the in-player subtitle browser.
 //
 //  The shared `List` layout is wrong here on two counts: it renders at iOS
 //  metrics (a 13pt release name is unreadable from a sofa) and it lays out
@@ -32,11 +32,13 @@
                 ScrollView {
                     VStack(alignment: .leading, spacing: 34) {
                         header
-                        if !service.isSignedIn {
-                            TVOpenSubtitlesIntegrationView(isCompact: true)
-                        }
                         languageRow
-                        resultsBlock
+                        if bazarr.isConfigured {
+                            bazarrBlock
+                        }
+                        if service.isConfigured {
+                            openSubtitlesBlock
+                        }
                     }
                     .frame(maxWidth: TVSubtitleSearchMetrics.contentWidth, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .center)
@@ -81,54 +83,110 @@
             }
         }
 
-        private var resultsBlock: some View {
+        private var bazarrBlock: some View {
             VStack(alignment: .leading, spacing: 8) {
-                TVSettingsSectionLabel("Results")
+                TVSettingsSectionLabel(verbatim: "Bazarr")
 
-                switch status {
-                case .searching:
-                    HStack(spacing: 16) {
-                        ProgressView()
-                        Text("Searching…")
-                    }
-                    .tvSettingsSecondaryText()
-                case let .failed(message):
-                    Text(verbatim: message)
-                        .font(.system(size: 24))
-                        .foregroundStyle(.red)
-                        .padding(.horizontal, TVSettingsMetrics.rowHPadding)
-                case .unsupported:
-                    Text("Subtitle search is only available for movies and episodes.")
+                TVSubtitleSourceResults(
+                    search: bazarrSearch,
+                    emptyText: "No subtitles in your languages",
+                    isDisabled: downloadingID != nil
+                ) {
+                    pick($0)
+                } row: { subtitle in
+                    TVBazarrResultRow(
+                        subtitle: subtitle,
+                        isDownloading: downloadingID == Self.downloadID(for: subtitle)
+                    )
+                }
+            }
+            // One focus region per source, so moving up or down crosses from
+            // one source to the next instead of skipping sideways through rows.
+            .focusSection()
+        }
+
+        private var openSubtitlesBlock: some View {
+            VStack(alignment: .leading, spacing: 8) {
+                TVSettingsSectionLabel(verbatim: "OpenSubtitles")
+
+                TVSubtitleSourceResults(search: openSubtitles, isDisabled: downloadingID != nil) {
+                    pick($0)
+                } row: { subtitle in
+                    TVSubtitleResultRow(subtitle: subtitle, isDownloading: downloadingID == subtitle.id)
+                }
+
+                if openSubtitles.status == .results, let remaining = service.remainingDownloads {
+                    Text("\(remaining) downloads left today.")
                         .tvSettingsSecondaryText()
-                case .empty:
-                    Text("No subtitles found for this title.")
-                        .tvSettingsSecondaryText()
-                case .results:
-                    LazyVStack(spacing: 8) {
-                        ForEach(results) { subtitle in
-                            Button {
-                                pick(subtitle)
-                            } label: {
-                                TVSubtitleResultRow(
-                                    subtitle: subtitle,
-                                    isDownloading: downloadingID == subtitle.id
-                                )
-                            }
-                            .buttonStyle(TVSettingsRowButtonStyle())
-                            .disabled(downloadingID != nil)
+                        .padding(.top, 4)
+                }
+
+                if !service.isSignedIn {
+                    TVOpenSubtitlesIntegrationView(isCompact: true, showsLabel: false)
+                        .padding(.top, 26)
+                }
+            }
+            .focusSection()
+        }
+    }
+
+    // MARK: - Result list
+
+    /// One source's hits, each a row button that fetches it, or its status row.
+    private struct TVSubtitleSourceResults<Item: Identifiable, Row: View>: View {
+        let search: SubtitleSourceSearch<Item>
+        var emptyText: LocalizedStringResource = "No subtitles found for this title."
+        let isDisabled: Bool
+        let pick: (Item) -> Void
+        @ViewBuilder let row: (Item) -> Row
+
+        var body: some View {
+            if search.status == .results {
+                LazyVStack(spacing: 8) {
+                    ForEach(search.items) { item in
+                        Button {
+                            pick(item)
+                        } label: {
+                            row(item)
                         }
-                    }
-                    // Keeps the result list a single focus region, so moving up
-                    // from it lands on the language row rather than skipping
-                    // sideways through the rows.
-                    .focusSection()
-
-                    if let remaining = service.remainingDownloads {
-                        Text("\(remaining) downloads left today.")
-                            .tvSettingsSecondaryText()
-                            .padding(.top, 4)
+                        .buttonStyle(TVSettingsRowButtonStyle())
+                        .disabled(isDisabled)
                     }
                 }
+            } else {
+                TVSubtitleSearchStatusRow(status: search.status, emptyText: search.emptyMessage ?? emptyText)
+            }
+        }
+    }
+
+    // MARK: - Status row
+
+    /// Every state but a result list, worded the same for both sources.
+    private struct TVSubtitleSearchStatusRow: View {
+        let status: SubtitleSearchStatus
+        let emptyText: LocalizedStringResource
+
+        var body: some View {
+            switch status {
+            case .searching:
+                HStack(spacing: 16) {
+                    ProgressView()
+                    Text("Searching…")
+                }
+                .tvSettingsSecondaryText()
+            case let .failed(message):
+                Text(verbatim: message)
+                    .font(.system(size: 24))
+                    .foregroundStyle(.red)
+                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+            case .unsupported:
+                Text("Subtitle search is only available for movies and episodes.")
+                    .tvSettingsSecondaryText()
+            case .empty:
+                Text(emptyText)
+                    .tvSettingsSecondaryText()
+            case .results:
+                EmptyView()
             }
         }
     }
@@ -174,6 +232,34 @@
                         .font(.system(size: 20))
                         .opacity(0.5)
                         .layoutPriority(1)
+                }
+            }
+        }
+    }
+
+    /// A file from the viewer's own Bazarr library: the language and its
+    /// hearing-impaired / forced marks, with the same focus-following opacity
+    /// as `TVSubtitleResultRow`.
+    private struct TVBazarrResultRow: View {
+        let subtitle: BazarrSubtitle
+        let isDownloading: Bool
+
+        var body: some View {
+            HStack(spacing: 20) {
+                HStack(spacing: 12) {
+                    Text(verbatim: subtitle.languageName)
+                        .font(.system(size: 28, weight: .semibold))
+                    ForEach(subtitle.badges) { badge in
+                        Image(systemName: badge.systemImage)
+                            .font(.system(size: 20))
+                            .opacity(0.6)
+                    }
+                }
+
+                Spacer(minLength: 16)
+
+                if isDownloading {
+                    ProgressView()
                 }
             }
         }

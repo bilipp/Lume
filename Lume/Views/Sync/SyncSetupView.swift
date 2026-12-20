@@ -243,8 +243,6 @@ enum SyncSetupText {
                             .foregroundStyle(.secondary)
                     }
                 }
-            } bottomBar: {
-                EmptyView()
             }
             .navigationBarBackButtonHidden(model.isWorking)
         }
@@ -252,7 +250,7 @@ enum SyncSetupText {
 
     // MARK: - Building blocks
 
-    /// A centred, width-capped scrolling page with a pinned bottom bar.
+    /// A centred, width-capped scrolling page, with a pinned bottom bar when it has one.
     private struct SyncSetupPage<Content: View, BottomBar: View>: View {
         @ViewBuilder let content: Content
         @ViewBuilder let bottomBar: BottomBar
@@ -262,6 +260,24 @@ enum SyncSetupText {
         }
 
         var body: some View {
+            // A page without a bar gets no inset at all: on macOS an inset
+            // around `EmptyView` swallows every click on the page (scrolling
+            // still works), which left the Lume Cloud step's cards dead.
+            if BottomBar.self == EmptyView.self {
+                scrollingContent
+            } else {
+                scrollingContent
+                    .safeAreaInset(edge: .bottom) {
+                        bottomBar
+                            .frame(maxWidth: Self.maxWidth)
+                            .padding(.horizontal, 20)
+                            .padding(.bottom, 12)
+                            .frame(maxWidth: .infinity)
+                    }
+            }
+        }
+
+        private var scrollingContent: some View {
             ScrollView {
                 VStack(spacing: 28) {
                     content
@@ -272,13 +288,12 @@ enum SyncSetupText {
                 .frame(maxWidth: .infinity)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .safeAreaInset(edge: .bottom) {
-                bottomBar
-                    .frame(maxWidth: Self.maxWidth)
-                    .padding(.horizontal, 20)
-                    .padding(.bottom, 12)
-                    .frame(maxWidth: .infinity)
-            }
+        }
+    }
+
+    extension SyncSetupPage where BottomBar == EmptyView {
+        init(@ViewBuilder content: () -> Content) {
+            self.init(content: content, bottomBar: { EmptyView() })
         }
     }
 

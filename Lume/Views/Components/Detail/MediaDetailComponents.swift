@@ -417,7 +417,7 @@ enum DetailFormat {
     }
 
     /// A four-digit year pulled from a release date string in any common shape.
-    static func year(from dateString: String?) -> String? {
+    nonisolated static func year(from dateString: String?) -> String? {
         guard let dateString else { return nil }
         if let match = dateString.range(of: #"\d{4}"#, options: .regularExpression) {
             return String(dateString[match])
@@ -428,7 +428,7 @@ enum DetailFormat {
     /// The release year, falling back to a "(2010)" in the provider's name —
     /// until TMDB enrichment runs, Xtream and M3U titles often carry it only
     /// there. A bare number isn't trusted: "Blade Runner 2049" isn't from 2049.
-    static func year(releaseDate: String?, name: String) -> String? {
+    nonisolated static func year(releaseDate: String?, name: String) -> String? {
         if let year = year(from: releaseDate) { return year }
         return name.matches(of: /\(((?:19|20)\d{2})\)/).last.map { String($0.1) }
     }

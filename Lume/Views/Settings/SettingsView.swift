@@ -58,9 +58,6 @@ struct SettingsView: View {
         var showNextEpisodeButton = PlayerSettings.Playback.showNextEpisodeButtonDefault
         @AppStorage(PlayerSettings.Playback.showSkipIntroButtonKey)
         var showSkipIntroButton = PlayerSettings.Playback.showSkipIntroButtonDefault
-        /// Comma-separated preferred languages, empty meaning no preference (see `PreferredLanguageList`).
-        @AppStorage(PlayerSettings.Language.preferredAudioLanguagesKey)
-        var preferredAudioLanguagesRaw = PlayerSettings.Language.preferredAudioLanguagesDefault
         @AppStorage(PlayerSettings.StreamInfo.detailLevelKey)
         var streamInfoDetailLevelRaw = PlayerSettings.StreamInfo.detailLevelDefault.rawValue
         /// Not `private`: read by the SettingsView+Library extension (separate file).
@@ -69,6 +66,8 @@ struct SettingsView: View {
         @AppStorage(LibrarySettings.groupDuplicateTitlesKey)
         var groupDuplicateTitles = LibrarySettings.groupDuplicateTitlesDefault
         @AppStorage(SportsSyncService.tabEnabledKey) var sportsTabEnabled = SportsSyncService.tabEnabledDefault
+        @AppStorage(TabLayoutSettings.orderKey) var tabOrderRaw = ""
+        @AppStorage(TabLayoutSettings.homeEnabledKey) var homeTabEnabled = TabLayoutSettings.homeEnabledDefault
         /// Not `private`: read by the SettingsView+AutoSync extension (separate file).
         @AppStorage(SyncFrequency.storageKey) var syncFrequencyRaw: String = SyncFrequency.defaultValue.rawValue
 
@@ -127,6 +126,9 @@ struct SettingsView: View {
         /// Whether the Player category is drilled into OpenSubtitles in place.
         /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
         @State var showingOpenSubtitles = false
+        /// Whether the Player category is drilled into Bazarr in place.
+        /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
+        @State var showingBazarr = false
         /// Whether the Player category is drilled into Subtitle Style in place.
         /// Not `private`: set by the SettingsView+TVPlayer extension (separate file).
         @State var showingSubtitleStyle = false
@@ -152,10 +154,6 @@ struct SettingsView: View {
         /// `selectedEngineOptions`). Not `private`: read by the
         /// SettingsView+TVPlayer extension (separate file).
         @State var preferredLanguagePane: PreferredLanguagePane?
-
-        enum PreferredLanguagePane {
-            case list, add
-        }
 
         /// Home layout preferences, shown in the Home category. Not `private`: read
         /// by the SettingsView+TVHome extension (separate file). The iOS/macOS build
@@ -360,6 +358,7 @@ struct SettingsView: View {
             showingCombinedView = false
             showingEngines = false
             showingOpenSubtitles = false
+            showingBazarr = false
             showingSubtitleStyle = false
             showingHue = false
             showingRecordingServer = false
@@ -549,12 +548,14 @@ struct SettingsView: View {
                             ) { presentPaywall($0) }
                         }
                     case .sports:
-                        TVSportsSettingsPane()
+                        TVSportsSettingsPane { presentPaywall($0) }
                     case .player:
                         if showingHue {
                             TVHueSettingsPane { presentPaywall($0) }
                         } else if showingOpenSubtitles {
                             TVOpenSubtitlesIntegrationView()
+                        } else if showingBazarr {
+                            TVBazarrIntegrationView()
                         } else if showingSubtitleStyle {
                             TVSubtitleStyleSettingsView()
                         } else if let selectedEngineOptions {

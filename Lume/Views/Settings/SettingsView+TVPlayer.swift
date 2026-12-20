@@ -73,15 +73,24 @@ import SwiftUI
                 // technical setup touched once.
                 VStack(alignment: .leading, spacing: 8) {
                     TVSettingsSectionLabel("Languages")
-                    tvDrillInRow("Audio Languages", opens: .audioLanguages) { preferredLanguagePane = .list }
+                    tvDrillInRow("Audio Languages", opens: .audioLanguages) { preferredLanguagePane = .list(.audio) }
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     TVSettingsSectionLabel("Subtitles")
                     tvDrillInRow("Subtitle Style", opens: .subtitleStyle) { showingSubtitleStyle = true }
+                    TVAutoSubtitlesRows {
+                        tvDrillInRow("Subtitle Languages", opens: .subtitleLanguages) { preferredLanguagePane = .list(.subtitle) }
+                    }
                     if OpenSubtitlesService.shared.isConfigured {
                         tvDrillInRow(label: Text(verbatim: "OpenSubtitles"), opens: .openSubtitles) { showingOpenSubtitles = true }
                     }
+                    tvDrillInRow(label: Text(verbatim: "Bazarr"), opens: .bazarr) { showingBazarr = true }
+                    Text("Turn on subtitles when a movie, episode or recording has them in one of your subtitle languages.")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                        .padding(.top, 6)
                 }
 
                 // Viewer-facing too, so it belongs up here with Languages
@@ -107,6 +116,8 @@ import SwiftUI
                         .padding(.top, 6)
 
                     TVLiveQualitySwitchRow()
+
+                    TVPauseLiveTVRow()
                 }
 
                 // Its own section rather than a row under Live TV: it governs
@@ -123,6 +134,11 @@ import SwiftUI
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                         .padding(.top, 6)
+
+                    Text("While a live channel is paused or rewound, left and right skip back and forward instead.")
+                        .font(.system(size: 20))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, TVSettingsMetrics.rowHPadding)
                 }
 
                 tvStreamInfoSection
@@ -257,167 +273,16 @@ import SwiftUI
 
         // MARK: - Preferred languages
 
-        /// The stored list, most-preferred first. Empty is the shipped default
-        /// and means "no preference".
-        private var preferredLanguageCodes: [String] {
-            PreferredLanguageList.decode(preferredAudioLanguagesRaw)
-        }
-
-        /// Deferred: the reorder and remove buttons run inside the focus
-        /// engine's animated context, and rewriting the list rebuilds the
-        /// `ForEach` under it. Mutating on the next turn lets the engine finish
-        /// the move it is already animating and keeps focus on the row.
-        private func setPreferredLanguageCodes(_ codes: [String]) {
-            let encoded = PreferredLanguageList.encode(codes)
-            Task { preferredAudioLanguagesRaw = encoded }
-        }
-
-        private func movePreferredLanguage(at index: Int, by offset: Int) {
-            var list = preferredLanguageCodes
-            guard list.move(at: index, by: offset) else { return }
-            setPreferredLanguageCodes(list)
-        }
-
-        private func removePreferredLanguage(at index: Int) {
-            var list = preferredLanguageCodes
-            guard list.indices.contains(index) else { return }
-            list.remove(at: index)
-            setPreferredLanguageCodes(list)
-        }
-
-        /// The drilled-in pane for the language list: the ordered list itself,
+        /// The drilled-in pane for a language list: the ordered list itself,
         /// or the add picker one level deeper.
-        @ViewBuilder
         func tvPreferredLanguageDetail(_ pane: PreferredLanguagePane) -> some View {
-            switch pane {
-            case .list: tvPreferredLanguageOrderDetail()
-            case .add: tvAddPreferredLanguageDetail()
-            }
-        }
-
-        private func tvPreferredLanguageOrderDetail() -> some View {
-            let codes = preferredLanguageCodes
-            return VStack(alignment: .leading, spacing: 28) {
-                Text("Audio Languages")
-                    .font(.system(size: 34, weight: .bold))
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
-
-                VStack(alignment: .leading, spacing: 8) {
-                    TVSettingsSectionLabel("Preferred Order")
-
-                    if codes.isEmpty {
-                        Text("No Preferred Languages")
-                            .tvSettingsSecondaryText()
-                    } else {
-                        VStack(spacing: 2) {
-                            ForEach(Array(codes.enumerated()), id: \.element) { index, code in
-                                tvPreferredLanguageOrderRow(code: code, index: index, count: codes.count)
-                            }
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    Button {
-                        preferredLanguagePane = .add
-                    } label: {
-                        HStack(spacing: 16) {
-                            Text("Add Language")
-                            Spacer(minLength: 0)
-                            Image(systemName: "chevron.forward")
-                                .font(.system(size: 20, weight: .semibold))
-                                .foregroundStyle(.tertiary)
-                        }
-                    }
-                    .buttonStyle(TVSettingsRowButtonStyle())
-                    .focused($drillInFocus, equals: .addLanguage)
-
-                    Text(tvPreferredLanguageFooter)
-                        .font(.system(size: 20))
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, TVSettingsMetrics.rowHPadding)
-                        .padding(.top, 6)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-
-        private var tvPreferredLanguageFooter: LocalizedStringKey {
-            // swiftlint:disable:next line_length
-            "Lume selects the first of these languages the stream offers as an audio track, most preferred at the top. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts."
-        }
-
-        /// One row of the ordered list: the language's name, reorder controls
-        /// and a remove button.
-        private func tvPreferredLanguageOrderRow(
-            code: String,
-            index: Int,
-            count: Int
-        ) -> some View {
-            let name = TrackLanguageMatcher.displayName(for: code)
-            return TVSettingsReorderRow(
-                name: name,
-                index: index,
-                count: count,
-                onMove: { movePreferredLanguage(at: index, by: $0) },
-                onRemove: { removePreferredLanguage(at: index) },
-                leading: {
-                    Text(verbatim: name)
-                        .font(.system(size: TVSettingsMetrics.rowFontSize))
-                }
+            TVPreferredLanguagePane(
+                pane: pane,
+                drillInFocus: $drillInFocus,
+                navigate: { preferredLanguagePane = $0 }
             )
-        }
-
-        /// The add picker: the device's own languages first, then the curated
-        /// shortlist. Deliberately not the full ISO list — several hundred
-        /// focusable rows is a scroll and VoiceOver hazard on tvOS, and this
-        /// pane has no search field.
-        private func tvAddPreferredLanguageDetail() -> some View {
-            let addable = PreferredLanguageCatalog.addable(excluding: preferredLanguageCodes)
-
-            return VStack(alignment: .leading, spacing: 28) {
-                Text("Add Language")
-                    .font(.system(size: 34, weight: .bold))
-                    .padding(.horizontal, TVSettingsMetrics.rowHPadding)
-
-                if !addable.suggested.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        TVSettingsSectionLabel("Suggested")
-                        VStack(spacing: 2) {
-                            ForEach(addable.suggested) { tvAddPreferredLanguageRow($0) }
-                        }
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: 8) {
-                    TVSettingsSectionLabel("Common Languages")
-                    if addable.common.isEmpty {
-                        Text("No Languages Found")
-                            .tvSettingsSecondaryText()
-                    } else {
-                        VStack(spacing: 2) {
-                            ForEach(addable.common) { tvAddPreferredLanguageRow($0) }
-                        }
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-
-        private func tvAddPreferredLanguageRow(_ language: PreferredLanguage) -> some View {
-            Button {
-                setPreferredLanguageCodes(preferredLanguageCodes + [language.code])
-                preferredLanguagePane = .list
-            } label: {
-                HStack(spacing: 16) {
-                    Text(verbatim: language.name)
-                    Spacer(minLength: 16)
-                    Text(verbatim: language.code.uppercased())
-                        .font(.system(size: TVSettingsMetrics.secondaryFontSize).monospaced())
-                        .opacity(0.6)
-                }
-            }
-            .buttonStyle(TVSettingsRowButtonStyle())
+            // Each kind reads its own stored list.
+            .id(pane.kind)
         }
 
         /// Menu's step out of the Player pane's innermost sub-page; see
@@ -430,6 +295,10 @@ import SwiftUI
             if showingOpenSubtitles {
                 showingOpenSubtitles = false
                 return .openSubtitles
+            }
+            if showingBazarr {
+                showingBazarr = false
+                return .bazarr
             }
             if showingSubtitleStyle {
                 showingSubtitleStyle = false
@@ -444,12 +313,12 @@ import SwiftUI
                 return .engines
             }
             switch preferredLanguagePane {
-            case .add:
-                preferredLanguagePane = .list
-                return .addLanguage
-            case .list:
+            case let .add(kind):
+                preferredLanguagePane = .list(kind)
+                return kind.addDrillIn
+            case let .list(kind):
                 preferredLanguagePane = nil
-                return .audioLanguages
+                return kind.listDrillIn
             case nil:
                 return nil
             }
@@ -506,6 +375,28 @@ import SwiftUI
         }
     }
 
+    /// The Turn On Subtitles Automatically toggle and, only while it is on, the
+    /// Subtitle Languages row. Holds its own setting so `SettingsView` stays
+    /// within the line-count cap.
+    private struct TVAutoSubtitlesRows<LanguagesRow: View>: View {
+        @AppStorage(PlayerSettings.Language.autoSelectSubtitlesKey)
+        private var autoSelectSubtitles = PlayerSettings.Language.autoSelectSubtitlesDefault
+
+        private let languagesRow: LanguagesRow
+
+        init(@ViewBuilder languagesRow: () -> LanguagesRow) {
+            self.languagesRow = languagesRow()
+        }
+
+        var body: some View {
+            TVOptionToggleRow(title: "Turn On Subtitles Automatically", isOn: $autoSelectSubtitles)
+
+            if autoSelectSubtitles {
+                languagesRow
+            }
+        }
+    }
+
     /// The Show Quality Switch toggle, holding its own setting so `SettingsView`
     /// stays within the line-count cap.
     private struct TVLiveQualitySwitchRow: View {
@@ -516,6 +407,32 @@ import SwiftUI
             TVOptionToggleRow(title: "Show Quality Switch", isOn: $liveQualitySwitch)
 
             Text("While watching a live channel, switch to the same channel in another quality, such as HD, FHD or 4K, when your playlist lists it more than once.")
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                .padding(.top, 6)
+        }
+    }
+
+    /// The Pause Live TV length, cycling through
+    /// `PlayerSettings.Timeshift.windowMinutesOptions`. Holds its own setting so
+    /// `SettingsView` stays within the line-count cap.
+    private struct TVPauseLiveTVRow: View {
+        @AppStorage(PlayerSettings.Timeshift.windowMinutesKey)
+        private var windowMinutes = PlayerSettings.Timeshift.windowMinutesDefault
+
+        var body: some View {
+            let options = PlayerSettings.Timeshift.windowMinutesOptions
+            let current = options.contains(windowMinutes) ? windowMinutes : PlayerSettings.Timeshift.windowMinutesDefault
+            TVOptionCycleRow(
+                title: "Pause Live TV",
+                valueLabel: PlayerSettings.Timeshift.displayName(forMinutes: current)
+            ) {
+                let index = options.firstIndex(of: current) ?? 0
+                windowMinutes = options[(index + 1) % options.count]
+            }
+
+            Text("Pause a live channel and rewind it up to this far. Works when the channel plays with AetherEngine, the default player engine.")
                 .font(.system(size: 20))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, TVSettingsMetrics.rowHPadding)

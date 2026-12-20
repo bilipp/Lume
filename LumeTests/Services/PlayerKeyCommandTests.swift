@@ -43,6 +43,24 @@ struct PlayerKeyCommandTests {
         #expect(PlayerKeyCommand(key: "x", modifiers: []) == nil)
     }
 
+    @Test func `l jumps to live`() {
+        #expect(PlayerKeyCommand(key: "l", modifiers: []) == .jumpToLive)
+        #expect(PlayerKeyCommand(key: "L", modifiers: [.capsLock]) == .jumpToLive)
+        #expect(PlayerKeyCommand(key: "l", modifiers: [.command]) == nil)
+        #expect(!PlayerKeyCommand.jumpToLive.repeats)
+    }
+
+    @Test func `live skips and the live jump need a rewind window`() {
+        #expect(PlayerKeyCommand.skipBackward.isAvailable(isLive: false, hasLiveWindow: false))
+        #expect(!PlayerKeyCommand.skipBackward.isAvailable(isLive: true, hasLiveWindow: false))
+        #expect(!PlayerKeyCommand.skipForward.isAvailable(isLive: true, hasLiveWindow: false))
+        #expect(PlayerKeyCommand.skipForward.isAvailable(isLive: true, hasLiveWindow: true))
+        #expect(PlayerKeyCommand.jumpToLive.isAvailable(isLive: true, hasLiveWindow: true))
+        #expect(!PlayerKeyCommand.jumpToLive.isAvailable(isLive: true, hasLiveWindow: false))
+        #expect(!PlayerKeyCommand.jumpToLive.isAvailable(isLive: false, hasLiveWindow: false))
+        #expect(PlayerKeyCommand.togglePlay.isAvailable(isLive: true, hasLiveWindow: false))
+    }
+
     @Test func `only steps repeat while a key is held`() {
         #expect(PlayerKeyCommand.skipForward.repeats)
         #expect(PlayerKeyCommand.volumeDown.repeats)

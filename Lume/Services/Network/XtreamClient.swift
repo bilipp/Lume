@@ -35,6 +35,7 @@ final nonisolated class XtreamClient: Sendable {
 
     let configuration: Configuration
     let session: URLSession
+    private let requestTemplate: CatalogRequestTemplate
 
     /// When the most recent request released the connection, on a monotonic
     /// clock. Read by `ContentSyncManager` to space consecutive bulk requests
@@ -53,6 +54,7 @@ final nonisolated class XtreamClient: Sendable {
     nonisolated init(configuration: Configuration, urlSession: URLSession? = nil) {
         self.configuration = configuration
         session = urlSession ?? Self.session(timeout: configuration.timeout)
+        requestTemplate = CatalogRequestTemplate(session: session)
     }
 
     /// Convenience initializer for backward compatibility
@@ -160,18 +162,19 @@ final nonisolated class XtreamClient: Sendable {
     ///   (`getInfo`) leaves it `false` so wrong credentials fail fast.
     private func request<T: Decodable & Sendable>(
         _ url: URL,
+        userAgent: String?,
         action: String,
         retryAuthFailure: Bool = true,
         phases: RequestPhases? = nil
     ) async throws -> T {
         try await withRetries(action: action, retryAuthFailure: retryAuthFailure) {
-            let (data, response) = try await fetchValidated(url, action: action, phases: phases)
+            let (data, response) = try await fetchValidated(url, userAgent: userAgent, action: action, phases: phases)
             return try await decodeResponse(T.self, data: data, response: response, action: action, phases: phases)
         }
     }
 
     /// Runs `attempt` with retry-and-backoff for transient failures; see
-    /// `request(_:action:retryAuthFailure:phases:)` for the parameters.
+    /// `request(_:userAgent:action:retryAuthFailure:phases:)` for the parameters.
     func withRetries<R>(
         action: String,
         retryAuthFailure: Bool = true,
@@ -210,12 +213,12 @@ final nonisolated class XtreamClient: Sendable {
     /// Downloads `url` and checks the HTTP status. Network-level failures are
     /// wrapped into `XtreamError.networkError` so callers see a consistent
     /// error type.
-    func fetchValidated(_ url: URL, action: String, phases: RequestPhases?) async throws -> (Data, URLResponse) {
+    func fetchValidated(_ url: URL, userAgent: String?, action: String, phases: RequestPhases?) async throws -> (Data, URLResponse) {
         let data: Data
         let response: URLResponse
         let fetchInterval = phases.map { Perf.begin($0.fetch) }
         do {
-            (data, response) = try await session.data(from: url)
+            (data, response) = try await session.data(for: requestTemplate.request(url, userAgent: userAgent))
         } catch {
             if let fetchInterval { Perf.end(fetchInterval) }
             stampRequestFinished()
@@ -289,7 +292,7 @@ final nonisolated class XtreamClient: Sendable {
         }
 
         // Login: a 401/403 means bad credentials, so don't retry it.
-        return try await request(url, action: "auth", retryAuthFailure: false)
+        return try await request(url, userAgent: playlist.effectiveUserAgent, action: "auth", retryAuthFailure: false)
     }
 
     /// 2. Get Live Categories
@@ -304,7 +307,7 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamCategory> = try await request(url, action: "get_live_categories")
+        let list: XtreamList<XtreamCategory> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_live_categories")
         return list.items
     }
 
@@ -323,7 +326,8 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamLiveStream> = try await request(url, action: "get_live_streams", phases: RequestPhases(fetch: .xtreamFetchLiveStreams, decode: .xtreamDecodeLiveStreams))
+        let list: XtreamList<XtreamLiveStream> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_live_streams",
+                                                                   phases: RequestPhases(fetch: .xtreamFetchLiveStreams, decode: .xtreamDecodeLiveStreams))
         return list.items
     }
 
@@ -339,7 +343,7 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamCategory> = try await request(url, action: "get_vod_categories")
+        let list: XtreamList<XtreamCategory> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_vod_categories")
         return list.items
     }
 
@@ -358,7 +362,8 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamVODStream> = try await request(url, action: "get_vod_streams", phases: RequestPhases(fetch: .xtreamFetchMovies, decode: .xtreamDecodeMovies))
+        let list: XtreamList<XtreamVODStream> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_vod_streams",
+                                                                  phases: RequestPhases(fetch: .xtreamFetchMovies, decode: .xtreamDecodeMovies))
         return list.items
     }
 
@@ -375,7 +380,7 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        return try await request(url, action: "get_vod_info")
+        return try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_vod_info")
     }
 
     /// 7. Get Series Categories
@@ -390,7 +395,7 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamCategory> = try await request(url, action: "get_series_categories")
+        let list: XtreamList<XtreamCategory> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_series_categories")
         return list.items
     }
 
@@ -409,7 +414,8 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        let list: XtreamList<XtreamSeries> = try await request(url, action: "get_series", phases: RequestPhases(fetch: .xtreamFetchSeries, decode: .xtreamDecodeSeries))
+        let list: XtreamList<XtreamSeries> = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_series",
+                                                               phases: RequestPhases(fetch: .xtreamFetchSeries, decode: .xtreamDecodeSeries))
         return list.items
     }
 
@@ -426,7 +432,7 @@ final nonisolated class XtreamClient: Sendable {
             throw XtreamError.invalidURL
         }
 
-        return try await request(url, action: "get_series_info")
+        return try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_series_info")
     }
 
     /// 10. Get Short EPG
@@ -446,11 +452,11 @@ final nonisolated class XtreamClient: Sendable {
         }
 
         do {
-            let response: ShortEPGResponse = try await request(url, action: "get_short_epg")
+            let response: ShortEPGResponse = try await request(url, userAgent: playlist.effectiveUserAgent, action: "get_short_epg")
             return response.epgListings.items
         } catch {
             // Try array fallback if not wrapped
-            if let arrayResponse: XtreamList<XtreamShortEPG> = try? await request(url, action: "get_short_epg") {
+            if let arrayResponse: XtreamList<XtreamShortEPG> = try? await request(url, userAgent: playlist.effectiveUserAgent, action: "get_short_epg") {
                 return arrayResponse.items
             }
             throw error
@@ -472,7 +478,7 @@ final nonisolated class XtreamClient: Sendable {
         let tempURL: URL
         let response: URLResponse
         do {
-            (tempURL, response) = try await session.download(from: url)
+            (tempURL, response) = try await session.download(for: requestTemplate.request(url, userAgent: playlist.effectiveUserAgent))
         } catch {
             throw XtreamError.networkError(error)
         }
@@ -486,9 +492,7 @@ final nonisolated class XtreamClient: Sendable {
         }
 
         // Move to a stable location before the system cleans it up
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".xmltv")
-        try? FileManager.default.removeItem(at: destination)
+        let destination = SyncTempFiles.makeURL(suffix: ".xmltv")
         try FileManager.default.moveItem(at: tempURL, to: destination)
         return destination
     }

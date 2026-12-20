@@ -188,6 +188,30 @@ nonisolated enum LiveChannelNavigator {
         )
     }
 
+    /// At most `limit` channels of the list `adjacentMedia` surfs, as near
+    /// centred on the playing channel as the list's ends allow. Not wrapped: a
+    /// wrapped window would show the list's last channels above its first.
+    /// `properties` narrows only the fetch of the window's own rows.
+    static func surfWindow(
+        for media: PlayableMedia, limit: Int, sort: ContentSortOption, restriction: ContentRestriction,
+        properties: [PartialKeyPath<LiveStream>] = [], in context: ModelContext
+    ) -> (channels: [LiveStream], playingIndex: Int)? {
+        guard limit > 0, case let .live(id) = media.historyRef else { return nil }
+        var currentDescriptor = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id == id })
+        currentDescriptor.fetchLimit = 1
+        guard let current = try? context.fetch(currentDescriptor).first,
+              let playlist = playlist(for: current, in: context),
+              let located = ring(
+                  around: current, media: media, sort: sort, restriction: restriction, playlist: playlist, in: context
+              ) else { return nil }
+
+        let count = min(limit, located.ring.count)
+        let start = min(max(0, located.index - limit / 2), located.ring.count - count)
+        let rows = located.ring.rows(from: start, count: count, properties: properties, in: context)
+        guard let playingIndex = rows.firstIndex(where: { $0.id == current.id }) else { return nil }
+        return (rows, playingIndex)
+    }
+
     /// The playlists `scope` spans for a channel owned by `owner`: every
     /// Combined member for Favorites and Recently Watched, `owner` alone for a
     /// category or when playback carries no Combined membership.
@@ -384,6 +408,17 @@ nonisolated enum LiveChannelNavigator {
                 try? context.fetch(positionDescriptor(scope, at: index)).first
             case let .page(rows):
                 rows.indices.contains(index) ? rows[index] : nil
+            }
+        }
+
+        func rows(from start: Int, count: Int, properties: [PartialKeyPath<LiveStream>], in context: ModelContext) -> [LiveStream] {
+            switch self {
+            case let .positions(scope, _):
+                var descriptor = positionDescriptor(scope, at: start, count: count)
+                descriptor.propertiesToFetch = properties
+                return (try? context.fetch(descriptor)) ?? []
+            case let .page(rows):
+                return Array(rows[start ..< min(rows.count, start + count)])
             }
         }
 

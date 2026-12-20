@@ -51,6 +51,7 @@ struct PlaylistDetailView: View {
     @State var showIdentityConfirmation = false
     @State var identityError: String?
     @State var identityLoaded = true
+    @State var editUserAgent = ""
     @State var showDeleteConfirmation = false
     @State var showSync = false
     @State var showPaywall = false
@@ -174,6 +175,10 @@ struct PlaylistDetailView: View {
 
                 if playlist.supportsStreamFormatChoice {
                     streamFormatSection
+                }
+
+                if playlist.supportsCustomUserAgent {
+                    userAgentSection
                 }
 
                 syncSection
@@ -481,6 +486,9 @@ extension PlaylistDetailView {
         } else {
             playlist.username = editUsername.trimmingCharacters(in: .whitespacesAndNewlines)
             playlist.password = editPassword
+        }
+        if playlist.supportsCustomUserAgent {
+            playlist.userAgent = Playlist.sanitizedUserAgent(editUserAgent)
         }
         playlist.lastUpdated = Date()
         // Keep the playlist's EPG source in step with its (possibly changed)

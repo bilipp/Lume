@@ -88,12 +88,21 @@ final class PlaybackQoE {
     private var firstFrameAt: Date?
     private var stallBegan: Date?
     private var interval: PerfInterval?
+    /// The viewer paused. Paused time is neither join time nor watch time,
+    /// and nothing that happens while paused is a stall.
+    private var userPauseBegan: Date?
+    private var pausedBeforeFirstFrame: TimeInterval = 0
+    private var pausedSinceFirstFrame: TimeInterval = 0
+    /// The viewer resumed or moved inside the live window: the refill that
+    /// follows is theirs, not a stall, until the engine plays or pauses again.
+    private var awaitsUserRefill = false
 
     /// Internal rather than private so tests can build an instance backed by a
     /// scratch suite. Sharing `UserDefaults.standard` between a test and the
     /// singleton is a known source of cross-test flakiness in this project.
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults = .standard, now: @escaping () -> Date = Date.init) {
         self.defaults = defaults
+        self.now = now
         if let data = defaults.data(forKey: Self.storageKey),
            let decoded = try? JSONDecoder().decode(PlaybackQoESummary.self, from: data)
         {
@@ -104,6 +113,7 @@ final class PlaybackQoE {
     }
 
     private let defaults: UserDefaults
+    private let now: () -> Date
 
     /// While any owner holds a suspension, every session hook below is a no-op.
     /// The summary models one stream at a time — join time, rebuffer ratio,
@@ -154,9 +164,10 @@ final class PlaybackQoE {
         }
         self.engine = engine
         self.isLive = isLive
-        startupBegan = Date()
+        startupBegan = now()
         firstFrameAt = nil
         stallBegan = nil
+        resetUserTransport()
         interval = Perf.begin(.playerStartup)
         mutate(engine) { $0.sessions += 1 }
     }
@@ -165,9 +176,13 @@ final class PlaybackQoE {
     /// join time. Idempotent within a session.
     func noteFirstFrame() {
         guard !isSuspended, let startupBegan, firstFrameAt == nil, let engine else { return }
-        let now = Date()
-        let joinTime = now.timeIntervalSince(startupBegan)
-        firstFrameAt = now
+        let frameTime = now()
+        if userPauseBegan != nil {
+            closeUserPause()
+            userPauseBegan = frameTime
+        }
+        let joinTime = max(0, frameTime.timeIntervalSince(startupBegan) - pausedBeforeFirstFrame)
+        firstFrameAt = frameTime
         if let interval {
             Perf.end(interval)
             self.interval = nil
@@ -187,23 +202,54 @@ final class PlaybackQoE {
     }
 
     /// A mid-stream stall began (startup buffering doesn't count — that's join
-    /// time). No-op before the first frame or while already stalled.
+    /// time). No-op before the first frame, while already stalled, while the
+    /// viewer has paused, or during the refill after their resume or seek.
     func noteStallBegan() {
-        guard !isSuspended, firstFrameAt != nil, stallBegan == nil else { return }
-        stallBegan = Date()
+        guard !isSuspended, firstFrameAt != nil, stallBegan == nil,
+              userPauseBegan == nil, !awaitsUserRefill
+        else { return }
+        stallBegan = now()
         Perf.event(.playerRebuffer)
     }
 
-    /// The stall cleared. Adds its duration to the rebuffer total.
+    /// The stall cleared, or the engine settled into playing or paused. Adds
+    /// any open stall's duration to the rebuffer total.
     func noteStallEnded() {
-        guard !isSuspended, let stallBegan, let engine else { return }
-        let seconds = Date().timeIntervalSince(stallBegan)
-        self.stallBegan = nil
-        mutate(engine) {
-            $0.rebuffers += 1
-            $0.rebufferSeconds += seconds
-        }
+        awaitsUserRefill = false
+        guard !isSuspended, stallBegan != nil else { return }
+        closeStall()
         persist()
+    }
+
+    /// The viewer paused. A stall already under way ends here; the time
+    /// paused counts as neither join time nor watch time.
+    func noteUserPause() {
+        guard !isSuspended, startupBegan != nil, userPauseBegan == nil else { return }
+        if stallBegan != nil {
+            closeStall()
+            persist()
+        }
+        awaitsUserRefill = false
+        userPauseBegan = now()
+    }
+
+    /// The viewer resumed. The refill until the engine plays again is theirs.
+    func noteUserResume() {
+        guard !isSuspended, startupBegan != nil, userPauseBegan != nil else { return }
+        closeUserPause()
+        awaitsUserRefill = true
+    }
+
+    /// The viewer seeked or skipped inside the live window. The refill until
+    /// the engine plays or pauses again is theirs; a stall already under way
+    /// ends here.
+    func noteTimeshiftSeek() {
+        guard !isSuspended, startupBegan != nil else { return }
+        if stallBegan != nil {
+            closeStall()
+            persist()
+        }
+        awaitsUserRefill = true
     }
 
     /// The engine gave up before producing a frame.
@@ -241,20 +287,15 @@ final class PlaybackQoE {
             Perf.end(interval)
             self.interval = nil
         }
-        if let stallBegan {
-            let seconds = Date().timeIntervalSince(stallBegan)
-            mutate(engine) {
-                $0.rebuffers += 1
-                $0.rebufferSeconds += seconds
-            }
-        }
+        closeStall()
+        closeUserPause()
         if let firstFrameAt {
-            let watched = Date().timeIntervalSince(firstFrameAt)
+            let watched = max(0, now().timeIntervalSince(firstFrameAt) - pausedSinceFirstFrame)
             mutate(engine) { $0.watchedSeconds += watched }
         } else if !countingExit {
             mutate(engine) { $0.sessions = max(0, $0.sessions - 1) }
         } else {
-            let waited = Date().timeIntervalSince(startupBegan)
+            let waited = now().timeIntervalSince(startupBegan)
             mutate(engine) { $0.exitsBeforeVideoStart += 1 }
             let name = engine.rawValue
             Logger.performance.log(
@@ -265,7 +306,36 @@ final class PlaybackQoE {
         self.startupBegan = nil
         firstFrameAt = nil
         stallBegan = nil
+        resetUserTransport()
         persist()
+    }
+
+    private func closeStall() {
+        guard let stallBegan, let engine else { return }
+        let seconds = now().timeIntervalSince(stallBegan)
+        self.stallBegan = nil
+        mutate(engine) {
+            $0.rebuffers += 1
+            $0.rebufferSeconds += seconds
+        }
+    }
+
+    private func closeUserPause() {
+        guard let userPauseBegan else { return }
+        let seconds = max(0, now().timeIntervalSince(userPauseBegan))
+        self.userPauseBegan = nil
+        if firstFrameAt == nil {
+            pausedBeforeFirstFrame += seconds
+        } else {
+            pausedSinceFirstFrame += seconds
+        }
+    }
+
+    private func resetUserTransport() {
+        userPauseBegan = nil
+        pausedBeforeFirstFrame = 0
+        pausedSinceFirstFrame = 0
+        awaitsUserRefill = false
     }
 
     // MARK: - Maintenance
@@ -287,7 +357,7 @@ final class PlaybackQoE {
     /// Flushed only at boundaries — first frame, stall end, session end — never
     /// on a timer, so playback is never interrupted by our own bookkeeping.
     private func persist() {
-        summary.updatedAt = Date()
+        summary.updatedAt = now()
         guard let data = try? JSONEncoder().encode(summary) else { return }
         defaults.set(data, forKey: Self.storageKey)
     }

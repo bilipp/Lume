@@ -44,6 +44,21 @@ final class SyncSetupUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Sync Your Library"].waitForExistence(timeout: 10))
     }
 
+    /// Every card on the Lume Cloud step must take a click: on macOS an empty
+    /// bottom inset once swallowed them all.
+    func testLumeCloudStepOptionOpensItsFlow() {
+        XCTAssertTrue(option("Lume Cloud").waitForExistence(timeout: 10))
+        option("Lume Cloud").tap()
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(option("Join with a Code").waitForExistence(timeout: 10))
+        option("Join with a Code").tap()
+        // The pairing sheet covers the step; its options are no longer hittable.
+        let covered = NSPredicate(format: "isHittable == false")
+        expectation(for: covered, evaluatedWith: option("Restore from Recovery Key"))
+        waitForExpectations(timeout: 10)
+    }
+
     func testContinuingWithICloudOpensTheApp() {
         XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
         app.buttons["Continue"].tap()

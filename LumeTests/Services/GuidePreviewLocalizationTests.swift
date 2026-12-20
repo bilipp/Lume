@@ -21,8 +21,10 @@ struct GuidePreviewLocalizationTests {
         "Large",
         "Small",
         "Info Only",
-        "Small and Large play the focused channel muted and use a provider connection while you browse. Info Only shows it without video; Off gives the Guide the full height.",
-        "Preview the focused channel, muted, right in the TV Guide."
+        "Preview Sound",
+        "Small and Large play the focused channel, muted unless Preview Sound is on, and use a provider connection while you browse. "
+            + "Info Only shows it without video; Off gives the Guide the full height.",
+        "Preview the focused channel right in the TV Guide."
     ]
 
     /// Existing keys the preview pane, the retry-less tile and the row reuse.
@@ -40,7 +42,7 @@ struct GuidePreviewLocalizationTests {
 
     @Test func `the premium entry uses the catalogued keys`() {
         #expect(PremiumFeature.guidePreview.title.key == "Guide Preview")
-        #expect(PremiumFeature.guidePreview.subtitle.key == "Preview the focused channel, muted, right in the TV Guide.")
+        #expect(PremiumFeature.guidePreview.subtitle.key == "Preview the focused channel right in the TV Guide.")
     }
 
     @Test func `paywalls outside tvOS never advertise the Guide preview`() {

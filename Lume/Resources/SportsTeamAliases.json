@@ -25,9 +25,9 @@
   "West Ham United": ["West Ham"],
   "Brighton & Hove Albion": ["Brighton"],
   "Nottingham Forest": ["Forest", "Nott'm Forest"],
-  "Real Madrid": ["Madrid Blancos"],
+  "Real Madrid": ["Madrid Blancos", "R. Madrid", "Real Madryt"],
   "Atlético Madrid": ["Atletico", "Atleti", "Atletico Madrid"],
-  "FC Barcelona": ["Barcelona", "Barça", "Barca"],
+  "FC Barcelona": ["Barcelona", "Barça", "Barca", "Barcelone", "Barcellona"],
   "Athletic Club": ["Athletic Bilbao", "Bilbao"],
   "Real Sociedad": ["La Real"],
   "Sevilla FC": ["Sevilla"],
@@ -43,5 +43,13 @@
   "PSV Eindhoven": ["PSV"],
   "Feyenoord": ["Feyenoord Rotterdam"],
   "Celtic": ["Celtic Glasgow"],
-  "Rangers": ["Glasgow Rangers"]
+  "Rangers": ["Glasgow Rangers"],
+  "Anadolu Efes": ["Efes"],
+  "Crvena Zvezda": ["Red Star", "Roter Stern", "Estrella Roja", "Étoile Rouge", "Stella Rossa", "Estrela Vermelha", "Rode Ster", "Kızılyıldız", "Kizilyildiz", "Zvezda"],
+  "Hapoel Tel Aviv": ["Hapoel TLV", "Hapoel IBI"],
+  "Maccabi Tel Aviv": ["Maccabi TLV", "Maccabi Rapyd", "Maccabi Playtika", "Makkabi Tel Aviv"],
+  "Olimpia Milano": ["Milano", "Olimpia Milan", "Olimpia Mailand", "Armani", "EA7"],
+  "Olympiacos": ["Olympiakos", "Olimpiacos", "Olympiacos Piraeus"],
+  "Valencia": ["Valence"],
+  "Virtus Bologna": ["Virtus"]
 }

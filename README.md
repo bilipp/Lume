@@ -130,6 +130,8 @@ adapted per size class
 - Full **program guide** with a scrollable timeline
 - **Custom EPG sources**: add external XMLTV feeds, refresh the guide on its own schedule, and sync manually — managed separately from playlist content
 - **Catchup / time-shift** on both **Xtream Codes** (`tv_archive`) and **M3U/M3U8** playlists — M3U channels are picked up from their `catchup` / `catchup-type` attributes, covering the `flussonic` (and `flussonic-hls` / `fs`), `append`, `default` / `shift` (`catchup-source` template expansion), and `xc` schemes
+- **Pause Live TV** (iOS, iPadOS, macOS, tvOS): pause a live channel and pick up where you left off, rewind up to the last 15, 30, 60 or 120 minutes (off by default; pick a length in Settings › Player), or skip ahead until you're back to live — with the default player engine
+- **Guide history**: choose how far back the guide reaches on channels with catch-up — 12 hours (the default), 1, 2 or 3 days — in Settings › TV Guide; the provider's archive still decides how much of it can actually be replayed
 - **Multi-View**: watch up to four channels at once in a 2 / 3 / 2×2 grid, with the audio on whichever tile you pick. Each tile can come from a different playlist, which helps if your provider allows only one connection per account (two tiles on the same account still need two connections)
 - Channel zapping with recently-watched history
 - **In-player channel browser** on tvOS (left-press overlay with category/channel grid)
@@ -141,8 +143,9 @@ adapted per size class
 
 #### 🏅 Sports Hub
 - Follow your **leagues and teams** and get a Sports tab and Home rail of their fixtures — yesterday's results, today's games, and what's upcoming
-- **150+ competitions** across football (every major European, American, Asian and African league, cups and national teams), the NFL, NBA, MLB and NHL, college sports, rugby union and league, AFL, cricket (IPL, T20 World Cup, Big Bash, County Championship and more), ATP and WTA tennis, lacrosse, Formula 1, IndyCar, NASCAR and the UFC
-- **Live scores, standings, and full game detail** — timeline, team-stat bars, lineups, and F1 sessions with driver/constructor standings — from **ESPN**
+- **150+ competitions** across football (every major European, American, Asian and African league, cups and national teams), the NFL, NBA, MLB and NHL, the EuroLeague, college sports, rugby union and league, AFL, cricket (IPL, T20 World Cup, Big Bash, County Championship and more), ATP and WTA tennis, PDC darts (the TV series, plus every match of the players you follow), lacrosse, Formula 1, IndyCar, NASCAR and the UFC
+- **Live scores, standings, and full game detail** — timeline, team-stat bars, lineups, and F1 sessions with driver/constructor standings — from **ESPN**, the **EuroLeague** and the **PDC** (darts: results, legs per set, player stats and the Order of Merit)
+- Sports data is requested only while a sports view or the Home rail is on screen, or when you ask for it
 - **EPG-based channel matching** resolves each fixture to a channel already in *your* playlists, so one tap starts playback; when several channels carry a match you get a picker, and your pick is remembered
 - Clean, Apple Sports / Strand-style cards tinted with each team's colours
 - Followed teams and leagues **sync across your devices** via iCloud or Lume Cloud, per profile
@@ -179,6 +182,7 @@ adapted per size class
 - **Next Up** overlay with auto-play for series episodes
 - **Skip Intro / Recap** overlay during playback, powered by IntroDB skip windows
 - **OpenSubtitles** search from the player's subtitle menu — find and load an external subtitle track for any movie or episode whose stream ships without one
+- **Bazarr** subtitles — connect your own Bazarr server in Settings › Player and the subtitles it has already downloaded for a movie or episode show up in the same menu, above the OpenSubtitles results
 - **Subtitle styles** — size, font, colour, background box, edge and position, with a live preview in Settings › Player › Subtitle Style (KSPlayer, Lume Engine and AVPlayer; VLCKit follows the size)
 - Optional **Trakt** scrobbling — plus one-tap import of your existing Trakt watched history — and **TMDB** metadata enrichment
 - Optional **Simkl** scrobbling via the OAuth 2.0 device flow, with watched-history import on connect and the manual re-import for later
@@ -299,6 +303,7 @@ Lume follows a clean, layered SwiftUI architecture:
 │    ├─ SimklService        OAuth device flow + scrobbling  │
 │    ├─ MDBListService      OAuth device flow + scrobbling  │
 │    ├─ OpenSubtitlesClient external subtitle search        │
+│    ├─ BazarrClient        self-hosted subtitle library    │
 │    ├─ ContentSyncManager  background catalog indexing     │
 │    └─ ImagePipeline        cached async image loading     │
 ├─────────────────────────────────────────────────────────┤
@@ -314,7 +319,7 @@ Lume follows a clean, layered SwiftUI architecture:
 - **Persistence** — SwiftData (8 model types, local catalog index)
 - **Playback** — VLCKit · KSPlayer (FFmpegKit) · AVPlayer · LumeEngine (FFmpeg 9, beta) · AetherEngine (FFmpeg; iOS, macOS, tvOS)
 - **Networking** — `URLSession` with typed endpoints, retry/backoff, and error classification
-- **Integrations** — TMDB (metadata), MDBList (ratings), Trakt & Simkl (device OAuth + scrobbling), OpenSubtitles (external subtitle tracks)
+- **Integrations** — TMDB (metadata), MDBList (ratings), Trakt & Simkl (device OAuth + scrobbling), OpenSubtitles and Bazarr (external subtitle tracks)
 - **Localization** — 14 languages via String Catalogs (English, German, French, Spanish, Italian, Portuguese, Dutch, Polish, Turkish, Russian, Japanese, Korean, Simplified Chinese, Arabic), with right-to-left layout for Arabic
 
 **Dependencies** (Swift Package Manager)
@@ -325,7 +330,7 @@ Lume follows a clean, layered SwiftUI architecture:
 | [FFmpegKit](https://github.com/kingslay/FFmpegKit.git) | Media decoding backend for KSPlayer |
 | [VLCKit](https://code.videolan.org/videolan/VLCKit) | VLCKit 4 playback engine |
 | [LumeEngine](https://github.com/bilipp/LumeEngine) | Lume's own FFmpeg 9 engine — referenced as a local package, see [Build & run](#build--run) |
-| [AetherEngine](https://github.com/superuser404notfound/AetherEngine) | Opt-in FFmpeg playback engine (LGPL v3 + App Store exception), pinned to 7.59.0 behind the in-repo `LumeAetherBridge` package; brings [FFmpegBuild](https://github.com/superuser404notfound/FFmpegBuild) (FFmpeg, LGPL v2.1, dynamically linked) and [libdovi](https://github.com/quietvoid/dovi_tool) (MIT). Not linked on visionOS |
+| [AetherEngine](https://github.com/superuser404notfound/AetherEngine) | Opt-in FFmpeg playback engine (LGPL v3 + App Store exception), pinned to an exact version behind the in-repo `LumeAetherBridge` package; brings [FFmpegBuild](https://github.com/superuser404notfound/FFmpegBuild) (FFmpeg, LGPL v2.1, dynamically linked) and [libdovi](https://github.com/quietvoid/dovi_tool) (MIT). Not linked on visionOS |
 
 ---
 
@@ -337,7 +342,7 @@ Lume/
 ├── ContentView.swift        Root view / login gate
 ├── Models/                  SwiftData models & sort options
 ├── Services/
-│   ├── Network/             Xtream, M3U, TMDB, MDBList, Trakt, Simkl, OpenSubtitles clients
+│   ├── Network/             Xtream, M3U, TMDB, MDBList, Trakt, Simkl, OpenSubtitles, Bazarr clients
 │   ├── Sync/                Content sync manager & progress
 │   ├── Player/              Playable media, settings, history, NextUp
 │   └── Images/              Image cache & pipeline

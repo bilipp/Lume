@@ -12,7 +12,7 @@ import VLCKit
 
 extension VLCPlayerCoordinator {
     /// Every rebuild path goes through here: a fresh `VLCMedia` invalidates the
-    /// track list, so the preferred-language latch must reset with it.
+    /// track list, so the preferred-language latches must reset with it.
     func installMedia(_ url: URL, isLive: Bool) {
         // The credential-bearing MRL exists only for this call: it is never
         // stored back onto `mediaURL`, so it cannot reach a deep link, a Cast
@@ -30,6 +30,7 @@ extension VLCPlayerCoordinator {
         // viewer's subtitle style it exposes.
         mediaPlayer.currentSubTitleFontScale = Float(SubtitleStyle.current().size.scale)
         didApplyPreferredLanguages = false
+        didApplyPreferredSubtitle = false
     }
 
     private func applyMediaOptions(to media: VLCMedia?, isLive: Bool) {
@@ -40,6 +41,7 @@ extension VLCPlayerCoordinator {
         media.addOption(options.skipFrames ? ":skip-frames=1" : ":skip-frames=0")
         media.addOption(options.dropLateFrames ? ":drop-late-frames=1" : ":drop-late-frames=0")
         if options.httpReconnect { media.addOption(":http-reconnect=1") }
+        if let userAgent { media.addOption(":http-user-agent=\(userAgent)") }
 
         media.addOption(options.deinterlace ? ":deinterlace=1" : ":deinterlace=0")
         if options.deinterlace { media.addOption(":deinterlace-mode=\(options.deinterlaceMode)") }

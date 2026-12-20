@@ -32,8 +32,8 @@ extension FullScreenPlayerView {
               PreviewPlayerHandle.canAdopt(
                   engine: coordinator.engine,
                   hasStarted: handle.hasStarted,
-                  previewMediaID: handle.media?.id,
-                  selectedMediaID: media.id,
+                  preview: handle.media,
+                  selected: media,
                   airPlayActive: airPlayActive
               ),
               let attempt = enginePriority.firstIndex(of: coordinator.engine)

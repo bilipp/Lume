@@ -114,7 +114,8 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
     private weak var playerLayer: AVPlayerLayer?
     private(set) var item: AVPlayerItem?
 
-    private var isLive = false
+    /// Not `private`: read by the AVPlayerCoordinator+Languages extension.
+    private(set) var isLive = false
     private var startTime: TimeInterval = 0
     private var needsResume = false
     private var didSeekResume = false
@@ -217,6 +218,7 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
               item.status != .failed, !didReportFailure,
               media.url == currentMedia.url,
               media.httpHeaders == currentMedia.httpHeaders,
+              media.userAgent == currentMedia.userAgent,
               media.startTime == currentMedia.startTime
         else { return false }
         self.currentMedia = media
@@ -251,11 +253,14 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
         didReportFailure = false
         beginStartupTracking(isLive: media.isLive)
 
-        let asset = if let headers = media.httpHeaders, !headers.isEmpty {
-            AVURLAsset(url: media.url, options: ["AVURLAssetHTTPHeaderFieldsKey": headers])
-        } else {
-            AVURLAsset(url: media.url)
+        var assetOptions: [String: Any] = [:]
+        if let headers = media.httpHeaders, !headers.isEmpty {
+            assetOptions["AVURLAssetHTTPHeaderFieldsKey"] = headers
         }
+        if let userAgent = media.userAgent {
+            assetOptions[AVURLAssetHTTPUserAgentKey] = userAgent
+        }
+        let asset = AVURLAsset(url: media.url, options: assetOptions.isEmpty ? nil : assetOptions)
         let newItem = AVPlayerItem(asset: asset)
         newItem.preferredForwardBufferDuration = media.isLive ? 4 : 8
         newItem.textStyleRules = SubtitleStyle.current().avTextStyleRules

@@ -77,7 +77,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     let mediaPlayer = VLCMediaPlayer()
 
     private weak var hostView: VLCHostView?
-    private var isLive = false
+    private(set) var isLive = false
     private var startTime: TimeInterval = 0
     private var didConfigure = false
 
@@ -96,6 +96,10 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     /// driven from the state change, which fires on every transition. Reset
     /// wherever the media is rebuilt, which hands libvlc fresh tracks.
     var didApplyPreferredLanguages = false
+
+    /// The subtitle-language pass's own latch: text tracks can arrive after
+    /// the audio tracks, so it cannot share `didApplyPreferredLanguages`.
+    var didApplyPreferredSubtitle = false
 
     /// A manual audio / subtitle pick outranks the preference for the rest of
     /// this stream. Kept across a same-URL rebuild (reconnect, Try Again) and
@@ -125,6 +129,8 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     /// Auth headers for the current stream (WebDAV only). VLCKit has no header
     /// API, so `installMedia` folds these into a userinfo MRL at handoff.
     var httpHeaders: [String: String]?
+    /// The playlist's custom User-Agent; nil keeps libVLC's own.
+    var userAgent: String?
     /// Last playback position reported to the UI — a reconnect resumes VOD here
     /// rather than restarting from the top.
     private var lastKnownTime: TimeInterval = 0
@@ -170,6 +176,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
         languageOptions = PlayerLanguageOptions.load()
         mediaURL = media.url
         httpHeaders = media.httpHeaders
+        userAgent = media.userAgent
         retry.reset()
         hasStartedPlayback = false
         didReportFailure = false
@@ -211,6 +218,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
         if media.url != mediaURL { hasManualTrackSelection = false }
         mediaURL = media.url
         httpHeaders = media.httpHeaders
+        userAgent = media.userAgent
         lastKnownTime = 0
         retry.reset()
         hasStartedPlayback = false
@@ -466,6 +474,7 @@ extension VLCPlayerCoordinator: VLCMediaPlayerDelegate {
             pipController?.invalidatePlaybackState()
             refreshVideoInfo()
             applyPreferredLanguagesIfNeeded()
+            applyPreferredSubtitleIfNeeded()
         }
     }
 

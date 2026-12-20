@@ -30,6 +30,9 @@
         /// invalidates only the subtitle leaf, never every overlay observing
         /// this coordinator (see `LumeEngineCoordinator.subtitleCues`).
         let subtitleCues = SubtitleCueModel()
+        /// The live rewind window, on its own observable for the same reason
+        /// as `subtitleCues`; see `AetherEngineCoordinator+Timeshift`.
+        let timeshiftState = LiveTimeshiftState()
 
         var playbackRate: Float = 1.0 {
             didSet { session?.setRate(playbackRate) }
@@ -98,7 +101,7 @@
         private var loadTask: Task<Void, Never>?
         /// Bumped by every load and teardown, so a late result from a
         /// superseded load is dropped.
-        private var loadGeneration = 0
+        private(set) var loadGeneration = 0
         var startupTask: Task<Void, Never>?
         /// Set once this load has been reported as failed; see `streamFailed`.
         var reportedFailure = false
@@ -120,6 +123,11 @@
         /// waits for the engine to list the stream's tracks, which can come
         /// after `load` returns.
         var hasPendingCarriedSubtitle = false
+        /// The language preferences read for the current load.
+        private(set) var languageOptions = PlayerLanguageOptions(preferredAudioLanguages: [])
+        /// This load's forced-subtitle check is still to run; see
+        /// `AetherEngineCoordinator+ForcedSubtitles`.
+        var awaitsForcedSubtitleCheck = false
         /// The sidecar subtitle file loaded from the OpenSubtitles search. A
         /// load forgets runtime tracks, so it is listed again after each one.
         private var externalSubtitle: ExternalSubtitle?
@@ -133,6 +141,9 @@
         /// the app. A pause on live TV nobody asked for is the engine running
         /// out of buffer; see `AetherEngineCoordinator+LiveRecovery`.
         var isPauseRequested = false
+        /// A seek, skip or background video rebuild is under way: the refill
+        /// it causes is the viewer's, not a stall.
+        var isWindowSeekPending = false
         /// The phase last reported by the engine.
         var lastPhase: LumeAetherPhase = .idle
         /// Re-asserts play on a live channel the engine paused by itself.
@@ -145,6 +156,9 @@
         /// watching whether the picture recovers.
         var liveSourceRecoveryIsChecking = false
         var liveSourceRecoveryBudget = LiveSourceRecoveryBudget()
+        let timeshiftDiskLease = TimeshiftDiskLeaseRenewer()
+        /// The scene phase the host last reported, for PiP start/stop.
+        var timeshiftScenePhase: ScenePhase = .active
         /// The values registered with the engine's log redaction for the
         /// current load; see `AetherLogSecrets`. Never logged.
         private var registeredLogSecrets: Set<String> = []
@@ -179,6 +193,7 @@
         }
 
         private func start(_ media: PlayableMedia) {
+            let returnsToLive = reloadReturnsToLive(media)
             // The next load replaces the running one in place rather than
             // after a stop: the TV keeps its display mode across a zap (a stop
             // returns it to the menu's mode, and the next channel would re-sync
@@ -191,6 +206,7 @@
             registerLogSecrets(for: media)
             reportedFailure = false
             isPauseRequested = false
+            timeshiftState.post(returnsToLive ? .returnedToLive : nil)
             // After `tearDown` (which ends any previous session) so a reload
             // counts as its own startup attempt rather than extending the last.
             PlaybackQoE.shared.beginStartup(engine: .aetherEngine, isLive: media.isLive)
@@ -203,6 +219,7 @@
                 streamFailed(.unsupported)
                 return
             }
+            languageOptions = PlayerLanguageOptions.load()
             let plan = AetherLoadPlan.make(options: .load(), context: loadContext(for: media))
             applyAudioLevel()
             let waitsForStandardLiveJoin = plan.isLive && plan.liveJoinProfile == .standard
@@ -218,17 +235,9 @@
                 do {
                     try await session.load(request)
                     guard generation == self.loadGeneration else { return }
-                    self.restoreExternalSubtitle(on: session)
-                    if self.playbackRate != 1 {
-                        session.setRate(self.playbackRate)
-                    }
-                    if !self.isEmbedded {
-                        if let pictureInPicture = self.pictureInPicture {
-                            pictureInPicture.refresh()
-                        } else {
-                            self.pictureInPicture = self.makePictureInPicture(for: session)
-                        }
-                    }
+                    self.attachLoadedSession(session)
+                    self.startTimeshiftDiskLease(for: plan, on: session)
+                    self.awaitsForcedSubtitleCheck = true
                     self.publishMedia()
                 } catch is CancellationError {
                     // A newer load or a teardown superseded this one.
@@ -240,12 +249,27 @@
             }
         }
 
+        /// Post-load wiring: subtitle restore, rate and Picture in Picture.
+        private func attachLoadedSession(_ session: LumeAetherSession) {
+            restoreExternalSubtitle(on: session)
+            if playbackRate != 1 {
+                session.setRate(playbackRate)
+            }
+            guard !isEmbedded else { return }
+            if let pictureInPicture {
+                pictureInPicture.refresh()
+            } else {
+                pictureInPicture = makePictureInPicture(for: session)
+            }
+        }
+
         /// Ends the session. The engine stays for the next `configure`, so a
         /// stopped coordinator holds no source connection, audio session or
         /// display criteria.
         func tearDown() {
             pictureInPicture?.stop()
             endLoad(stopsSession: true)
+            timeshiftState.post(nil)
             releaseLogSecrets()
         }
 
@@ -280,6 +304,8 @@
             startupTask = nil
             cancelUnrequestedPauseRecovery()
             cancelLiveSourceRecovery()
+            timeshiftDiskLease.cancel()
+            isWindowSeekPending = false
             lastPhase = .idle
             if stopsSession {
                 session?.stop()
@@ -287,8 +313,10 @@
             isPlaying = false
             isBuffering = false
             hasStartedPlayback = false
+            timeshiftState.update(nil)
             subtitleCues.clear()
             externalSubtitleTrackID = nil
+            awaitsForcedSubtitleCheck = false
         }
 
         // MARK: Transport
@@ -297,21 +325,13 @@
             if isPlaying {
                 isPauseRequested = true
                 cancelUnrequestedPauseRecovery()
+                PlaybackQoE.shared.noteUserPause()
                 session?.pause()
             } else {
                 isPauseRequested = false
+                PlaybackQoE.shared.noteUserResume()
                 session?.play()
             }
-        }
-
-        func skip(by seconds: Double) {
-            guard let session else { return }
-            seek(to: max(0, session.currentTime + seconds))
-        }
-
-        func seek(to seconds: TimeInterval) {
-            let session = session
-            Task { await session?.seek(to: seconds) }
         }
 
         func togglePictureInPicture() {
@@ -331,6 +351,7 @@
             let index = id.flatMap(Int.init)
             isExternalSubtitleSelected = index != nil && index == externalSubtitleTrackID
             hasPendingCarriedSubtitle = false
+            awaitsForcedSubtitleCheck = false
             trackCarry.subtitle = carriedSubtitle(forTrackID: index)
             session?.selectSubtitleTrack(id: index)
             if index == nil {
@@ -362,6 +383,7 @@
                 Logger.player.error("AetherEngine dropped the audio: no pipeline for the source's audio")
                 self?.streamFailed(.unsupported)
             }
+            wireTimeshift(on: session)
             session.onMediaChange = { [weak self] in
                 self?.publishMedia()
             }
@@ -370,23 +392,18 @@
             }
             session.onSubtitleImages = { [weak self] images in
                 self?.subtitleCues.updateBitmaps(images.map {
-                    SubtitleBitmap(id: $0.id, image: $0.image, position: $0.position, canvasSize: $0.canvasSize)
+                    SubtitleBitmap(
+                        id: $0.id,
+                        image: $0.image,
+                        position: $0.position,
+                        canvasSize: $0.canvasSize,
+                        recognizedText: $0.recognizedText,
+                        recognizedTextConfidence: $0.recognizedTextConfidence
+                    )
                 })
             }
             self.session = session
             return session
-        }
-
-        private func loadContext(for media: PlayableMedia) -> AetherLoadContext {
-            AetherLoadContext(
-                isLive: media.isLive,
-                isHLSSource: AetherLoadContext.isHLS(media.url),
-                httpHeaders: media.httpHeaders,
-                preferredAudioLanguages: trackCarry.audioLanguages(
-                    over: PlayerLanguageOptions.load().preferredAudioLanguages
-                ),
-                isEmbedded: isEmbedded
-            )
         }
 
         private func handle(phase: LumeAetherPhase) {
@@ -398,26 +415,30 @@
             switch phase {
             case .playing:
                 cancelUnrequestedPauseRecovery()
+                isWindowSeekPending = false
                 isPlaying = true
                 isBuffering = false
+                PlaybackQoE.shared.noteUserResume()
                 PlaybackQoE.shared.noteStallEnded()
                 if !hasStartedPlayback {
                     hasStartedPlayback = true
                     hasPlayedStream = true
                     startupTask?.cancel()
                     PlaybackQoE.shared.noteFirstFrame()
+                    liveWindowDidChange(session?.liveWindow)
                 }
                 onRecovered?()
             case .paused where isUnrequestedLivePause:
                 recoverUnrequestedPause()
             case .paused, .idle:
+                isWindowSeekPending = false
                 resetTransportFlags()
                 PlaybackQoE.shared.noteStallEnded()
             case .loading, .seeking:
                 isBuffering = true
             case .rebuffering, .stalled:
                 isBuffering = true
-                if hasStartedPlayback {
+                if rebufferCountsAsStall {
                     PlaybackQoE.shared.noteStallBegan()
                 }
             case .ended:
@@ -434,13 +455,13 @@
         }
 
         private func resetTransportFlags() {
-            isPlaying = false
-            isBuffering = false
+            (isPlaying, isBuffering) = (false, false)
         }
 
         func publishMedia() {
             guard let session else { return }
             applyCarriedSubtitle(on: session)
+            applyForcedSubtitle(on: session)
             let audio = session.audioTracks
             reportAudioCodecs(audio)
             preferAudioChannels(of: audio.first { $0.id == session.activeAudioTrackID } ?? audio.first)
@@ -484,6 +505,7 @@
             let controller = AetherPictureInPictureController(session: session)
             controller.onActiveChange = { [weak self] active in
                 self?.isPipActive = active
+                self?.updateTimeshiftSuspension()
             }
             controller.onStop = { [weak self] in
                 self?.onPictureInPictureStop?()
@@ -535,40 +557,6 @@
             guard let session else { return }
             restoreExternalSubtitle(on: session)
             publishMedia()
-        }
-    }
-
-    // MARK: - Load request
-
-    extension LumeAetherLoadRequest {
-        /// The bridge's request for `plan`. A VOD resume starts at the saved
-        /// position; live always joins at the edge.
-        init(plan: AetherLoadPlan, media: PlayableMedia, audioStreamIndex: Int?) {
-            self.init(
-                url: media.url,
-                startPosition: !media.isLive && media.startTime > 1 ? media.startTime : nil,
-                audioStreamIndex: audioStreamIndex.flatMap { Int32(exactly: $0) },
-                httpHeaders: plan.httpHeaders,
-                isLive: plan.isLive,
-                preferredAudioLanguages: audioStreamIndex == nil ? plan.preferredAudioLanguages : [],
-                preferredDecodePath: plan.preferredDecodePath.rawValue,
-                escalatesToSoftwarePath: plan.escalatesToSoftwarePath,
-                deinterlaceMode: plan.deinterlaceMode.rawValue,
-                deinterlaceFieldRate: plan.deinterlaceFieldRate.rawValue,
-                usesFastZapLiveJoin: plan.liveJoinProfile == .fastZap,
-                forwardBufferSegments: plan.forwardBufferSegments,
-                probesize: plan.probesize,
-                maxAnalyzeDuration: plan.maxAnalyzeDuration,
-                nativeRemoteHLS: plan.nativeRemoteHLS,
-                audioBridgeMode: plan.audioBridgeMode.rawValue,
-                dolbyVisionHandling: plan.dolbyVisionHandling.rawValue,
-                upscalesLowResolutionVideo: plan.upscalesLowResolutionVideo,
-                audioDelaySeconds: plan.audioDelaySeconds,
-                prepareNativeSubtitles: plan.prepareNativeSubtitles,
-                maxConcurrentSourceRequests: plan.maxConcurrentSourceRequests,
-                writesDisplayCriteria: plan.writesDisplayCriteria,
-                isSecondaryOutput: plan.sharedOutputRole == .secondary
-            )
         }
     }
 

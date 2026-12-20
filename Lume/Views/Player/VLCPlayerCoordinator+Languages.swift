@@ -2,10 +2,10 @@
 //  VLCPlayerCoordinator+Languages.swift
 //  Lume
 //
-//  The viewer's preferred audio languages, applied to the VLCKit player once
-//  libvlc has parsed the stream's tracks, plus the manual picks that outrank
-//  them. Split out of VLCPlayerCoordinator to keep that file within the
-//  project's size limit.
+//  The viewer's preferred audio and subtitle languages, applied to the VLCKit
+//  player once libvlc has parsed the stream's tracks, plus the manual picks
+//  that outrank them. Split out of VLCPlayerCoordinator to keep that file
+//  within the project's size limit.
 //
 
 import Combine
@@ -79,6 +79,32 @@ extension VLCPlayerCoordinator {
         guard let index = TrackLanguageMatcher.bestMatchIndex(
             in: tracks.map(Self.matcherTrack),
             preferring: audioLanguages
+        ), !tracks[index].isSelectedExclusively else { return }
+        tracks[index].isSelectedExclusively = true
+        objectWillChange.send()
+    }
+
+    /// Turn on the first subtitle track in the viewer's Subtitle Languages.
+    /// Same hook and latch rules as the audio pass, with its own latch. Only
+    /// a language match: `VLCMediaTrack` carries no forced, SDH or commentary
+    /// disposition. VLC has no carried pick, so a hand pick is the only thing
+    /// that outranks it.
+    ///
+    /// Not `private`: called from VLCPlayerCoordinator.swift.
+    func applyPreferredSubtitleIfNeeded() {
+        guard !didApplyPreferredSubtitle, !hasManualTrackSelection else { return }
+        let languages = SubtitleAutoSelect.preferredLanguages(
+            for: languageOptions, isEmbedded: isEmbedded, isLive: isLive
+        )
+        guard !languages.isEmpty else { return }
+
+        let tracks = mediaPlayer.textTracks
+        guard !tracks.isEmpty else { return }
+        didApplyPreferredSubtitle = true
+
+        guard let index = SubtitleAutoSelect.index(
+            in: tracks.map { SubtitleAutoSelect.Candidate(track: Self.matcherTrack($0)) },
+            languages: languages
         ), !tracks[index].isSelectedExclusively else { return }
         tracks[index].isSelectedExclusively = true
         objectWillChange.send()

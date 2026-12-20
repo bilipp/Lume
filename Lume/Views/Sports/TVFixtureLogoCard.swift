@@ -44,21 +44,19 @@
                 if let sessionKind { parts.append(String(localized: sessionKind.displayName)) }
                 parts.append(eventTitle)
             }
-            let score = String(localized: "\(home?.displayScore ?? "0") to \(away?.displayScore ?? "0")")
+            let score = spokenScore
             switch status.state {
             case .scheduled:
-                parts.append(headlineDate.formatted(
-                    date: headlineIsOnAnotherDay || !headlineIsToday ? .abbreviated : .omitted, time: .shortened
-                ))
+                parts.append(spokenKickoff(showsDate: headlineIsOnAnotherDay || !headlineIsToday))
             case .inProgress:
                 parts.append(String(localized: "Live"))
-                if hasTeams, showsScore { parts.append(score) }
+                if hasTeams, showsScore, hasSpokenScore { parts.append(score) }
                 if let line = status.liveDetail(family: periodFamily, hidingScores: !showsScore) { parts.append(line) }
             case .final:
                 parts.append(String(localized: "Final"))
-                if hasTeams, showsScore {
-                    parts.append(score)
-                    if let qualifier = status.localizedEndingQualifier(family: periodFamily) { parts.append(qualifier) }
+                if hasTeams, showsScore, hasSpokenScore { parts.append(score) }
+                if hasTeams, showsScore, let qualifier = status.localizedEndingQualifier(family: periodFamily) {
+                    parts.append(qualifier)
                 }
             case .postponed:
                 parts.append(status.localizedStoppage)
@@ -139,13 +137,14 @@
             .frame(minHeight: 26)
         }
 
-        /// A team's crest; a tennis player's flag with their name under it, since
-        /// two players from one country would otherwise look alike.
+        /// A team's crest; a tennis or darts player's flag (a darts player's
+        /// portrait when known) with their name under it, since two players
+        /// from one country would otherwise look alike.
         @ViewBuilder
         private func side(_ competitor: SportsCompetitor) -> some View {
-            if fixture.hasSetScores {
+            if fixture.isAthleteSport || fixture.hasSetScores {
                 VStack(spacing: 8) {
-                    TeamCrest(team: competitor.team, size: 60)
+                    SportsPlayerPhoto(team: competitor.team, size: 60)
                     Text(verbatim: competitor.team.shortName)
                         .font(.system(size: 20, weight: .semibold))
                         .foregroundStyle(.white)
@@ -169,7 +168,8 @@
                         .monospacedDigit()
                         .foregroundStyle(.white)
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
+                        // "109 – 110" needs about 0.6 of its size in the 120 pt column.
+                        .minimumScaleFactor(0.5)
                 } else {
                     Text("vs")
                         .font(.system(size: 30, weight: .semibold, design: .rounded))

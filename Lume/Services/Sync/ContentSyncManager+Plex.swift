@@ -109,6 +109,11 @@ extension ContentSyncManager {
     /// until the user edits the playlist. That walk is the same order
     /// `PlexAddCheck` uses, including its reason for preferring no token over
     /// a pasted one.
+    ///
+    /// The password field normally holds the token another device resolved
+    /// (`persistPlexToken`), so a plex.tv refusal is not final: the secret is
+    /// then tried as a token. Trying it at plex.tv first keeps an account
+    /// password the user just typed off the media server.
     private func resolvePlexSession(playlist: Playlist, server: URL) async throws -> PlexSession {
         let username = playlist.username.trimmingCharacters(in: .whitespacesAndNewlines)
         let secret = playlist.password.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -122,7 +127,11 @@ extension ContentSyncManager {
             }
         }
         if canSignIn {
-            return try await session(server: server, token: plexClient.signIn(username: username, password: playlist.password))
+            do {
+                return try await session(server: server, token: plexClient.signIn(username: username, password: playlist.password))
+            } catch PlexError.unauthorized {
+                Logger.database.info("Plex sign-in refused; trying the stored secret as a token")
+            }
         }
         do {
             return try await session(server: server, token: nil)
@@ -139,17 +148,20 @@ extension ContentSyncManager {
     /// Stores the resolved token on the playlist so playback and artwork can
     /// authenticate without signing in again. A revoked token is replaced on
     /// the next sync, which signs in whenever the stored one is gone.
+    ///
+    /// The token also goes into `password`: `plexAccessToken` is device-local,
+    /// and a Plex playlist keeps no account password, so the encrypted
+    /// mirrored password is the only way a sibling device gets a credential.
     private func persistPlexToken(_ token: String?, playlistId: UUID) {
         guard let token, !token.isEmpty else { return }
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         guard let playlist = try? context.fetch(
             FetchDescriptor<Playlist>(predicate: #Predicate { $0.id == playlistId })
-        ).first else { return }
-        if playlist.plexAccessToken != token {
-            playlist.plexAccessToken = token
-            try? context.save()
-        }
+        ).first, playlist.plexAccessToken != token || playlist.password != token else { return }
+        playlist.plexAccessToken = token
+        playlist.password = token
+        try? context.save()
     }
 
     // MARK: - Paging

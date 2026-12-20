@@ -88,6 +88,8 @@
         @State var scrubLastDirection: MoveCommandDirection?
         /// Decays `scrubStepLevel` back to zero after a pause in input.
         @State var scrubResetTask: Task<Void, Never>?
+        /// When focus last moved; see `TimeshiftRemoteAction.controlsShownSurfs`.
+        @State var focusChangedAt = Date.distantPast
 
         enum TabKind: Hashable { case episodes, recent, info }
         @State var openTab: TabKind?
@@ -123,7 +125,13 @@
                 // With the controls up, up/down still surf channels — but only
                 // for live TV and while no panel owns vertical navigation.
                 guard media.isLive, openTab == nil,
-                      direction == .up || direction == .down else { return }
+                      let remoteDirection = RemoteDirectionGate.Direction(direction),
+                      TimeshiftRemoteAction.controlsShownSurfs(
+                          remoteDirection,
+                          hasWindow: activeTimeshift != nil,
+                          focusOnScrubber: focus == .scrubber,
+                          focusJustMoved: Date().timeIntervalSince(focusChangedAt) < 0.3
+                      ) else { return }
                 onSwitchChannel(direction)
             }
             // The host bumps `panelCloseToken` on a Menu/back press. Mid-scrub
@@ -143,7 +151,11 @@
                 // play/pause button explicitly once the buttons have mounted.
                 Task { @MainActor in focus = .transport }
             }
+            .onChange(of: activeTimeshift != nil) { _, hasWindow in
+                if !hasWindow { timeshiftWindowDidEnd() }
+            }
             .onChange(of: focus) { old, new in
+                focusChangedAt = Date()
                 // Moving between controls counts as activity — keep them up.
                 onResetHideTimer()
                 // A menu takes focus along; hold the chrome until it comes back.
@@ -233,6 +245,7 @@
                 // are forwarded (projected), not read, so no dependency is added.
                 TVPlayerScrubber(
                     isLive: media.isLive,
+                    timeshift: activeTimeshift,
                     epgNow: epgNow,
                     clock: clock,
                     timeline: media.recordingTimeline,
@@ -296,9 +309,13 @@
 
         private var transportControls: some View {
             let skipInterval = PlayerSkipInterval.stored()
+            let timeshift = activeTimeshift
+            let showsSkip = !media.isLive || timeshift != nil
             return HStack(spacing: 26) {
                 if !media.isLive {
                     leadingTransportButton
+                }
+                if showsSkip {
                     circleButton(systemImage: skipInterval.backwardSymbol, focus: .skipBackward) {
                         coordinator.skip(by: -skipInterval.timeInterval)
                         onResetHideTimer()
@@ -312,11 +329,17 @@
                 .buttonStyle(TVPlayerCircleButtonStyle(diameter: 78, glyphSize: 30))
                 .focused($focus, equals: .transport)
 
-                if !media.isLive {
+                if showsSkip {
                     circleButton(systemImage: skipInterval.forwardSymbol, focus: .skipForward) {
                         coordinator.skip(by: skipInterval.timeInterval)
                         onResetHideTimer()
                     }
+                }
+
+                if let timeshift {
+                    TVJumpToLiveButton(state: timeshift, focus: $focus, action: jumpToLive)
+                }
+                if !media.isLive {
                     trailingTransportButton
                 }
             }
@@ -473,113 +496,6 @@
                 focus: $focus,
                 onClose: closePanel
             )
-        }
-    }
-
-    // MARK: - Scrubber
-
-    /// The progress bar + elapsed / remaining time readout, isolated into its
-    /// own view so the high-frequency playback clock invalidates only this
-    /// leaf — not the whole overlay. See the call site in `titleBlock` for why
-    /// (open-menu flicker on tvOS). Live progress is fixed to the EPG programme
-    /// clock, so it stays a read-only bar; VOD gets the focusable, seekable
-    /// scrubber.
-    private struct TVPlayerScrubber: View {
-        let isLive: Bool
-        let epgNow: EPGListing?
-        /// The high-frequency clock. Held as the `@Observable` object and read
-        /// only here, so ticking it invalidates *only* this leaf view — not the
-        /// overlay or the engine view above it (see the `@Binding`-to-observable
-        /// re-render trap that drove the menu flicker).
-        let clock: PlaybackClock
-        /// A recording still being captured: spans its growing playlist.
-        let timeline: RecordingTimeline?
-        let isScrubbing: Bool
-        let scrubTarget: TimeInterval
-        var focus: FocusState<TVPlayerFocus?>.Binding
-        let onToggleScrub: () -> Void
-
-        var body: some View {
-            if showsScrubber {
-                VStack(spacing: 6) {
-                    progressBar
-
-                    HStack {
-                        Text(leadingTimeLabel)
-                            .foregroundStyle(.white)
-                        Spacer()
-                        Text(trailingTimeLabel)
-                            .foregroundStyle(.white.opacity(0.7))
-                    }
-                    .font(.system(size: 22, weight: .medium).monospacedDigit())
-                    .contentTransition(.numericText())
-                }
-            }
-        }
-
-        @ViewBuilder
-        private var progressBar: some View {
-            if isLive {
-                ProgressView(value: progressFraction)
-                    .progressViewStyle(.linear)
-                    .tint(.white)
-            } else {
-                Button { onToggleScrub() } label: { Color.clear }
-                    .buttonStyle(TVScrubBarStyle(fraction: scrubberFraction, isScrubbing: isScrubbing))
-                    .focused(focus, equals: .scrubber)
-            }
-        }
-
-        private var showsScrubber: Bool {
-            isLive ? epgNow != nil : true
-        }
-
-        private var progressFraction: Double {
-            if isLive, let epgNow {
-                let total = epgNow.end.timeIntervalSince(epgNow.start)
-                guard total > 0 else { return 0 }
-                return min(max(Date().timeIntervalSince(epgNow.start) / total, 0), 1)
-            }
-            let total = max(clock.displayDuration(growing: timeline), 1)
-            return min(max(clock.current / total, 0), 1)
-        }
-
-        /// VOD playhead position for the scrubber bar — the scrub target while
-        /// scrubbing, otherwise live playback time.
-        private var scrubberFraction: Double {
-            let total = max(clock.displayDuration(growing: timeline), 1)
-            let reference = isScrubbing ? scrubTarget : clock.current
-            return min(max(reference / total, 0), 1)
-        }
-
-        private var leadingTimeLabel: String {
-            if isLive, let epgNow {
-                return Self.wallClock(epgNow.start)
-            }
-            return Self.timeString(isScrubbing ? scrubTarget : clock.current)
-        }
-
-        private var trailingTimeLabel: String {
-            if isLive, let epgNow {
-                return Self.wallClock(epgNow.end)
-            }
-            let reference = isScrubbing ? scrubTarget : clock.current
-            return "-" + Self.timeString(max(clock.displayDuration(growing: timeline) - reference, 0))
-        }
-
-        private static func wallClock(_ date: Date) -> String {
-            date.formatted(date: .omitted, time: .shortened)
-        }
-
-        private static func timeString(_ time: TimeInterval) -> String {
-            guard time.isFinite, time >= 0 else { return "0:00" }
-            let total = Int(time)
-            let hours = total / 3600
-            let minutes = (total % 3600) / 60
-            let seconds = total % 60
-            return hours > 0
-                ? String(format: "%d:%02d:%02d", hours, minutes, seconds)
-                : String(format: "%d:%02d", minutes, seconds)
         }
     }
 

@@ -13,8 +13,9 @@ import LumeEngine
 
 extension LumeEngineCoordinator {
     /// Reads back the subtitle a session just opened on, then re-applies the
-    /// carried subtitle pick to it. The engine starts with subtitles off
-    /// unless it turned a forced track on for foreign audio.
+    /// carried subtitle pick to it, or else the viewer's Subtitle Languages.
+    /// The engine starts with subtitles off unless it turned a forced track on
+    /// for foreign audio.
     ///
     /// After `open`, unlike the audio pick: the engine has no subtitle
     /// preference to resolve while it builds the pipeline. Selecting attaches
@@ -26,8 +27,15 @@ extension LumeEngineCoordinator {
         selectedSubtitleID = await session.selectedSubtitleTrackIndex.map { String($0) }
         guard !media.isLive || !info.isSeekable else { return }
         let tracks = info.subtitleTracks.filter { $0.index != TrackInfo.embeddedClosedCaptionsIndex }
+        let resolution = SubtitleAutoSelect.resolution(
+            after: trackCarry.resolveSubtitle(in: tracks.map { .init(track: Self.carryTrack($0), isForced: $0.isForced) }),
+            in: tracks.map { SubtitleAutoSelect.Candidate(track: Self.carryTrack($0), isForced: $0.isForced) },
+            options: languageOptions,
+            isEmbedded: isEmbedded,
+            isLive: media.isLive
+        )
         let index: Int32?
-        switch trackCarry.resolveSubtitle(in: tracks.map { .init(track: Self.carryTrack($0), isForced: $0.isForced) }) {
+        switch resolution {
         case .keep:
             return
         case .off:

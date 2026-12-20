@@ -42,10 +42,13 @@ nonisolated struct DebugLogExporter {
         var sessionStartedAt: Date?
         var launchCount = 0
         var lastUnexpectedEnd: Date?
+        /// Size of the `UserDefaults` domain at launch and its largest key groups.
+        var settingsFootprint: String?
         var isPremium: Bool?
         var cloudSync: [String] = []
         /// `hueLine`, on the platforms that have Hue sync.
         var hue: String?
+        var bazarr: String?
         var settings: [String] = []
         /// Where the user opened diagnostics from ("Add Playlist") and the
         /// error that screen was showing, so the report leads with it.
@@ -170,9 +173,7 @@ nonisolated struct DebugLogExporter {
         if let isPremium = metadata.isPremium {
             lines.append("Lume Pro: \(isPremium ? "yes" : "no")")
         }
-        if let hue = metadata.hue {
-            lines.append(hue)
-        }
+        lines += [metadata.hue, metadata.bazarr].compactMap(\.self)
         if !metadata.locale.isEmpty {
             lines.append("Locale: \(metadata.locale)")
         }
@@ -182,6 +183,9 @@ nonisolated struct DebugLogExporter {
         }
         if let crash = metadata.lastUnexpectedEnd {
             lines.append("Last unexpected end: \(DiagnosticDateFormat.entry.string(from: crash))")
+        }
+        if let settings = metadata.settingsFootprint {
+            lines.append("Settings store: \(settings)")
         }
         return lines
     }
@@ -373,9 +377,11 @@ nonisolated struct DebugLogExporter {
             sessionStartedAt: DiagnosticSession.startedAt,
             launchCount: DiagnosticSession.launchCount,
             lastUnexpectedEnd: DiagnosticSession.lastUnexpectedEnd,
+            settingsFootprint: SettingsFootprint.atLaunch?.summary,
             isPremium: PremiumManager.shared.isPremium,
             cloudSync: cloudSync.map { cloudSyncLines($0.status) } ?? [],
             hue: currentHueLine,
+            bazarr: bazarrLine(configured: BazarrService.shared.isConfigured),
             settings: settingsLines(defaults),
             origin: origin,
             visibleProblem: visibleProblem,
@@ -500,6 +506,15 @@ nonisolated struct DebugLogExporter {
         case .undefined: "—"
         @unknown default: "—"
         }
+    }
+}
+
+// MARK: - Bazarr
+
+nonisolated extension DebugLogExporter {
+    /// Never the server's address, the key or a subtitle path.
+    static func bazarrLine(configured: Bool) -> String {
+        "Bazarr: configured \(configured ? "yes" : "no")"
     }
 }
 

@@ -2,8 +2,8 @@
 //  SettingsView+Language.swift
 //  Lume
 //
-//  The preferred audio language list (iOS, macOS, visionOS), behind Player ›
-//  Audio Languages.
+//  The preferred audio and subtitle language lists (iOS, macOS, visionOS),
+//  behind Player › Audio Languages and Player › Subtitle Languages.
 //
 //  The list ships EMPTY, which means "no preference" and behaves exactly as
 //  Lume did before the setting existed.
@@ -11,17 +11,70 @@
 
 import SwiftUI
 
+/// The ordered language list a preferred-language page edits.
+enum PreferredLanguageKind: Hashable {
+    case audio, subtitle
+
+    var storageKey: String {
+        switch self {
+        case .audio: PlayerSettings.Language.preferredAudioLanguagesKey
+        case .subtitle: PlayerSettings.Language.preferredSubtitleLanguagesKey
+        }
+    }
+
+    var defaultValue: String {
+        switch self {
+        case .audio: PlayerSettings.Language.preferredAudioLanguagesDefault
+        case .subtitle: PlayerSettings.Language.preferredSubtitleLanguagesDefault
+        }
+    }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .audio: "Audio Languages"
+        case .subtitle: "Subtitle Languages"
+        }
+    }
+
+    /// tvOS reorders with buttons, so its wording says where the most
+    /// preferred language sits instead of "Drag to reorder".
+    var footer: LocalizedStringKey {
+        #if os(tvOS)
+            switch self {
+            case .audio:
+                // swiftlint:disable:next line_length
+                "Lume selects the first of these languages the stream offers as an audio track, most preferred at the top. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts."
+            case .subtitle:
+                "Lume turns on subtitles in the first of these languages the stream offers, for movies, episodes and recordings, most preferred at the top. Applied the next time playback starts."
+            }
+        #else
+            switch self {
+            case .audio:
+                // swiftlint:disable:next line_length
+                "Lume selects the first of these languages the stream offers as an audio track. Drag to reorder. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts."
+            case .subtitle:
+                "Lume turns on subtitles in the first of these languages the stream offers, for movies, episodes and recordings. Drag to reorder. Applied the next time playback starts."
+            }
+        #endif
+    }
+}
+
 #if !os(tvOS)
 
     // MARK: - Ordered list
 
-    /// Drag-to-reorder list of preferred audio languages, most-preferred first.
+    /// Drag-to-reorder list of preferred languages, most-preferred first.
     /// Empty is the shipped default and means Lume leaves the stream's own
     /// track selection alone.
     struct PreferredLanguageListView: View {
-        @AppStorage(PlayerSettings.Language.preferredAudioLanguagesKey)
-        private var raw = PlayerSettings.Language.preferredAudioLanguagesDefault
+        @AppStorage private var raw: String
         @State private var isAddingLanguage = false
+        private let kind: PreferredLanguageKind
+
+        init(kind: PreferredLanguageKind) {
+            _raw = AppStorage(wrappedValue: kind.defaultValue, kind.storageKey)
+            self.kind = kind
+        }
 
         private var codes: [String] {
             PreferredLanguageList.decode(raw)
@@ -63,11 +116,10 @@ import SwiftUI
                         .onDelete(perform: delete)
                     }
                 } footer: {
-                    // swiftlint:disable:next line_length
-                    Text("Lume selects the first of these languages the stream offers as an audio track. Drag to reorder. When the audio that plays is in none of them and the stream carries a forced subtitle track, that track is turned on. Applied the next time playback starts.")
+                    Text(kind.footer)
                 }
             }
-            .platformNavigationTitle("Audio Languages")
+            .platformNavigationTitle(kind.title)
             // iOS and visionOS keep rows in edit mode for reordering, so their
             // Add button must stay outside the list. Mac has no edit mode.
             .alwaysReorderable()
@@ -233,7 +285,7 @@ import SwiftUI
 
     #Preview {
         NavigationStack {
-            PreferredLanguageListView()
+            PreferredLanguageListView(kind: .audio)
         }
     }
 

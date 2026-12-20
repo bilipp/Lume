@@ -7,6 +7,7 @@
 //  that view file focused on the SwiftUI body.
 //
 
+import AVFoundation
 import CoreMedia
 import Foundation
 import KSPlayer
@@ -14,7 +15,7 @@ import os
 import SwiftUI
 
 /// `KSOptions` that resolves the viewer's preferred audio language while the
-/// stream is being opened.
+/// stream is being opened, and holds the once-per-stream subtitle pick.
 ///
 /// `wantedAudio(tracks:)` is the only sanctioned pre-selection hook: KSPlayer
 /// consults it inside `MEPlayerItem`'s open, before any decoder exists, so no
@@ -23,9 +24,10 @@ import SwiftUI
 /// documented use-after-free.
 ///
 /// Only audio. KSPlayer declares no wanted-subtitle counterpart and reports no
-/// forced disposition, so subtitle pre-selection and forced-subtitle handling
-/// are not available on this engine. The hook also lives on the FFmpeg engine
-/// alone — `KSAVPlayer` never reads it.
+/// forced disposition, so subtitles are picked once the embedded tracks are
+/// listed (`wantedSubtitle(tracks:)`, a plain language match) and forced
+/// subtitles are not handled on this engine. The audio hook also lives on the
+/// FFmpeg engine alone — `KSAVPlayer` never reads it.
 final nonisolated class LumeKSOptions: KSOptions {
     private let preferredAudioLanguages: [String]
 
@@ -38,6 +40,12 @@ final nonisolated class LumeKSOptions: KSOptions {
     ///
     /// Written from the main actor, read on KSPlayer's open thread.
     private let hasManualAudioSelection = OSAllocatedUnfairLock(initialState: false)
+
+    /// Empty for live channels and embedded loads.
+    private let preferredSubtitleLanguages: [String]
+    /// Set by the first subtitle pick, by hand or from the preference, so
+    /// neither a later listing nor a reconnect re-asserts the preference.
+    private let isSubtitleSelectionSettled = OSAllocatedUnfairLock(initialState: false)
 
     /// Whether this session may switch the TV's display mode when the tvOS
     /// "Match Content" settings are on. KSPlayer sets the frame rate and dynamic
@@ -52,9 +60,14 @@ final nonisolated class LumeKSOptions: KSOptions {
     /// screen adopts an embedded session that has been holding it back.
     @MainActor private var pendingDisplayCriteria: (refreshRate: Float, isDovi: Bool, format: CMFormatDescription?)?
 
-    init(preferredAudioLanguages: [String], matchesDisplayCriteria: Bool) {
-        self.preferredAudioLanguages = preferredAudioLanguages
-        self.matchesDisplayCriteria = OSAllocatedUnfairLock(initialState: matchesDisplayCriteria)
+    init(languageOptions: PlayerLanguageOptions, isEmbedded: Bool, isLive: Bool) {
+        preferredAudioLanguages = languageOptions.preferredAudioLanguages
+        preferredSubtitleLanguages = SubtitleAutoSelect.preferredLanguages(
+            for: languageOptions,
+            isEmbedded: isEmbedded,
+            isLive: isLive
+        )
+        matchesDisplayCriteria = OSAllocatedUnfairLock(initialState: !isEmbedded)
         super.init()
     }
 
@@ -85,6 +98,18 @@ final nonisolated class LumeKSOptions: KSOptions {
         super.playerLayerDeinit()
     }
 
+    /// KSPlayer's own version tallies the interlace detector's per-frame log
+    /// lines in `UInt` counters and subtracts them (`bff - progressive`), which
+    /// traps as soon as a difference goes negative: with Auto Deinterlace on,
+    /// every software-decoded stream crashed within a few frames (3.5.2 on
+    /// Apple TV, "arithmetic overflow" in `KSOptions.filter(log:)`). Its only
+    /// output, `videoInterlacingType`, is read nowhere, so the tally is dropped
+    /// rather than reimplemented. Interlaced streams still get yadif from
+    /// `process(assetTrack:)`, which goes by the container's field order.
+    ///
+    /// Called on FFmpeg's decode thread for every filter log line.
+    override func filter(log _: String) {}
+
     /// Call from every manual audio-track pick, before `select(track:)`.
     func noteManualAudioSelection() {
         hasManualAudioSelection.withLock { $0 = true }
@@ -101,6 +126,36 @@ final nonisolated class LumeKSOptions: KSOptions {
             preferring: preferredAudioLanguages
         )
     }
+
+    /// Call from every manual subtitle pick, Off included.
+    func noteManualSubtitleSelection() {
+        _ = settleSubtitleSelection()
+    }
+
+    /// Whether the once-per-stream pick may still run: a preference to act
+    /// on, and nothing picked yet.
+    var awaitsSubtitlePick: Bool {
+        !preferredSubtitleLanguages.isEmpty && !isSubtitleSelectionSettled.withLock { $0 }
+    }
+
+    /// Settles the subtitle selection and reports whether it already was.
+    private func settleSubtitleSelection() -> Bool {
+        isSubtitleSelectionSettled.withLock { settled in
+            defer { settled = true }
+            return settled
+        }
+    }
+
+    /// The embedded subtitle track to turn on, asked once per stream when the
+    /// tracks are first listed. `nil` leaves the selection alone.
+    func wantedSubtitle(tracks: [TrackLanguageMatcher.Track]) -> Int? {
+        guard !tracks.isEmpty else { return nil }
+        guard !settleSubtitleSelection() else { return nil }
+        return SubtitleAutoSelect.index(
+            in: tracks.map { SubtitleAutoSelect.Candidate(track: $0) },
+            languages: preferredSubtitleLanguages
+        )
+    }
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, *)
@@ -112,6 +167,26 @@ extension KSVideoPlayer.Coordinator {
     func selectAudioTrack(_ track: MediaPlayerTrack) {
         (playerLayer?.options as? LumeKSOptions)?.noteManualAudioSelection()
         playerLayer?.player.select(track: track)
+    }
+
+    /// The one sanctioned way to pick a subtitle by hand, Off included: the
+    /// Subtitle Languages pick must not run after it.
+    func selectSubtitle(_ info: (any SubtitleInfo)?) {
+        (playerLayer?.options as? LumeKSOptions)?.noteManualSubtitleSelection()
+        subtitleModel.selectedSubtitleInfo = info
+    }
+
+    /// Turns on the preferred-language embedded subtitle once its tracks are
+    /// listed. Only `MediaPlayerTrack` infos are the stream's own tracks;
+    /// downloaded and recognizer entries are never picked automatically.
+    func applyPreferredSubtitle() {
+        guard let options = playerLayer?.options as? LumeKSOptions, options.awaitsSubtitlePick else { return }
+        let embedded = subtitleModel.subtitleInfos.filter { $0 is MediaPlayerTrack }
+        let tracks = embedded.map { info in
+            TrackLanguageMatcher.Track(languageTag: (info as? MediaPlayerTrack)?.languageCode, label: info.name)
+        }
+        guard let index = options.wantedSubtitle(tracks: tracks) else { return }
+        subtitleModel.selectedSubtitleInfo = embedded[index]
     }
 }
 
@@ -151,8 +226,9 @@ enum KSPlayerOptionsFactory {
         KSOptions.firstPlayerType = settings.primaryEngine == .ffmpeg ? KSMEPlayer.self : KSAVPlayer.self
 
         let options = LumeKSOptions(
-            preferredAudioLanguages: PlayerLanguageOptions.load().preferredAudioLanguages,
-            matchesDisplayCriteria: !isEmbedded
+            languageOptions: PlayerLanguageOptions.load(),
+            isEmbedded: isEmbedded,
+            isLive: media.isLive
         )
         // Now Playing metadata + remote commands are owned by
         // `NowPlayingService` for all engines; KSPlayer's built-in
@@ -163,13 +239,18 @@ enum KSPlayerOptionsFactory {
         options.isSecondOpen = settings.secondOpen
         options.isAccurateSeek = settings.accurateSeek
         options.isLoopPlay = settings.loopPlay
-        options.autoDeInterlace = settings.autoDeinterlace
+        // Never KSPlayer's own auto de-interlace: all it does is append `idet`
+        // to tally field order (see `LumeKSOptions.filter(log:)`), and with
+        // VideoToolbox frames that filter crashes while the graph is configured
+        // (3.5.0 on Apple TV). Interlaced streams get yadif from
+        // `process(assetTrack:)` regardless of this flag.
+        options.autoDeInterlace = false
         options.autoRotate = settings.autoRotate
         options.videoAdaptable = settings.adaptive
         options.nobuffer = settings.noBuffer
         options.codecLowDelay = settings.codecLowDelay
         options.canStartPictureInPictureAutomaticallyFromInline = !isEmbedded && settings.autoPip
-        options.autoSelectEmbedSubtitle = settings.autoSelectSubtitle
+        options.autoSelectEmbedSubtitle = false
         options.maxBufferDuration = Double(settings.maxBuffer)
         options.preferredForwardBufferDuration = Double(media.isLive ? settings.liveBuffer : settings.vodBuffer)
         // Conditional: `appendHeader` writes both FFmpeg's `headers` format
@@ -177,6 +258,10 @@ enum KSPlayerOptionsFactory {
         // unconditionally would change the open path for every IPTV stream.
         if let headers = media.httpHeaders, !headers.isEmpty {
             options.appendHeader(headers)
+        }
+        if let userAgent = media.userAgent {
+            options.userAgent = userAgent
+            options.avOptions[AVURLAssetHTTPUserAgentKey] = userAgent
         }
         if !media.isLive, media.startTime > 1 {
             options.startPlayTime = media.startTime

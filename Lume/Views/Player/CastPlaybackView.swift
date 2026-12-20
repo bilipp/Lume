@@ -157,7 +157,7 @@
                     )
                 }
                 .clipped()
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }

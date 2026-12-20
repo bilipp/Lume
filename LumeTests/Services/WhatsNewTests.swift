@@ -223,4 +223,16 @@ struct WhatsNewTests {
         }
         #expect(Set(catalog.keys) == Set(chrome + content), "WhatsNew.xcstrings and WhatsNewCatalog list different strings")
     }
+
+    @Test func `the portrait player highlight is iOS only and translated everywhere`() throws {
+        let release = try #require(WhatsNewCatalog.releases.first { $0.version == AppVersion(3, 6) })
+        let item = try #require(release.highlights.first { $0.id == "3.6.portrait-player" })
+        #expect(item.platforms == [.iOS])
+        #expect(!item.isPro)
+        #expect(item.title.key == "whatsNew.3_6.portraitPlayer.title")
+        #expect(item.summary.key == "whatsNew.3_6.portraitPlayer.summary")
+        let catalog = try StringCatalog.table("WhatsNew")
+        expectTranslatedEverywhere("whatsNew.3_6.portraitPlayer.title", in: catalog)
+        expectTranslatedEverywhere("whatsNew.3_6.portraitPlayer.summary", in: catalog)
+    }
 }

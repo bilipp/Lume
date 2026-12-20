@@ -3,7 +3,7 @@ import SwiftData
 
 /// The sync backends a device can reconcile against. Each keeps its own
 /// `CloudSyncShadow` namespace.
-nonisolated enum SyncBackendKind: String {
+nonisolated enum SyncBackendKind: String, CaseIterable {
     case icloud
     case lumecloud
 }

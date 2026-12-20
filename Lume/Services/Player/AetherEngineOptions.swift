@@ -33,6 +33,9 @@ extension PlayerSettings {
         static let audioBridgeModeKey = "player.aether.audioBridgeMode"
         static let dynamicRangeKey = "player.aether.dynamicRange"
         static let upscaleLowResolutionKey = "player.aether.upscaleLowResolution"
+        static let upscaleFullHDKey = "player.aether.upscaleFullHD"
+        static let untaggedVideoColorKey = "player.aether.untaggedVideoColor"
+        static let bitmapSubtitleTextKey = "player.aether.bitmapSubtitleText"
         static let audioDelayKey = "player.aether.audioDelay"
         static let prepareNativeSubtitlesKey = "player.aether.prepareNativeSubtitles"
         static let matchContentKey = "player.aether.matchContent"
@@ -54,6 +57,11 @@ extension PlayerSettings {
         static let audioBridgeModeDefault = AetherAudioBridgeMode.surroundCompat
         static let dynamicRangeDefault = AetherDynamicRangeHandling.automatic
         static let upscaleLowResolutionDefault = false
+        /// Off, like the engine: it moves every 1080p title onto the
+        /// software path.
+        static let upscaleFullHDDefault = false
+        static let untaggedVideoColorDefault = AetherUntaggedVideoColor.standard
+        static let bitmapSubtitleTextDefault = false
         /// Audio presentation offset, in milliseconds; positive plays audio later.
         static let audioDelayDefault = 0
         static let prepareNativeSubtitlesDefault = false
@@ -67,6 +75,7 @@ extension PlayerSettings {
                 deinterlaceFieldRateKey, liveJoinProfileKey, forwardBufferSegmentsKey,
                 probeSizeKey, analyzeDurationKey, nativeRemoteHLSKey,
                 audioBridgeModeKey, dynamicRangeKey, upscaleLowResolutionKey,
+                upscaleFullHDKey, untaggedVideoColorKey, bitmapSubtitleTextKey,
                 audioDelayKey, prepareNativeSubtitlesKey, matchContentKey
             ]
         }
@@ -117,6 +126,23 @@ nonisolated enum AetherDeinterlaceMode: String, AetherChoice {
         switch self {
         case .auto: String(localized: "Automatic")
         case .software: String(localized: "Software")
+        }
+    }
+}
+
+/// `LoadOptions.untaggedVideoColor`: what a 10-bit stream that declares no
+/// primaries, transfer or matrix is shown as. The engine leaves 8-bit, tagged
+/// and Dolby Vision streams alone, so a choice here is safe for every title.
+nonisolated enum AetherUntaggedVideoColor: String, AetherChoice {
+    case standard
+    case hdr10
+    case hlg
+
+    var label: String {
+        switch self {
+        case .standard: String(localized: "Standard")
+        case .hdr10: "HDR10"
+        case .hlg: "HLG"
         }
     }
 }
@@ -277,12 +303,17 @@ nonisolated struct AetherEngineOptions: Equatable {
     var audioBridgeMode: AetherAudioBridgeMode
     var dynamicRange: AetherDynamicRangeHandling
     var upscaleLowResolution: Bool
+    var upscaleFullHD: Bool
+    var untaggedVideoColor: AetherUntaggedVideoColor
     /// Milliseconds.
     var audioDelay: Int
     var prepareNativeSubtitles: Bool
+    var bitmapSubtitleText: Bool
     /// The tvOS-only Match Content toggle: whether the engine writes the
     /// display criteria at all.
     var matchContent: Bool
+    /// Pause Live TV (`PlayerSettings.Timeshift`); nil while Off.
+    var timeshiftWindowSeconds: Double?
 
     static func load(from defaults: UserDefaults = .standard) -> AetherEngineOptions {
         typealias Keys = PlayerSettings.Aether
@@ -299,9 +330,13 @@ nonisolated struct AetherEngineOptions: Equatable {
             audioBridgeMode: AetherAudioBridgeMode(rawValue: defaults.string(forKey: Keys.audioBridgeModeKey) ?? "") ?? Keys.audioBridgeModeDefault,
             dynamicRange: AetherDynamicRangeHandling(rawValue: defaults.string(forKey: Keys.dynamicRangeKey) ?? "") ?? Keys.dynamicRangeDefault,
             upscaleLowResolution: defaults.bool(Keys.upscaleLowResolutionKey, default: Keys.upscaleLowResolutionDefault),
+            upscaleFullHD: defaults.bool(Keys.upscaleFullHDKey, default: Keys.upscaleFullHDDefault),
+            untaggedVideoColor: AetherUntaggedVideoColor(rawValue: defaults.string(forKey: Keys.untaggedVideoColorKey) ?? "") ?? Keys.untaggedVideoColorDefault,
             audioDelay: defaults.integer(Keys.audioDelayKey, default: Keys.audioDelayDefault),
             prepareNativeSubtitles: defaults.bool(Keys.prepareNativeSubtitlesKey, default: Keys.prepareNativeSubtitlesDefault),
-            matchContent: defaults.bool(Keys.matchContentKey, default: Keys.matchContentDefault)
+            bitmapSubtitleText: defaults.bool(Keys.bitmapSubtitleTextKey, default: Keys.bitmapSubtitleTextDefault),
+            matchContent: defaults.bool(Keys.matchContentKey, default: Keys.matchContentDefault),
+            timeshiftWindowSeconds: PlayerSettings.Timeshift.windowSeconds(in: defaults)
         )
     }
 }
@@ -321,8 +356,15 @@ nonisolated struct AetherLoadContext {
     /// only an HLS source may take that route.
     var isHLSSource: Bool
     var httpHeaders: [String: String]?
+    /// The playlist's custom User-Agent. Kept apart from `httpHeaders`, which
+    /// carry credentials (`AetherLogSecrets`); it only joins them in the plan.
+    var userAgent: String?
     /// Normalized preferred audio languages (`PlayerLanguageOptions`).
     var preferredAudioLanguages: [String]
+    /// Normalized Subtitle Languages, already empty with the toggle off, for
+    /// live and embedded loads, and after a carried subtitle pick (the carry
+    /// outranks the preference).
+    var preferredSubtitleLanguages: [String] = []
     /// A Multiview tile or guide preview: secondary output, no display
     /// criteria.
     var isEmbedded: Bool
@@ -339,7 +381,7 @@ nonisolated struct AetherLoadContext {
 /// The values a load hands AetherEngine. Field names follow `LoadOptions`;
 /// enum raw values equal the engine's (`LiveJoinProfile` has none, so the
 /// bridge switches on it). Fields Lume never sets keep the engine default and
-/// are absent here — including `dvrWindowSeconds`, which stays nil (no DVR).
+/// are absent here.
 nonisolated struct AetherLoadPlan: Equatable {
     nonisolated enum OutputRole: String {
         case primary
@@ -349,6 +391,8 @@ nonisolated struct AetherLoadPlan: Equatable {
     var httpHeaders: [String: String]
     var isLive: Bool
     var preferredAudioLanguages: [String]
+    /// Empty for live channels and embedded loads.
+    var preferredSubtitleLanguages: [String]
     var preferredDecodePath: AetherDecodePath
     var escalatesToSoftwarePath: Bool
     var deinterlaceMode: AetherDeinterlaceMode
@@ -361,8 +405,13 @@ nonisolated struct AetherLoadPlan: Equatable {
     var audioBridgeMode: AetherAudioBridgeMode
     var dolbyVisionHandling: AetherDynamicRangeHandling
     var upscalesLowResolutionVideo: Bool
+    var upscalesFullHDVideo: Bool
+    var untaggedVideoColor: AetherUntaggedVideoColor
     var audioDelaySeconds: Double
     var prepareNativeSubtitles: Bool
+    /// Never on a Multiview tile or guide preview: the text recognition
+    /// would run for cues nobody reads.
+    var recognizesBitmapSubtitleText: Bool
     /// 1 for live HLS, else nil (uncapped). The engine's live HLS ingest
     /// fetches four segments in parallel and hands the demuxer a segment
     /// only once it has arrived whole, so on a join the first segment
@@ -373,10 +422,48 @@ nonisolated struct AetherLoadPlan: Equatable {
     /// request too; measured on that provider, movie starts were no
     /// slower (MKV, MP4, AVI).
     var maxConcurrentSourceRequests: Int?
+    /// 1 s for live HLS, else nil (serve as soon as the minimum exists).
+    /// 7.71.0 dropped the fastZap join's startup grace, so a cold origin
+    /// (a channel a restreamer has just started) is served after two
+    /// segments. On a loopback A/B against a just-started 1 s-GOP origin
+    /// that put the first frame 1 s earlier but rebuffered ~2 s in every
+    /// run; 7.59.0 waited one segment longer and never did. The engine ends
+    /// the grace early once the next keyframe cannot arrive inside it, and
+    /// ignores it for `.standard` joins and `nativeRemoteHLS`.
+    var liveStartupGraceSeconds: Double?
+    /// What a movie or episode may keep in `tmp/` beyond the playback
+    /// window, so a backward seek is served from disk. The engine's own
+    /// default is 2 GiB per session, which iOS and tvOS count as the app's
+    /// data, and which stays behind when the system ends a suspended app
+    /// mid-film. nil (the engine's sizing) for a Forward Buffer past
+    /// `sessionCacheForwardBufferCeiling`: the engine stops prefetching at
+    /// this budget, so it would cut the buffer the viewer asked for. The
+    /// engine ignores it for live, which evicts behind its sliding window.
+    var sessionCacheByteBudget: Int?
     /// The engine owns `preferredDisplayCriteria`. Off, the TV stays in the
     /// output format chosen in tvOS Settings.
     var writesDisplayCriteria: Bool
     var sharedOutputRole: OutputRole
+    /// The rewindable span of a full-screen live channel (Pause Live TV);
+    /// nil for VOD, embedded loads, the `nativeRemoteHLS` bypass and with
+    /// the setting Off.
+    var dvrWindowSeconds: Double?
+    /// The disk that span may use; set exactly when `dvrWindowSeconds` is.
+    var liveDVRByteBudget: Int64?
+
+    static let sessionCacheByteBudget = 512 << 20
+    /// Apple TV storage is small and purgeable, so it gets half.
+    static let liveDVRByteBudget: Int64 = {
+        #if os(tvOS)
+            1 << 30
+        #else
+            2 << 30
+        #endif
+    }()
+
+    /// The largest Forward Buffer preset the budget still holds: 40 segments
+    /// of 4K HEVC are about 400 MB.
+    static let sessionCacheForwardBufferCeiling = 40
 
     static func make(options: AetherEngineOptions, context: AetherLoadContext) -> AetherLoadPlan {
         // Aether's own Match Content toggle decides on tvOS (owner decision);
@@ -385,10 +472,14 @@ nonisolated struct AetherLoadPlan: Equatable {
         // the system flag, so the toggle hands the criteria to the host.
         let writesCriteria = !context.isEmbedded
             && (!context.honorsMatchContentToggle || options.matchContent)
+        let nativeRemoteHLS = options.nativeRemoteHLS && context.isLive && context.isHLSSource
+        let dvrWindowSeconds = context.isLive && !context.isEmbedded && !nativeRemoteHLS
+            ? options.timeshiftWindowSeconds : nil
         return AetherLoadPlan(
-            httpHeaders: context.httpHeaders ?? [:],
+            httpHeaders: PlayableMedia.headers(context.httpHeaders, addingUserAgent: context.userAgent) ?? [:],
             isLive: context.isLive,
             preferredAudioLanguages: context.preferredAudioLanguages,
+            preferredSubtitleLanguages: context.preferredSubtitleLanguages,
             preferredDecodePath: options.decodePath,
             escalatesToSoftwarePath: options.escalateToSoftware,
             deinterlaceMode: options.deinterlaceMode,
@@ -397,15 +488,23 @@ nonisolated struct AetherLoadPlan: Equatable {
             forwardBufferSegments: AetherForwardBufferPreset.optionValue(options.forwardBufferSegments),
             probesize: options.probeSize.optionValue(isLive: context.isLive),
             maxAnalyzeDuration: options.analyzeDuration.optionValue(isLive: context.isLive),
-            nativeRemoteHLS: options.nativeRemoteHLS && context.isLive && context.isHLSSource,
+            nativeRemoteHLS: nativeRemoteHLS,
             audioBridgeMode: options.audioBridgeMode,
             dolbyVisionHandling: options.dynamicRange,
             upscalesLowResolutionVideo: options.upscaleLowResolution,
+            upscalesFullHDVideo: options.upscaleFullHD,
+            untaggedVideoColor: options.untaggedVideoColor,
             audioDelaySeconds: Double(options.audioDelay) / 1000,
             prepareNativeSubtitles: options.prepareNativeSubtitles,
+            recognizesBitmapSubtitleText: options.bitmapSubtitleText && !context.isEmbedded,
             maxConcurrentSourceRequests: context.isLive && context.isHLSSource ? 1 : nil,
+            liveStartupGraceSeconds: context.isLive && context.isHLSSource ? 1 : nil,
+            sessionCacheByteBudget: options.forwardBufferSegments > sessionCacheForwardBufferCeiling
+                ? nil : sessionCacheByteBudget,
             writesDisplayCriteria: writesCriteria,
-            sharedOutputRole: context.isEmbedded ? .secondary : .primary
+            sharedOutputRole: context.isEmbedded ? .secondary : .primary,
+            dvrWindowSeconds: dvrWindowSeconds,
+            liveDVRByteBudget: dvrWindowSeconds == nil ? nil : liveDVRByteBudget
         )
     }
 }

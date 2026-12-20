@@ -15,6 +15,9 @@ struct EngineSubtitleCueOverlay: View {
     /// nil spreads them over the whole surface.
     var videoSize: CGSize?
     @AppStorage(SubtitleStyle.storageKey) private var style = SubtitleStyle.default
+    /// Always false off iOS. The compact frame's controls bar is much shorter,
+    /// so the cues lift less to clear it.
+    @Environment(\.playerIsCompactFrame) private var isCompactFrame
 
     var body: some View {
         ZStack {
@@ -40,10 +43,10 @@ struct EngineSubtitleCueOverlay: View {
                     .resizable()
                     .frame(width: frame.width, height: frame.height)
                     .position(x: frame.midX, y: frame.midY)
-                    .offset(y: controlsVisible && frame.midY > proxy.size.height / 2 ? -80 : 0)
+                    .offset(y: controlsVisible && frame.midY > proxy.size.height / 2 ? (isCompactFrame ? -48 : -80) : 0)
             }
         }
-        .ignoresSafeArea()
+        .playerSurfaceIgnoresSafeArea()
         .subtitleLift(style.position)
         .allowsHitTesting(false)
     }
@@ -56,10 +59,17 @@ struct EngineSubtitleCueOverlay: View {
                     .multilineTextAlignment(.center)
                     .subtitleStyle(style)
                     .padding(.horizontal)
-                    .padding(.bottom, controlsVisible ? 120 : 40)
+                    .padding(.bottom, bottomPadding)
             }
             .subtitleLift(style.position)
             .allowsHitTesting(false)
         }
+    }
+
+    private var bottomPadding: CGFloat {
+        if isCompactFrame {
+            return controlsVisible ? 64 : 12
+        }
+        return controlsVisible ? 120 : 40
     }
 }

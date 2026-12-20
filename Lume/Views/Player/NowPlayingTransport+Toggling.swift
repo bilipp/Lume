@@ -46,11 +46,18 @@ extension View {
         _ coordinator: some TogglePlaybackControlling,
         advance: ((PlayerMediaSwapper.Step) -> Bool)?
     ) -> some View {
+        nowPlayingTransport(owner: coordinator) { .toggling(coordinator, advance: advance) }
+    }
+
+    func nowPlayingTransport(
+        owner: AnyObject,
+        _ makeTransport: @escaping () -> NowPlayingService.Transport
+    ) -> some View {
         onAppear {
-            NowPlayingService.shared.attachTransport(.toggling(coordinator, advance: advance), owner: coordinator)
+            NowPlayingService.shared.attachTransport(makeTransport(), owner: owner)
         }
         .onDisappear {
-            NowPlayingService.shared.detachTransport(owner: coordinator)
+            NowPlayingService.shared.detachTransport(owner: owner)
         }
     }
 }
@@ -60,4 +67,20 @@ extension VLCPlayerCoordinator: TogglePlaybackControlling {}
 extension LumeEngineCoordinator: TogglePlaybackControlling {}
 #if !os(visionOS)
     extension AetherEngineCoordinator: TogglePlaybackControlling {}
+
+    extension NowPlayingService.Transport {
+        /// The toggling transport plus the live window, so the lock screen
+        /// offers skips while the viewer can rewind.
+        static func aether(
+            _ coordinator: AetherEngineCoordinator,
+            advance: ((PlayerMediaSwapper.Step) -> Bool)?
+        ) -> Self {
+            var transport = toggling(coordinator, advance: advance)
+            transport.hasTimeshiftWindow = { [weak coordinator] in
+                coordinator?.timeshiftWindow?.window != nil
+            }
+            transport.skip = { [weak coordinator] in coordinator?.skip(by: $0) }
+            return transport
+        }
+    }
 #endif

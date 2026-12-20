@@ -33,8 +33,18 @@ struct LumeApp: App {
     #endif
 
     init() {
-        // First, so the launch marker precedes anything the setup below logs.
+        // Before anything adds a key to `UserDefaults`, the session marker
+        // included: on tvOS an oversized domain ends the app at the first one
+        // that does. It logs nothing itself.
+        if !Self.isTestOrPreviewHost {
+            SettingsFootprint.reclaimAtLaunch()
+        }
+        // First to log, so the launch marker precedes anything the setup below logs.
         DiagnosticSession.start()
+        SettingsFootprint.logLaunchState()
+        if CommandLine.arguments.contains("-ui-testing") {
+            UITestLaunchReset.resetDeviceTabLayout()
+        }
         let (catalog, cloud) = Self.makeModelContainers()
         catalogContainer = catalog
         cloudContainer = cloud
@@ -384,20 +394,17 @@ struct LumeApp: App {
                     // calls that can take a stalled minute apiece, and everything
                     // after them waits. Sports is the one launch step whose delay
                     // is visible as an empty Home row, and none of this blocks —
-                    // `configure` warms the store from disk and the two triggers
-                    // hand off to their own utility Tasks.
+                    // `configure` only warms the store from disk. No request is
+                    // sent here: the sports surfaces ask when they appear, and
+                    // `HomeView.warmSports` fills a Home row with no fixtures yet.
                     SportsFollowService.shared.configure(container: cloudSync.mirrorContainer, profileManager: profileManager)
-                    SportsSyncService.shared.configure(followSource: SportsFollowService.shared)
+                    SportsSyncService.shared.configure(
+                        followSource: SportsFollowService.shared,
+                        isEntitled: { SportsEntitlement.allowsRequests }
+                    )
                     RecordingServerConfigService.shared.configure(container: cloudSync.mirrorContainer)
                     cloudSync.addMirrorConsumer(SportsFollowService.shared)
                     cloudSync.addMirrorConsumer(RecordingServerConfigService.shared)
-                    // Re-fetches every followed league whose snapshot is missing
-                    // or stale, so the Home rail has current data on first render
-                    // even after the system purged Caches/. Hits ESPN, not the
-                    // provider host, so it never competes with a playlist sync for
-                    // the account's one connection. `HomeView.warmSports` asks
-                    // again whenever the entitlement or the followed set changes.
-                    SportsSyncService.shared.refreshIfStale()
 
                     // Restore a previously connected Trakt session (refreshing
                     // the token if stale) so watched-sync and the watchlist work
@@ -418,6 +425,7 @@ struct LumeApp: App {
                     // network) so the in-player subtitle search can download
                     // without sending the viewer to Settings first.
                     OpenSubtitlesService.shared.restore()
+                    BazarrService.shared.restore()
 
                     // Lamps a crash left in Hue stream colours. Never under tests
                     // or previews, which must not reach a real bridge.
@@ -429,6 +437,16 @@ struct LumeApp: App {
 
                     // A Mac rarely reaches `.background`, so also trim at launch.
                     ImageDiskCache.shared.trimInBackground()
+
+                    // Playlist and guide downloads a sync left in `tmp/` when
+                    // the process died under it.
+                    Task { await SyncTempFiles.removeAbandoned() }
+
+                    // Segment caches a killed process left in `tmp/`, up to
+                    // 2 GiB each on builds before the budget in `AetherLoadPlan`.
+                    #if !os(visionOS)
+                        Task { await AetherAbandonedCaches.remove() }
+                    #endif
 
                     // Kick off iCloud sync: check account reachability, then run
                     // a first reconcile between the local catalog and the cloud

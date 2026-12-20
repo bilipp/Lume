@@ -36,8 +36,14 @@ public final class LumeAetherSession {
     /// The route serving the session changed, so `pictureInPictureSource`
     /// may name another layer.
     public var onPictureInPictureSourceChange: (() -> Void)?
+    /// The live rewind window, about ten times a second while it moves (a
+    /// paused session keeps falling behind); nil when the session has none.
+    public var onLiveWindow: ((LumeAetherLiveWindow?) -> Void)?
+    /// A resume after a pause longer than the window: the playhead moved
+    /// forward to the oldest point still kept.
+    public var onLiveResumeClamped: ((_ skippedSeconds: Double, _ behindLiveSeconds: Double) -> Void)?
 
-    private let engine: AetherEngine
+    let engine: AetherEngine
     private let playerView: AetherPlayerView
     private var cancellables: Set<AnyCancellable> = []
     private var lastSubtitleText: String?
@@ -46,8 +52,16 @@ public final class LumeAetherSession {
     /// those cues, so a tick inside it skips scanning every cue.
     private var subtitleCueWindow: (span: Range<Double>, cues: ShowingCues)?
     private var isMediaChangePending = false
+    private var isLiveWindowPending = false
+    private var lastLiveWindow: LumeAetherLiveWindow?
+    /// Bumped when the item goes, so a window read queued for it is dropped.
+    private var liveWindowGeneration = 0
+    /// The rewind window and its disk budget the current load asked for;
+    /// set only through `setLoadedDVR(for:)`.
+    var loadedDVR: (windowSeconds: Double, byteBudget: Int64)?
 
     public init() throws {
+        LumeAetherBridge.hasCreatedSession = true
         engine = try AetherEngine()
         #if os(iOS) || os(tvOS)
             engine.ownsVideoNowPlayingSession = false
@@ -69,6 +83,7 @@ public final class LumeAetherSession {
     /// when a newer load or a `stop()` superseded this one, else a
     /// `LumeAetherFailure`.
     public func load(_ request: LumeAetherLoadRequest) async throws {
+        setLoadedDVR(for: request)
         do {
             try await engine.load(
                 url: request.url,
@@ -86,8 +101,10 @@ public final class LumeAetherSession {
     /// Ends the session and releases its shared outputs (audio session,
     /// display criteria). Call it before letting go of the session.
     public func stop() {
+        setLoadedDVR(for: nil)
         engine.stop()
         publishSubtitles(.none)
+        dropLiveWindow()
     }
 
     /// Readies a running session to be replaced by the next `load`, in
@@ -97,6 +114,7 @@ public final class LumeAetherSession {
     public func prepareForReplacement() {
         engine.prepareForItemReplacement()
         publishSubtitles(.none)
+        dropLiveWindow()
     }
 
     // MARK: Transport
@@ -111,6 +129,11 @@ public final class LumeAetherSession {
 
     public func seek(to seconds: Double) async {
         await engine.seek(to: seconds)
+    }
+
+    /// Back to the newest moment of a live session, inside its window or not.
+    public func seekToLiveEdge() async {
+        await engine.seekToLiveEdge()
     }
 
     public func setRate(_ rate: Float) {
@@ -331,9 +354,6 @@ public final class LumeAetherSession {
         .receive(on: DispatchQueue.main)
         .sink { [weak self] in self?.onPictureInPictureSourceChange?() }
         .store(in: &cancellables)
-        engine.liveSourceReset
-            .sink { [weak self] in self?.onLiveSourceReset?() }
-            .store(in: &cancellables)
         engine.$audioDelivery
             .removeDuplicates()
             .filter { $0 == .droppedNoPipeline }
@@ -355,6 +375,67 @@ public final class LumeAetherSession {
         )
         .sink { [weak self] in self?.subtitleCueWindow = nil }
         .store(in: &cancellables)
+        observeLiveWindow()
+    }
+
+    private func observeLiveWindow() {
+        engine.liveSourceReset
+            .sink { [weak self] in self?.onLiveSourceReset?() }
+            .store(in: &cancellables)
+        Publishers.MergeMany(
+            engine.clock.$seekableLiveRange.map { _ in () }.eraseToAnyPublisher(),
+            engine.clock.$liveEdgeTime.map { _ in () }.eraseToAnyPublisher(),
+            engine.clock.$behindLiveSeconds.map { _ in () }.eraseToAnyPublisher(),
+            engine.clock.$isAtLiveEdge.map { _ in () }.eraseToAnyPublisher()
+        )
+        .sink { [weak self] in self?.scheduleLiveWindow() }
+        .store(in: &cancellables)
+        engine.liveResumeClamped
+            .sink { [weak self] clamp in
+                self?.onLiveResumeClamped?(clamp.skippedSeconds, clamp.behindLiveSeconds)
+            }
+            .store(in: &cancellables)
+    }
+
+    /// The engine sets the four window fields one after another on each tick;
+    /// they reach the host as one value, read once all of them have changed.
+    private func scheduleLiveWindow() {
+        guard !isLiveWindowPending else { return }
+        isLiveWindowPending = true
+        let generation = liveWindowGeneration
+        DispatchQueue.main.async { [weak self] in
+            guard let self, generation == liveWindowGeneration else { return }
+            isLiveWindowPending = false
+            publishLiveWindow(currentLiveWindow())
+        }
+    }
+
+    /// The window now; the outgoing item's until the next load starts.
+    public var liveWindow: LumeAetherLiveWindow? {
+        currentLiveWindow()
+    }
+
+    private func currentLiveWindow() -> LumeAetherLiveWindow? {
+        guard engine.isLive, let range = engine.clock.seekableLiveRange else { return nil }
+        return LumeAetherLiveWindow(
+            lowerBound: range.lowerBound,
+            upperBound: range.upperBound,
+            liveEdge: engine.clock.liveEdgeTime,
+            behindLiveSeconds: engine.clock.behindLiveSeconds,
+            isAtLiveEdge: engine.clock.isAtLiveEdge
+        )
+    }
+
+    private func dropLiveWindow() {
+        liveWindowGeneration += 1
+        isLiveWindowPending = false
+        publishLiveWindow(nil)
+    }
+
+    private func publishLiveWindow(_ window: LumeAetherLiveWindow?) {
+        guard window != lastLiveWindow else { return }
+        lastLiveWindow = window
+        onLiveWindow?(window)
     }
 
     /// One load sets several of the observed properties in a row; they reach
@@ -397,7 +478,9 @@ public final class LumeAetherSession {
                         id: cue.id,
                         image: bitmap.cgImage,
                         position: bitmap.position,
-                        canvasSize: bitmap.canvasSize
+                        canvasSize: bitmap.canvasSize,
+                        recognizedText: bitmap.recognizedText?.text,
+                        recognizedTextConfidence: bitmap.recognizedText?.lines.map(\.confidence).min()
                     ))
                 } else if let text = cue.text, !text.isEmpty {
                     lines.append(text)
@@ -423,7 +506,9 @@ public final class LumeAetherSession {
             onSubtitleImages?(cues.images)
         }
     }
+}
 
+extension LumeAetherSession {
     private func failure(message: String) -> LumeAetherFailure {
         LumeAetherFailure(
             kind: engine.errorInfo?.kind.rawValue ?? "",
@@ -432,7 +517,7 @@ public final class LumeAetherSession {
         )
     }
 
-    private func failure(for error: Error) -> LumeAetherFailure {
+    func failure(for error: Error) -> LumeAetherFailure {
         if let info = engine.errorInfo {
             return LumeAetherFailure(kind: info.kind.rawValue, underlyingCode: info.underlyingCode, message: info.message)
         }
@@ -467,14 +552,14 @@ public final class LumeAetherSession {
         )
     }
 
-    /// Fields the request does not carry keep the engine's defaults, and
-    /// `dvrWindowSeconds` stays nil: Lume offers no timeshift on this engine.
+    /// Fields the request does not carry keep the engine's defaults.
     private static func loadOptions(for request: LumeAetherLoadRequest) -> LoadOptions {
         var options = LoadOptions(
             dolbyVisionHandling: DolbyVisionHandling(rawValue: request.dolbyVisionHandling) ?? .automatic,
             upscalesLowResolutionVideo: request.upscalesLowResolutionVideo,
             audioBridgeMode: AudioBridgeMode(rawValue: request.audioBridgeMode) ?? .surroundCompat,
             isLive: request.isLive,
+            dvrWindowSeconds: request.dvrWindowSeconds,
             liveJoinProfile: request.usesFastZapLiveJoin ? .fastZap : .standard,
             nativeRemoteHLS: request.nativeRemoteHLS,
             prepareNativeSubtitles: request.prepareNativeSubtitles,
@@ -490,7 +575,18 @@ public final class LumeAetherSession {
             sharedOutputRole: request.isSecondaryOutput ? .secondary : .primary
         )
         options.httpHeaders = request.httpHeaders
+        options.preferredSubtitleLanguages = request.preferredSubtitleLanguages
         options.maxConcurrentSourceRequests = request.maxConcurrentSourceRequests
+        options.liveStartupGraceSeconds = request.liveStartupGraceSeconds
+        options.sessionCacheByteBudget = request.sessionCacheByteBudget
+        options.liveDVRByteBudget = request.liveDVRByteBudget.map { Int(clamping: $0) }
+        options.upscalesFullHDVideo = request.upscalesFullHDVideo
+        options.untaggedVideoColor = switch request.untaggedVideoColor {
+        case "hdr10": .hdr10
+        case "hlg": .hlg
+        default: .standard
+        }
+        options.recognizesBitmapSubtitleText = request.recognizesBitmapSubtitleText
         // `matchContentEnabled` stays the engine default: it mirrors the
         // system's own Match Content flag, which the engine reads live. What
         // decides whether the TV switches is who owns the criteria.

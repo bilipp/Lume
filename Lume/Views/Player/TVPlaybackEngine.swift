@@ -48,6 +48,20 @@
         func selectAudioTrack(id: String)
         /// `nil` disables subtitles ("Off").
         func selectTextTrack(id: String?)
+
+        /// The live rewind window; nil for an engine that offers none. Only
+        /// leaf views may read its `window`.
+        var timeshiftWindow: LiveTimeshiftState? { get }
+        /// Back to the live edge; a no-op without a window.
+        func seekToLive()
+    }
+
+    extension TVPlaybackEngine {
+        var timeshiftWindow: LiveTimeshiftState? {
+            nil
+        }
+
+        func seekToLive() {}
     }
 
     // MARK: - AVPlayer conformance

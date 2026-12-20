@@ -281,6 +281,10 @@ enum PlayerSettings {
         /// `PlayerOrientationLock`. Unrelated to `KSPlayer.autoRotateKey`, which
         /// rotates the picture by the stream's rotation metadata.
         static let rotateToLandscapeKey = "player.rotateToLandscape"
+        /// In portrait, pin the video to the top of an iPhone or full-screen
+        /// iPad and fill the space below with the guide, episodes or details.
+        /// Device-local, never synced.
+        static let portraitCompanionKey = "player.portraitCompanion"
         /// Offer the same live channel in its other qualities (HD, FHD, 4K …)
         /// from the player when the playlist lists several. Device-local.
         static let liveQualitySwitchKey = "player.liveQualitySwitch"
@@ -294,12 +298,19 @@ enum PlayerSettings {
         static let showSkipIntroButtonDefault = true
         static let chooseSourceBeforePlayingDefault = true
         static let rotateToLandscapeDefault = false
+        static let portraitCompanionDefault = true
         static let liveQualitySwitchDefault = false
 
         /// Whether the player turns the iPhone to landscape, read off
         /// `UserDefaults` directly for the same reason as `showSkipIntroButton`.
         static var rotateToLandscape: Bool {
             UserDefaults.standard.bool(rotateToLandscapeKey, default: rotateToLandscapeDefault)
+        }
+
+        /// Whether the portrait player shows its pane below the video, read off
+        /// `UserDefaults` directly for the same reason as `showSkipIntroButton`.
+        static var portraitCompanion: Bool {
+            UserDefaults.standard.bool(portraitCompanionKey, default: portraitCompanionDefault)
         }
 
         /// Whether the skip-intro affordance is enabled, read off `UserDefaults`
@@ -378,6 +389,19 @@ enum PlayerSettings {
 
         /// Empty: no preferred language.
         static let preferredAudioLanguagesDefault = ""
+
+        /// Turns on a subtitle track in one of the preferred subtitle
+        /// languages for movies, episodes and recordings. Off: every engine
+        /// keeps its own subtitle choice.
+        static let autoSelectSubtitlesKey = "player.autoSelectSubtitles"
+
+        static let autoSelectSubtitlesDefault = false
+
+        /// Ordered preferred subtitle languages, encoded like the audio list.
+        static let preferredSubtitleLanguagesKey = "player.preferredSubtitleLanguages"
+
+        /// Empty: no preferred language.
+        static let preferredSubtitleLanguagesDefault = ""
     }
 
     /// Legacy top-level key for VLC's deinterlace toggle, kept stable so the
@@ -471,7 +495,6 @@ enum PlayerSettings {
         static let noBufferKey = "player.ks.noBuffer"
         static let codecLowDelayKey = "player.ks.codecLowDelay"
         static let autoPipKey = "player.ks.autoPip"
-        static let autoSelectSubtitleKey = "player.ks.autoSelectSubtitle"
         static let liveBufferKey = "player.ks.liveBuffer"
         static let vodBufferKey = "player.ks.vodBuffer"
         static let maxBufferKey = "player.ks.maxBuffer"
@@ -489,7 +512,6 @@ enum PlayerSettings {
         static let noBufferDefault = false
         static let codecLowDelayDefault = false
         static let autoPipDefault = true
-        static let autoSelectSubtitleDefault = false
         /// Minimum forward buffer for live streams, in seconds.
         static let liveBufferDefault = 4
         /// Minimum forward buffer for on-demand streams, in seconds.
@@ -504,7 +526,7 @@ enum PlayerSettings {
                 hardwareDecodeKey, asyncDecompressionKey, secondOpenKey, accurateSeekKey,
                 loopPlayKey, systemProxyKey, autoDeinterlaceKey, autoRotateKey,
                 adaptiveKey, noBufferKey, codecLowDelayKey, autoPipKey,
-                autoSelectSubtitleKey, liveBufferKey, vodBufferKey, maxBufferKey,
+                liveBufferKey, vodBufferKey, maxBufferKey,
                 primaryEngineKey
             ]
         }

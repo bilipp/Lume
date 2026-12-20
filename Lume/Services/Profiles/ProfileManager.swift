@@ -89,12 +89,16 @@ final class ProfileManager {
         // Only the mirror store posts these — the catalog store is local-only.
         // Cheap (a few rows) and guarded, so the constant import churn doesn't
         // re-render the profile UI.
+        //
+        // No `queue: .main`: Core Data posts this on the store's queue and an
+        // operation-queue observer makes the post wait for main, while main may
+        // be waiting on that store — a deadlock. Hop to main asynchronously.
         remoteChangeObserver = NotificationCenter.default.addObserver(
             forName: .NSPersistentStoreRemoteChange,
             object: nil,
-            queue: .main
+            queue: nil
         ) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refreshProfiles() }
+            Task { @MainActor in self?.refreshProfiles() }
         }
         coordinator.addMirrorConsumer(self)
     }

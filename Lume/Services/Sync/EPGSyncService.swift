@@ -200,6 +200,10 @@ final class EPGSyncService {
         let manager = EPGSyncManager(modelContainer: container)
         let playlists = (try? ModelContext(container).fetch(FetchDescriptor<Playlist>())) ?? []
         let lockedPlaylistIDs = Set(playlists.filter { playlists.isLocked($0) }.map(\.id))
+        let userAgents = Dictionary(
+            playlists.compactMap { playlist in playlist.effectiveUserAgent.map { (playlist.id, $0) } },
+            uniquingKeysWith: { _, last in last }
+        )
         // Background guide refresh: run below the UI so an in-flight sync (which
         // saves into the shared catalog container, churning browse `@Query`s)
         // yields CPU to the main thread instead of competing with it. The
@@ -207,7 +211,7 @@ final class EPGSyncService {
         // lockstep with a frozen main thread right after a playlist sync.
         task = Task(priority: .utility) {
             let succeeded = await BackgroundActivity.perform("Guide refresh") {
-                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs)
+                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
             }
             if succeeded {
                 EPGSyncSchedule.lastSyncDate = Date()

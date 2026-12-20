@@ -42,6 +42,10 @@ struct PlayerSkipIntroOverlay: View {
     @AppStorage(PlayerSettings.Playback.showSkipIntroButtonKey)
     private var showSkipIntroButton = PlayerSettings.Playback.showSkipIntroButtonDefault
 
+    /// Always false off iOS. The compact frame has no room above its controls,
+    /// so there the button gives way to them, as on tvOS.
+    @Environment(\.playerIsCompactFrame) private var isCompactFrame
+
     #if os(tvOS)
         @FocusState private var buttonFocused: Bool
         /// Set when the viewer presses Menu on the button, so it stays dismissed
@@ -120,7 +124,7 @@ struct PlayerSkipIntroOverlay: View {
             // Hide while the controls own focus; they hand it back on hiding.
             return !controlsVisible
         #else
-            return true
+            return !(isCompactFrame && controlsVisible)
         #endif
     }
 
@@ -138,7 +142,7 @@ struct PlayerSkipIntroOverlay: View {
         /// Clear of the controls' bottom bar while it shows, otherwise the
         /// usual inset from the bottom edge.
         private var bottomInset: CGFloat {
-            let resting: CGFloat = 40
+            let resting: CGFloat = isCompactFrame ? 12 : 40
             guard controlsVisible else { return resting }
             return max(resting, link.controlsBarHeight + 12)
         }
@@ -177,13 +181,13 @@ struct PlayerSkipIntroOverlay: View {
                         .font(.subheadline.weight(.semibold))
                 }
                 .foregroundStyle(.white)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
+                .padding(.horizontal, isCompactFrame ? 14 : 18)
+                .padding(.vertical, isCompactFrame ? 8 : 12)
                 .contentShape(Capsule())
                 .glassEffectCompat(.regularInteractive, in: Capsule())
             }
             .buttonStyle(.plain)
-            .padding(.trailing, 20)
+            .padding(.trailing, isCompactFrame ? 12 : 20)
             .padding(.bottom, bottomInset)
             .animation(.easeInOut(duration: 0.2), value: bottomInset)
         #endif

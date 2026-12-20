@@ -29,7 +29,10 @@ nonisolated enum GzipFile {
     /// Decompresses a gzip file into a new temp file and returns its URL.
     /// The gzip wrapper (header + CRC trailer) is stripped manually because
     /// `Compression`'s zlib codec handles only the raw deflate stream inside.
-    static func decompress(_ source: URL) throws -> URL {
+    static func decompress(
+        _ source: URL,
+        into directory: URL = FileManager.default.temporaryDirectory
+    ) throws -> URL {
         let input = try FileHandle(forReadingFrom: source)
         defer { try? input.close() }
 
@@ -40,13 +43,17 @@ nonisolated enum GzipFile {
         let headerLength = try gzipHeaderLength(pending)
         pending.removeFirst(headerLength)
 
-        let destination = FileManager.default.temporaryDirectory
-            .appendingPathComponent(UUID().uuidString + ".xml")
+        let destination = SyncTempFiles.makeURL(suffix: ".xml", in: directory)
         FileManager.default.createFile(atPath: destination.path, contents: nil)
-        let output = try FileHandle(forWritingTo: destination)
-        defer { try? output.close() }
-
-        try inflate(deflateHead: pending, input: input, output: output)
+        do {
+            let output = try FileHandle(forWritingTo: destination)
+            defer { try? output.close() }
+            try inflate(deflateHead: pending, input: input, output: output)
+        } catch {
+            // A truncated or corrupt archive: don't leave the partial output.
+            try? FileManager.default.removeItem(at: destination)
+            throw error
+        }
         return destination
     }
 

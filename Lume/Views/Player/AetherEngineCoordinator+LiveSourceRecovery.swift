@@ -81,9 +81,12 @@
             }
             liveSourceRecovery = nil
             liveSourceRecoveryIsChecking = false
-            if verdict == .recovered {
+            switch verdict {
+            case .recovered:
                 Logger.player.info("AetherEngine live source resumed in place")
-            } else {
+            case .pausedByViewer:
+                Logger.player.info("AetherEngine live source retried in place while paused by the viewer → keeping the window")
+            case .refilling, .frozen:
                 Logger.player.error("AetherEngine live picture still frozen after an in-place retry → retune")
                 streamFailed(.sourceEnded)
             }
@@ -92,22 +95,33 @@
         private func currentLiveSourceRecoveryVerdict(since positionAtRetry: Double) -> LiveSourceRecoveryVerdict {
             Self.liveSourceRecoveryVerdict(
                 phase: lastPhase,
+                isPauseRequested: isPauseRequested,
+                hasWindow: timeshiftState.window != nil,
                 positionAtRetry: positionAtRetry,
                 positionNow: session?.currentTime ?? positionAtRetry
             )
         }
 
-        /// Recovered: playing, and the playhead moved since the retry.
+        /// Recovered: playing, and the playhead moved forward since the retry;
+        /// with a live window either way, since a rewind inside it moves it back.
         /// Refilling: the source is back and the engine is buffering towards
         /// the picture. Anything else (still stalled, or `.playing` with a
-        /// stuck clock) is frozen.
+        /// stuck clock) is frozen. A viewer's pause holds the playhead on
+        /// purpose, so it is never judged frozen.
         nonisolated static func liveSourceRecoveryVerdict(
             phase: LumeAetherPhase,
+            isPauseRequested: Bool,
+            hasWindow: Bool,
             positionAtRetry: Double,
             positionNow: Double
         ) -> LiveSourceRecoveryVerdict {
-            switch phase {
-            case .playing where positionNow - positionAtRetry >= liveSourceRecoveryMinimumProgress:
+            if isPauseRequested {
+                return .pausedByViewer
+            }
+            let progress = positionNow - positionAtRetry
+            let moved = hasWindow ? abs(progress) : progress
+            return switch phase {
+            case .playing where moved >= liveSourceRecoveryMinimumProgress:
                 .recovered
             case .rebuffering, .loading, .seeking:
                 .refilling
@@ -126,6 +140,7 @@
 
     nonisolated enum LiveSourceRecoveryVerdict: Equatable {
         case recovered
+        case pausedByViewer
         case refilling
         case frozen
     }

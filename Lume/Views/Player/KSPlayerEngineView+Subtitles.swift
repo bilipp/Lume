@@ -8,15 +8,16 @@
 //  body-length budget.
 //
 
+import KSPlayer
 import SwiftUI
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, *)
 extension KSPlayerEngineView {
-    /// Raises the OpenSubtitles browser, or `nil` when this stream can't use it
-    /// (a live channel, or no API key in the build). A `nil` action also drops
+    /// Raises the subtitle search, or `nil` when this stream can't use it
+    /// (a live channel, or no subtitle source available). A `nil` action also drops
     /// the entry from the overlay's subtitle menu.
     var subtitleSearchAction: (() -> Void)? {
-        guard OpenSubtitlesService.supportsSearch(for: media) else { return nil }
+        guard SubtitleSources.supportsSearch(for: media) else { return nil }
         #if os(tvOS)
             guard engine.supportsExternalSubtitles else { return nil }
         #endif
@@ -32,5 +33,18 @@ extension KSPlayerEngineView {
         #else
             coordinator.loadExternalSubtitle(subtitle)
         #endif
+    }
+}
+
+@available(iOS 16.0, macOS 13.0, tvOS 16.0, *)
+extension View {
+    /// Applies the Subtitle Languages pick when KSPlayer lists the stream's
+    /// tracks. `$subtitleInfos` publishes from `willSet`, so the read waits a
+    /// turn for the stored list.
+    func preferredSubtitleSelection(_ coordinator: KSVideoPlayer.Coordinator) -> some View {
+        onReceive(coordinator.subtitleModel.$subtitleInfos) { _ in
+            guard (coordinator.playerLayer?.options as? LumeKSOptions)?.awaitsSubtitlePick == true else { return }
+            DispatchQueue.main.async { coordinator.applyPreferredSubtitle() }
+        }
     }
 }

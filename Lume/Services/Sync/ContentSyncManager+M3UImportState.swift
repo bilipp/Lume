@@ -55,6 +55,10 @@ final nonisolated class M3UImportState {
     /// Category keys stay strings: 1,544 groups is too few to matter, and
     /// `pruneStaleCategories` filters them by type prefix.
     var seenCategoryKeys: Set<String> = []
+    /// URL hash → hash of the (group, name) that URL first appeared under,
+    /// for `M3UIdentity.liveId`. Held as hashes for the same reason as the
+    /// seen-sets.
+    var liveFirstOccurrences: [UInt64: UInt64] = [:]
 
     /// First error hit inside a batch; aborts the remaining batches.
     var firstError: Error?

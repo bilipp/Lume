@@ -16629,6 +16629,1356 @@
           }
         }
       }
+    },
+    "whatsNew.3_4.streamDetails.summary" : {
+      "comment" : "What’s New 3.4 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يعرض المشغّل الآن دقة الصورة وتنسيق HDR والصوت ومعدل البت لما تشاهده."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Player zeigt jetzt Bildgröße, HDR-Format, Ton und Bitrate dessen, was du gerade schaust."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The player now shows the picture size, HDR format, audio and bitrate of what you’re watching."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El reproductor ahora muestra el tamaño de imagen, el formato HDR, el audio y la tasa de bits de lo que estás viendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le lecteur affiche désormais la taille de l’image, le format HDR, l’audio et le débit de ce que vous regardez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il player ora mostra la dimensione dell’immagine, il formato HDR, l’audio e il bitrate di ciò che stai guardando."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレーヤーに、視聴中の映像の解像度、HDR形式、音声、ビットレートが表示されるようになりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이제 플레이어에 시청 중인 콘텐츠의 화면 크기, HDR 형식, 오디오, 비트레이트가 표시됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "De speler toont nu de beeldgrootte, het HDR-formaat, de audio en de bitrate van wat je kijkt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Odtwarzacz pokazuje teraz rozdzielczość obrazu, format HDR, dźwięk i przepływność tego, co oglądasz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O player agora mostra o tamanho da imagem, o formato HDR, o áudio e a taxa de bits do que você está assistindo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плеер теперь показывает размер изображения, формат HDR, звук и битрейт того, что вы смотрите."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oynatıcı artık izlediğiniz içeriğin görüntü boyutunu, HDR biçimini, sesini ve bit hızını gösteriyor."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "播放器现在会显示正在观看内容的画面尺寸、HDR 格式、音频和码率。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_4.streamDetails.title" : {
+      "comment" : "What’s New 3.4 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تفاصيل البث في لمحة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stream-Details auf einen Blick"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stream Details at a Glance"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalles de la emisión de un vistazo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails du flux en un coup d’œil"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dettagli dello stream a colpo d’occhio"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリーム情報をひと目で"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스트림 정보를 한눈에"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Streamdetails in één oogopslag"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Szczegóły strumienia w skrócie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Detalhes da transmissão num relance"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сведения о потоке с первого взгляда"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yayın Ayrıntıları Bir Bakışta"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "流信息一目了然"
+          }
+        }
+      }
+    },
+    "whatsNew.3_5.subtitleLanguages.summary" : {
+      "comment" : "What’s New 3.5 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يمكن لـ Lume تشغيل الترجمات باللغات التي تختارها عندما يتوفر البث عليها. تجد ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume kann Untertitel in den Sprachen deiner Wahl einschalten, wenn ein Stream sie hat. Zu finden unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume can turn on subtitles in the languages you choose when a stream has them. Find it in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume puede activar subtítulos en los idiomas que elijas cuando una emisión los tiene. Está en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume peut activer les sous-titres dans les langues de votre choix quand un flux en propose. Rendez-vous dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume può attivare i sottotitoli nelle lingue che scegli quando uno stream li offre. Trovi tutto in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ストリームに字幕があれば、選んだ言語の字幕をLumeが自動でオンにします。設定 › プレーヤーから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스트림에 자막이 있으면 Lume이 선택한 언어의 자막을 켜 줍니다. 설정 › 플레이어에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume kan ondertiteling aanzetten in de talen die je kiest als een stream die heeft. Je vindt het in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume może włączać napisy w wybranych przez Ciebie językach, gdy strumień je zawiera. Znajdziesz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Lume pode ativar legendas nos idiomas que escolher quando uma transmissão as tiver. Encontra isto em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume может включать субтитры на выбранных вами языках, если они есть в потоке. Ищите в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lume, bir yayında varsa seçtiğiniz dillerde altyazıları açabilir. Ayarlar › Oynatıcı’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "当串流提供字幕时，Lume 可以自动打开你所选语言的字幕。可在“设置 › 播放器”中找到。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_5.subtitleLanguages.title" : {
+      "comment" : "What’s New 3.5 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ترجمات بلغتك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Untertitel in deiner Sprache"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtitles in Your Language"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Subtítulos en tu idioma"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des sous-titres dans votre langue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sottotitoli nella tua lingua"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "あなたの言語で字幕"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "원하는 언어로 자막"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ondertiteling in jouw taal"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Napisy w Twoim języku"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legendas no seu idioma"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Субтитры на вашем языке"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kendi Dilinizde Altyazılar"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的语言的字幕"
+          }
+        }
+      }
+    },
+    "whatsNew.3_5.tabOrder.summary" : {
+      "comment" : "What’s New 3.5 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رتّب العلامات كما تحب وأخفِ ما لا تستخدمه، بما في ذلك الرئيسية. تجد ذلك في الإعدادات › المكتبة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordne die Tabs nach Belieben an und blende aus, was du nicht nutzt, auch Start. Zu finden unter Einstellungen › Mediathek."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put the tabs in the order you like and hide the ones you don’t use, Home included. Find it in Settings › Library."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ordena las pestañas como quieras y oculta las que no uses, Inicio incluida. Está en Ajustes › Biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rangez les onglets dans l’ordre de votre choix et masquez ceux que vous n’utilisez pas, Accueil compris. Rendez-vous dans Réglages › Bibliothèque."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti le schede nell’ordine che preferisci e nascondi quelle che non usi, Home compresa. Trovi tutto in Impostazioni › Libreria."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブを好きな順に並べ替え、使わないタブはホームも含めて非表示にできます。設定 › ライブラリから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭을 원하는 순서로 배치하고 쓰지 않는 탭은 홈까지 숨길 수 있습니다. 설정 › 라이브러리에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zet de tabbladen in de volgorde die je wilt en verberg wat je niet gebruikt, ook Home. Je vindt het in Instellingen › Bibliotheek."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ułóż karty w dowolnej kolejności i ukryj te, z których nie korzystasz, także Ekran główny. Znajdziesz to w Ustawienia › Biblioteka."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coloque os separadores pela ordem que preferir e oculte os que não usa, incluindo o Início. Encontra-o em Ajustes › Biblioteca."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расставьте вкладки в удобном порядке и скройте ненужные, включая Главную. Это в разделе Настройки › Медиатека."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmeleri istediğiniz sıraya koyun, kullanmadıklarınızı Ana Sayfa dahil gizleyin. Ayarlar › Arşiv bölümünde bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你喜欢的顺序排列标签页，并隐藏不用的标签页，包括主页。前往“设置 › 媒体库”即可设置。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_5.tabOrder.title" : {
+      "comment" : "What’s New 3.5 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "رتّب علاماتك"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tabs nach deinem Geschmack"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrange Your Tabs"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organiza tus pestañas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organisez vos onglets"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organizza le tue schede"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "タブを並べ替え"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "탭을 원하는 대로 정리"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Orden je tabbladen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ułóż swoje karty"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Organize os seus separadores"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расставьте вкладки по-своему"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sekmelerinizi Düzenleyin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按你的方式排列标签页"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.bazarr.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كنت تشغّل Bazarr، يمكن لـ Lume الآن تحميل الترجمات منه إلى جانب OpenSubtitles. تجد ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wenn du Bazarr betreibst, kann Lume jetzt Untertitel daraus laden, neben OpenSubtitles. Zu finden unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If you run Bazarr, Lume can now load subtitles from it, next to OpenSubtitles. Find it in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si usas Bazarr, ahora Lume puede cargar subtítulos desde él, junto a OpenSubtitles. Está en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si vous utilisez Bazarr, Lume peut désormais charger ses sous-titres, en plus d’OpenSubtitles. Rendez-vous dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usi Bazarr, ora Lume può caricare i sottotitoli da lì, oltre che da OpenSubtitles. Trovi tutto in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarrを運用していれば、OpenSubtitlesに加えてBazarrからも字幕を読み込めるようになりました。設定 › プレーヤーから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr를 사용한다면 이제 OpenSubtitles와 함께 Bazarr에서도 자막을 불러올 수 있습니다. 설정 › 플레이어에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Draai je Bazarr, dan kan Lume er nu ondertitels uit laden, naast OpenSubtitles. Je vindt het in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli korzystasz z Bazarr, Lume może teraz wczytywać z niego napisy, obok OpenSubtitles. Znajdziesz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se usa o Bazarr, o Lume já pode carregar legendas a partir dele, além do OpenSubtitles. Encontra isto em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если у вас есть Bazarr, Lume теперь может загружать субтитры из него, наряду с OpenSubtitles. Ищите в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bazarr kullanıyorsanız Lume artık OpenSubtitles’ın yanı sıra Bazarr’dan da altyazı yükleyebilir. Ayarlar › Oynatıcı’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你在使用 Bazarr，Lume 现在可以从中载入字幕，与 OpenSubtitles 并列。可在“设置 › 播放器”中找到。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.customUserAgent.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إذا كان مزوّدك لا يعمل إلا مع مشغّلات معيّنة، يمكنك الآن تعيين User-Agent الذي يستخدمه Lume عند الاتصال. تجد ذلك في إعدادات قائمة التشغيل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Funktioniert dein Anbieter nur mit bestimmten Playern, kannst du jetzt den User-Agent festlegen, mit dem sich Lume verbindet. Zu finden in den Einstellungen der Playlist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "If your provider only works with certain players, you can now set the User-Agent Lume uses when it connects. Find it in the playlist’s settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si tu proveedor solo funciona con ciertos reproductores, ahora puedes definir el User-Agent que usa Lume al conectarse. Está en los ajustes de la lista."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si votre fournisseur ne fonctionne qu’avec certains lecteurs, vous pouvez désormais définir le User-Agent qu’utilise Lume pour se connecter. Rendez-vous dans les réglages de la playlist."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se il tuo provider funziona solo con alcuni player, ora puoi impostare lo User-Agent che Lume usa per collegarsi. Lo trovi nelle impostazioni della playlist."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プロバイダが特定のプレーヤーでしか動作しない場合、Lumeが接続時に使うUser-Agentを設定できるようになりました。プレイリストの設定から設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "제공업체가 특정 플레이어에서만 작동한다면, 이제 Lume이 연결할 때 사용하는 User-Agent를 설정할 수 있습니다. 재생목록 설정에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Werkt je aanbieder alleen met bepaalde spelers, dan kun je nu de User-Agent instellen die Lume gebruikt bij het verbinden. Je vindt het in de instellingen van de playlist."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Jeśli Twój dostawca działa tylko z wybranymi odtwarzaczami, możesz teraz ustawić User-Agent, którego Lume używa przy łączeniu. Znajdziesz to w ustawieniach playlisty."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o seu fornecedor só funciona com certos leitores, já pode definir o User-Agent que o Lume usa ao ligar-se. Encontra-o nos ajustes da playlist."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Если ваш провайдер работает только с определёнными плеерами, теперь можно задать User-Agent, с которым подключается Lume. Это в настройках плейлиста."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sağlayıcınız yalnızca belirli oynatıcılarla çalışıyorsa, artık Lume’un bağlanırken kullandığı User-Agent’ı ayarlayabilirsiniz. Oynatma listesinin ayarlarında bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "如果你的服务商只支持特定播放器，现在可以设置 Lume 连接时使用的 User-Agent。前往播放列表的设置即可找到。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.guideHistory.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "على القنوات التي تدعم المشاهدة اللاحقة، يمكن لدليل البرامج الآن أن يعود حتى ثلاثة أيام إلى الوراء لتعيد مشاهدة ما فاتك. تجد ذلك في الإعدادات › دليل البرامج."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf Sendern mit Catch-up reicht das TV-Programm jetzt bis zu drei Tage zurück, damit du Verpasstes nachholen kannst. Zu finden unter Einstellungen › TV-Programm."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On channels with catch-up, the TV guide can now reach up to three days back so you can replay what you missed. Find it in Settings › TV Guide."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En los canales con catch-up, la guía de TV puede llegar ahora hasta tres días atrás para que vuelvas a ver lo que te perdiste. Está en Ajustes › Guía de TV."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur les chaînes avec replay, le guide TV peut désormais remonter jusqu’à trois jours pour revoir ce que vous avez manqué. Rendez-vous dans Réglages › Guide TV."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sui canali con catch-up, la guida TV ora può risalire fino a tre giorni indietro per rivedere ciò che ti sei perso. Trovi tutto in Impostazioni › Guida TV."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャッチアップ対応のチャンネルでは、番組表を最大3日前までさかのぼって、見逃した番組を再生できるようになりました。設定 › 番組表から設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다시보기를 지원하는 채널에서는 이제 편성표를 최대 3일 전까지 거슬러 올라가 놓친 방송을 다시 볼 수 있습니다. 설정 › TV 편성표에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Op zenders met terugkijken gaat de tv-gids nu tot drie dagen terug, zodat je kunt terugkijken wat je hebt gemist. Je vindt het in Instellingen › Tv-gids."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na kanałach z funkcją catch-up program TV sięga teraz nawet trzy dni wstecz, więc możesz obejrzeć to, co Cię ominęło. Znajdziesz to w Ustawienia › Program TV."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nos canais com catch-up, o guia de TV pode agora recuar até três dias para que possa rever o que perdeu. Encontra-o em Ajustes › Guia de TV."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На каналах с архивом телегид теперь может показывать до трёх дней назад, чтобы вы могли посмотреть пропущенное. Это в разделе Настройки › Телегид."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catch-up destekli kanallarda TV rehberi artık üç güne kadar geriye gidebiliyor, böylece kaçırdıklarınızı yeniden izleyebilirsiniz. Ayarlar › TV Rehberi bölümünde bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在支持回看的频道上，电视指南现在最多可回溯三天，让你重播错过的节目。前往“设置 › 电视指南”即可设置。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.guideHistory.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "شاهد المزيد من الماضي في الدليل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Vergangenheit im TV-Programm"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See More of the Past in the Guide"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más pasado en la guía"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remontez plus loin dans le guide"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più passato nella guida"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "番組表でさらに過去までさかのぼる"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "편성표에서 더 지난 방송까지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verder terug in de gids"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej przeszłości w programie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Veja mais do passado no guia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше прошлого в телегиде"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rehberde Daha Fazla Geçmiş"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在指南中查看更早的节目"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.livePause.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أوقف قناة مباشرة مؤقتًا وتابع من حيث توقفت، أو ارجع بضع دقائق، أو تقدّم حتى تعود إلى البث المباشر."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausiere einen Live-Sender und schau dort weiter, wo du aufgehört hast, spule ein paar Minuten zurück oder springe vor, bis du wieder live bist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause a live channel and pick up where you left off, rewind a few minutes, or skip ahead until you’re back to live."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa un canal en directo y sigue donde lo dejaste, retrocede unos minutos o avanza hasta volver al directo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez une chaîne en direct en pause et reprenez là où vous vous étiez arrêté, revenez quelques minutes en arrière ou avancez jusqu’à retrouver le direct."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa un canale in diretta e riprendi da dove avevi interrotto, torna indietro di qualche minuto o vai avanti fino a tornare alla diretta."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブチャンネルを一時停止して続きから再生したり、数分巻き戻したり、ライブに追いつくまで早送りしたりできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 채널을 일시 정지했다가 멈춘 곳부터 이어 보고, 몇 분 되감거나 다시 실시간이 될 때까지 앞으로 건너뛸 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pauzeer een livezender en kijk verder waar je was gebleven, spoel een paar minuten terug of spring vooruit tot je weer live kijkt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymaj kanał na żywo i oglądaj dalej od miejsca, w którym skończyłeś, cofnij o kilka minut albo przewiń do przodu, aż wrócisz na żywo."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause um canal ao vivo e continue de onde parou, volte alguns minutos ou avance até voltar ao vivo."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ставьте прямой эфир на паузу и продолжайте с того же места, отматывайте на несколько минут назад или перематывайте вперёд, пока не вернётесь в эфир."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı bir kanalı duraklatıp kaldığınız yerden devam edin, birkaç dakika geri sarın ya da yeniden canlıya dönene kadar ileri atlayın."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停直播频道并从中断处继续观看，倒回几分钟，或快进直到回到直播。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.livePause.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "إيقاف البث المباشر مؤقتًا"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-TV pausieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause Live TV"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausa la TV en directo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez la TV en direct en pause"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Metti in pausa la TV in diretta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ライブTVを一時停止"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "실시간 TV 일시 정지"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Live-tv pauzeren"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wstrzymuj telewizję na żywo"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pause a TV ao vivo"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пауза в прямом эфире"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Canlı TV’yi Duraklatın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停直播电视"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.portraitPlayer.summary" : {
+      "comment" : "What’s New 3.6 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أمسك iPhone أو iPad بشكل عمودي ليستقر المشغّل في الأعلى، ويظهر دليل البرامج أو الحلقات أسفله. يمكنك إيقاف ذلك في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Halte dein iPhone oder iPad hochkant, dann sitzt der Player oben und darunter das TV-Programm oder die Folgen. Ausschalten kannst du das unter Einstellungen › Player."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hold your iPhone or iPad upright and the player sits at the top, with the TV guide or the episodes below. Turn it off in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sujeta el iPhone o el iPad en vertical y el reproductor se coloca arriba, con la guía de TV o los episodios debajo. Puedes desactivarlo en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tenez votre iPhone ou iPad à la verticale : le lecteur se place en haut, avec le guide TV ou les épisodes en dessous. Désactivez-le dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tieni l’iPhone o l’iPad in verticale e il lettore si posiziona in alto, con la guida TV o gli episodi sotto. Puoi disattivarlo in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhoneやiPadを縦向きに持つと、プレーヤーが上部に表示され、その下に番組表やエピソードが並びます。設定 › プレーヤーでオフにできます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone이나 iPad를 세로로 들면 플레이어가 위쪽에 놓이고 그 아래에 편성표나 에피소드가 표시됩니다. 설정 › 플레이어에서 끌 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Houd je iPhone of iPad rechtop en de speler staat bovenaan, met de tv-gids of de afleveringen eronder. Zet het uit in Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trzymaj iPhone’a lub iPada pionowo, a odtwarzacz znajdzie się u góry, z programem TV lub odcinkami poniżej. Wyłączysz to w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Segure o iPhone ou o iPad na vertical e o player fica no topo, com o guia de TV ou os episódios por baixo. Desative em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Держите iPhone или iPad вертикально — плеер окажется вверху, а под ним телегид или эпизоды. Отключить можно в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iPhone veya iPad’inizi dik tutun; oynatıcı üstte durur, altında TV rehberi ya da bölümler yer alır. Ayarlar › Oynatıcı’dan kapatabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖着拿 iPhone 或 iPad 时，播放器会固定在顶部，下方显示电视指南或剧集。可在“设置 › 播放器”中关闭。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.portraitPlayer.title" : {
+      "comment" : "What’s New 3.6 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "مساحة أكبر في الوضع العمودي"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mehr Platz im Hochformat"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More Room in Portrait"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Más espacio en vertical"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plus d’espace en mode portrait"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Più spazio in verticale"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "縦向きでもっと広く"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "세로 화면을 더 넓게"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Meer ruimte in staande stand"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Więcej miejsca w pionie"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mais espaço na vertical"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше места в портретной ориентации"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dikey Modda Daha Fazla Alan"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "竖屏空间更充裕"
+          }
+        }
+      }
+    },
+    "whatsNew.3_6.sportsHub.note" : {
+      "comment" : "What’s New 3.6 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبحت رياضة رمي السهام وكرة السلة في EuroLeague متاحتين الآن في مركز الرياضة."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts und Basketball aus der EuroLeague sind jetzt im Sport-Hub."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts and EuroLeague basketball are now in the Sports Hub."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los dardos y el baloncesto de la EuroLeague ya están en el Centro de deportes."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les fléchettes et le basket de l’EuroLeague arrivent dans l’Espace sports."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le freccette e il basket dell’EuroLeague sono ora nell’Hub Sport."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ダーツとバスケットボールのEuroLeagueがスポーツハブに加わりました。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다트와 EuroLeague 농구가 이제 스포츠 허브에 추가되었습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darts en EuroLeague-basketbal staan nu in de Sporthub."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart i koszykówka EuroLeague są już w Centrum sportu."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os dardos e o basquetebol da EuroLeague já estão na Central de Esportes."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дартс и баскетбольная EuroLeague теперь в Спорт-хабе."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dart ve EuroLeague basketbolu artık Spor Merkezi’nde."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "飞镖和 EuroLeague 篮球现已加入体育中心。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

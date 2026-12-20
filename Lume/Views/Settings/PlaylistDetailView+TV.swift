@@ -26,6 +26,7 @@ import SwiftUI
                 tvServerSection
                 tvAccountSection
                 tvStreamFormatSection
+                tvUserAgentSection
                 tvSyncSection
                 tvActionsSection
             }
@@ -199,6 +200,42 @@ import SwiftUI
                     }
 
                     Text(streamFormatFooter)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                        .padding(.top, 4)
+                }
+            }
+        }
+
+        @ViewBuilder
+        var tvUserAgentSection: some View {
+            if playlist.supportsCustomUserAgent {
+                VStack(alignment: .leading, spacing: 8) {
+                    // The edit field carries its own "User-Agent" title.
+                    if !isEditing {
+                        TVSettingsSectionLabel("User-Agent")
+                    }
+
+                    if isEditing {
+                        VStack(spacing: 18) {
+                            TVUserAgentField(text: $editUserAgent)
+                            Button("Reset") { editUserAgent = "" }
+                                .buttonStyle(TVSettingsRowButtonStyle())
+                        }
+                    } else {
+                        TVSettingsValueRow("User-Agent") {
+                            if let userAgent = playlist.userAgent {
+                                Text(verbatim: userAgent)
+                                    .lineLimit(1)
+                                    .truncationMode(.middle)
+                            } else {
+                                Text("Default")
+                            }
+                        }
+                    }
+
+                    Text(userAgentFooter)
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .padding(.horizontal, TVSettingsMetrics.rowHPadding)

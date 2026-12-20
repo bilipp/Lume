@@ -394,10 +394,6 @@ struct KSPlayerOptions {
     var noBuffer: Bool
     var codecLowDelay: Bool
     var autoPip: Bool
-    /// Whether KSPlayer picks the first embedded subtitle track on open.
-    /// Deliberately off by default — the subtitle overlay renders whatever is
-    /// selected, so auto-select would show subtitles on every playback start.
-    var autoSelectSubtitle: Bool
     var primaryEngine: KSPrimaryEngine
     /// Forward-buffer durations, in seconds.
     var liveBuffer: Int
@@ -418,7 +414,6 @@ struct KSPlayerOptions {
             noBuffer: defaults.bool(PlayerSettings.KSPlayer.noBufferKey, default: PlayerSettings.KSPlayer.noBufferDefault),
             codecLowDelay: defaults.bool(PlayerSettings.KSPlayer.codecLowDelayKey, default: PlayerSettings.KSPlayer.codecLowDelayDefault),
             autoPip: defaults.bool(PlayerSettings.KSPlayer.autoPipKey, default: PlayerSettings.KSPlayer.autoPipDefault),
-            autoSelectSubtitle: defaults.bool(PlayerSettings.KSPlayer.autoSelectSubtitleKey, default: PlayerSettings.KSPlayer.autoSelectSubtitleDefault),
             primaryEngine: KSPrimaryEngine(rawValue: defaults.string(forKey: PlayerSettings.KSPlayer.primaryEngineKey) ?? "") ?? .defaultValue,
             liveBuffer: defaults.integer(PlayerSettings.KSPlayer.liveBufferKey, default: PlayerSettings.KSPlayer.liveBufferDefault),
             vodBuffer: defaults.integer(PlayerSettings.KSPlayer.vodBufferKey, default: PlayerSettings.KSPlayer.vodBufferDefault),
@@ -473,7 +468,7 @@ struct LumeEngineOptions {
 
 // MARK: - Preferred track languages
 
-/// A point-in-time read of the engine-independent preferred audio languages,
+/// A point-in-time read of the engine-independent preferred track languages,
 /// taken when a stream is configured (the preference is deliberately not
 /// re-read mid-session). An empty list means no preference, and every engine
 /// then leaves track selection exactly as the container asks for it.
@@ -485,14 +480,31 @@ nonisolated struct PlayerLanguageOptions {
     /// name no single language are dropped.
     var preferredAudioLanguages: [String]
 
+    /// Normalized like `preferredAudioLanguages`; always empty while the
+    /// Subtitle Languages toggle is off.
+    var preferredSubtitleLanguages: [String] = []
+
     static func load(from defaults: UserDefaults = .standard) -> PlayerLanguageOptions {
-        let stored = PreferredLanguageList.decode(
-            defaults.string(forKey: PlayerSettings.Language.preferredAudioLanguagesKey)
-                ?? PlayerSettings.Language.preferredAudioLanguagesDefault
+        let enabled = defaults.bool(
+            PlayerSettings.Language.autoSelectSubtitlesKey,
+            default: PlayerSettings.Language.autoSelectSubtitlesDefault
         )
+        let subtitleCodes = enabled ? codes(
+            defaults, PlayerSettings.Language.preferredSubtitleLanguagesKey,
+            PlayerSettings.Language.preferredSubtitleLanguagesDefault
+        ) : []
         return PlayerLanguageOptions(
-            preferredAudioLanguages: PreferredLanguageList.normalized(stored.compactMap(TrackLanguageMatcher.normalize))
+            preferredAudioLanguages: codes(
+                defaults, PlayerSettings.Language.preferredAudioLanguagesKey,
+                PlayerSettings.Language.preferredAudioLanguagesDefault
+            ),
+            preferredSubtitleLanguages: subtitleCodes
         )
+    }
+
+    private static func codes(_ defaults: UserDefaults, _ key: String, _ fallback: String) -> [String] {
+        let stored = PreferredLanguageList.decode(defaults.string(forKey: key) ?? fallback)
+        return PreferredLanguageList.normalized(stored.compactMap(TrackLanguageMatcher.normalize))
     }
 }
 

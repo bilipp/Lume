@@ -338,18 +338,25 @@ nonisolated func copyDetails<Row: EnrichedTitleRow>(
     return true
 }
 
-/// Applies fetched TMDB details, cast included, to `row`, and to every other
-/// row with the same TMDB id. `siblingsIncludeCast` must be false on a
-/// background context — see ``applyMovieDetails(_:to:context:includeCast:)``.
+/// Applies fetched TMDB details to `row` and to every other row with the same
+/// TMDB id.
+///
+/// `includeCast` must be false on a background context, for `row` as much as
+/// for its siblings. Replacing the cast deletes the old `CastMember` rows; a
+/// detail screen's main context still holds them in `castMembers`, and its
+/// next render reads a deleted model, which SwiftData traps on
+/// (`_InvalidFutureBackingData`). That crashed the tvOS detail screens once a
+/// title's 14-day freshness ran out and it was enriched again in the
+/// background. See also ``applyMovieDetails(_:to:context:includeCast:)``.
 nonisolated func applyDetailsToSiblings(
     _ details: TMDBTitleDetails,
     to row: some EnrichedTitleRow,
     tmdbId: Int,
     context: ModelContext,
-    siblingsIncludeCast: Bool
+    includeCast: Bool
 ) {
-    row.applyTMDBDetails(details, context: context, includeCast: true)
+    row.applyTMDBDetails(details, context: context, includeCast: includeCast)
     for sibling in type(of: row).rows(sharing: tmdbId, except: row.id, in: context) {
-        sibling.applyTMDBDetails(details, context: context, includeCast: siblingsIncludeCast)
+        sibling.applyTMDBDetails(details, context: context, includeCast: includeCast)
     }
 }

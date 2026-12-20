@@ -17,7 +17,7 @@ import Testing
 /// Serialized: the reconcile-scoping test reads the active profile from
 /// `ActiveProfileStore` (UserDefaults.standard), shared process-wide state.
 @MainActor
-@Suite(.serialized)
+@Suite(.serialized, .isolatedActiveProfile)
 struct ProfileEngineTests {
     private func freshShadow() -> CloudSyncShadow {
         let suite = UserDefaults(suiteName: "profiles.test.\(UUID().uuidString)")!

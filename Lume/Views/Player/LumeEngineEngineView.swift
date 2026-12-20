@@ -115,6 +115,7 @@ struct LumeEngineEngineView: View {
     #endif
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
 
     private let autoHideInterval: TimeInterval = 4
@@ -122,10 +123,10 @@ struct LumeEngineEngineView: View {
     var body: some View {
         ZStack {
             Color.black
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             LumeEngineVideoSurface(coordinator: coordinator)
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             // The engine decodes the selected subtitle into `subtitleCues`; the
             // bare video surface draws only video, so this leaf renders those
@@ -138,7 +139,7 @@ struct LumeEngineEngineView: View {
             // the engine's render layer, which can otherwise swallow touches
             // before SwiftUI's gesture sees them.
             tapCatcher
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             // Hold the controls back until the stream starts, so the loading
             // indicator stands in for a player that would otherwise look paused
@@ -172,7 +173,7 @@ struct LumeEngineEngineView: View {
             #endif
 
             if coordinator.isBuffering, !loadFailed {
-                PlayerLoadingIndicator(title: coordinator.hasStartedPlayback ? nil : media.title)
+                PlayerLoadingIndicator(title: coordinator.hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                     .transition(.opacity)
             }
 
@@ -351,11 +352,11 @@ struct LumeEngineEngineView: View {
         #endif
     }
 
-    /// Raises the OpenSubtitles browser, or `nil` when this stream can't use it
-    /// (a live channel, no API key in the build, or an engine that can't
+    /// Raises the subtitle search, or `nil` when this stream can't use it
+    /// (a live channel, no subtitle source available, or an engine that can't
     /// side-load a subtitle file).
     private var subtitleSearchAction: (() -> Void)? {
-        guard OpenSubtitlesService.supportsSearch(for: media),
+        guard SubtitleSources.supportsSearch(for: media),
               coordinator.supportsExternalSubtitles else { return nil }
         return { isSearchingSubtitles = true }
     }
@@ -485,7 +486,7 @@ struct LumeEngineEngineView: View {
         #if os(macOS)
             MacPlayerWindowRouter.shared.closePlayer()
         #else
-            dismiss.dismissPlayer()
+            dismiss.dismissPlayer(playerWillDismiss)
         #endif
     }
 

@@ -24,6 +24,7 @@
             isScrubbing = false
             scrubResetTask?.cancel()
             scrubResetTask = nil
+            if focus == .jumpToLive { Task { @MainActor in focus = .transport } }
             episode = nil
             seasonEpisodes = []
             episodeNav = .none
@@ -99,7 +100,44 @@
             infoSnapshot.programmeCaption
         }
 
-        // MARK: Scrubbing (VOD)
+        // MARK: Live window
+
+        /// The rewind window's state while the live session has one. Reads
+        /// only `hasWindow`, never the ticking `window`: that is the leaves'.
+        var activeTimeshift: LiveTimeshiftState? {
+            guard media.isLive, let state = coordinator.timeshiftWindow, state.hasWindow else { return nil }
+            return state
+        }
+
+        /// The window is only read here, in an action, so the overlay body
+        /// never observes it.
+        private var liveWindow: LiveTimeshiftWindow? {
+            activeTimeshift?.window
+        }
+
+        func jumpToLive() {
+            coordinator.seekToLive()
+            if !coordinator.isPlaying { onTogglePlay() }
+            Task { @MainActor in focus = .transport }
+            onResetHideTimer()
+        }
+
+        /// A reload dropped the window: nothing behind live is left to scrub
+        /// to, and the bar and Jump to Live button are gone.
+        func timeshiftWindowDidEnd() {
+            if isScrubbing {
+                scrubResetTask?.cancel()
+                scrubResetTask = nil
+                withAnimation(.easeOut(duration: 0.15)) { isScrubbing = false }
+                onPanelOpenChange(false)
+                if wasPlayingBeforeScrub, !coordinator.isPlaying { onTogglePlay() }
+            }
+            if focus == .scrubber || focus == .jumpToLive {
+                Task { @MainActor in focus = .transport }
+            }
+        }
+
+        // MARK: Scrubbing
 
         /// Select toggles scrub mode: the first press enters (and pauses), the
         /// second commits the seek.
@@ -111,10 +149,15 @@
         /// target at the current position. Treated like an open panel so the
         /// controls stay up and the Menu button routes back here to cancel.
         func beginScrub() {
-            guard !media.isLive else { return }
+            let window = liveWindow
+            guard !media.isLive || window != nil else { return }
             wasPlayingBeforeScrub = coordinator.isPlaying
             if coordinator.isPlaying { onTogglePlay() }
-            scrubTarget = clock.current.isFinite ? clock.current : 0
+            if let window {
+                scrubTarget = window.position
+            } else {
+                scrubTarget = clock.current.isFinite ? clock.current : 0
+            }
             scrubStepLevel = 0
             scrubLastDirection = nil
             onPanelOpenChange(true)
@@ -130,6 +173,13 @@
         /// Commit the seek and leave scrub mode, resuming playback if it had
         /// been playing when scrubbing began.
         func commitScrub() {
+            if media.isLive {
+                if let window = liveWindow {
+                    coordinator.seek(to: window.clamp(seek: scrubTarget))
+                }
+                finishScrub(resume: wasPlayingBeforeScrub)
+                return
+            }
             let target = min(max(scrubTarget, 0), max(scrubDuration, 0))
             coordinator.seek(to: target)
             clock.current = target
@@ -155,6 +205,10 @@
         /// Step the scrub target on a left/right press. The step grows with
         /// sustained input in one direction and decays after a brief pause.
         func moveScrub(_ direction: MoveCommandDirection) {
+            if media.isLive {
+                moveLiveScrub(direction)
+                return
+            }
             let duration = scrubDuration
             guard isScrubbing, duration > 0 else { return }
             let sign: Double
@@ -179,6 +233,19 @@
                 scrubStepLevel = 0
                 scrubLastDirection = nil
             }
+        }
+
+        /// On a live window every press steps by the stored skip interval,
+        /// inside the window as it stands now.
+        private func moveLiveScrub(_ direction: MoveCommandDirection) {
+            guard isScrubbing, let window = liveWindow else { return }
+            let step = PlayerSkipInterval.stored().timeInterval
+            switch direction {
+            case .left: scrubTarget = window.clamp(seek: scrubTarget - step)
+            case .right: scrubTarget = window.clamp(seek: scrubTarget + step)
+            default: return
+            }
+            onResetHideTimer()
         }
 
         // MARK: Actions

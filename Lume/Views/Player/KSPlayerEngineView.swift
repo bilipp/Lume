@@ -178,6 +178,7 @@ struct KSPlayerEngineView: View {
     // `dismiss` / `autoHideInterval` are internal so the shared
     // transport actions in `KSPlayerEngineView+Actions.swift` can reach them.
     @Environment(\.dismiss) var dismiss
+    @Environment(\.playerWillDismiss) var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
 
     let autoHideInterval: TimeInterval = 4
@@ -198,11 +199,14 @@ struct KSPlayerEngineView: View {
     let stallTimeout: TimeInterval = 30
 
     var body: some View {
-        #if os(tvOS)
-            tvBody
-        #else
-            standardBody
-        #endif
+        Group {
+            #if os(tvOS)
+                tvBody
+            #else
+                standardBody
+            #endif
+        }
+        .preferredSubtitleSelection(coordinator)
     }
 
     // MARK: - tvOS body (shared overlay)
@@ -296,7 +300,7 @@ struct KSPlayerEngineView: View {
                 }
 
                 if isBuffering {
-                    PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title)
+                    PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                         .transition(.opacity)
                 }
 
@@ -464,7 +468,7 @@ struct KSPlayerEngineView: View {
                         chaseVideoInfo()
                     }
                 }
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
                 zapFrameOverlay
 
@@ -484,7 +488,7 @@ struct KSPlayerEngineView: View {
                 episodeOverlays(controlsVisible: isControlsVisible) { coordinator.seek(time: $0) }
 
                 if isBuffering {
-                    PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title)
+                    PlayerLoadingIndicator(title: hasStartedPlayback ? nil : media.title, onClose: closePlayer)
                         .transition(.opacity)
                 }
 

@@ -113,7 +113,7 @@ struct ManageTeamsSheet: View {
     @ViewBuilder
     private func followingIcon(_ follow: SportsFollow) -> some View {
         if follow.kind == .team, let team = store.team(by: follow.key) {
-            TeamCrest(team: team, size: 24)
+            SportsPlayerPhoto(team: team, size: 24)
         } else {
             Image(systemName: follow.kind == .league ? "trophy.fill" : "star.fill")
                 .foregroundStyle(.secondary)
@@ -138,8 +138,10 @@ struct ManageTeamsSheet: View {
     @ViewBuilder
     private var searchResults: some View {
         let leagues = matchingLeagues
-        let teams = matchingTeams
-        if leagues.isEmpty, teams.isEmpty {
+        let competitors = matchingTeams
+        let teams = competitors.filter { !Self.isPlayer($0) }
+        let players = competitors.filter(Self.isPlayer)
+        if leagues.isEmpty, competitors.isEmpty {
             Section {
                 ContentUnavailableView.search(text: searchText)
             }
@@ -152,6 +154,11 @@ struct ManageTeamsSheet: View {
             if !teams.isEmpty {
                 Section("Teams") {
                     ForEach(teams) { teamRow($0) }
+                }
+            }
+            if !players.isEmpty {
+                Section("Players") {
+                    ForEach(players) { teamRow($0) }
                 }
             }
         }
@@ -182,7 +189,7 @@ struct ManageTeamsSheet: View {
             followButton(isOn: follows.isFollowing(team.id), name: team.name) {
                 toggleTeam(team)
             }
-            TeamCrest(team: team, size: 24)
+            SportsPlayerPhoto(team: team, size: 24)
             Text(team.name).lineLimit(1)
             Spacer(minLength: 0)
         }
@@ -263,6 +270,11 @@ struct ManageTeamsSheet: View {
         return result.sorted { $0.name < $1.name }
     }
 
+    /// A tennis or darts player rather than a team, listed under "Players".
+    private static func isPlayer(_ team: SportsTeam) -> Bool {
+        SportsCatalog.league(id: team.leagueId)?.isAthleteSport == true
+    }
+
     private static func matches(_ query: String, _ candidates: String...) -> Bool {
         let needle = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
             .trimmingCharacters(in: .whitespaces)
@@ -301,6 +313,7 @@ nonisolated extension SportsRegion {
         case .australianFootball: "Australian Football"
         case .cricket: "Cricket"
         case .tennis: "Tennis"
+        case .darts: "Darts"
         case .lacrosse: "Lacrosse"
         case .motorsport: "Motorsport"
         case .combat: "Combat Sports"

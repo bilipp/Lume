@@ -83,9 +83,9 @@ struct EPGGridScroller: View {
                 previewBand
             #endif
 
-            // Header: today's date over the channel column, beside the ruler.
+            // Header: the scrolled-to day over the channel column, beside the ruler.
             HStack(spacing: metrics.channelColumnGap) {
-                EPGRulerCorner(date: now, metrics: metrics)
+                EPGRulerCorner(metrics: metrics, sync: sync)
                     .frame(width: metrics.channelColumnWidth, height: metrics.headerHeight)
 
                 EPGRulerStrip(timeline: timeline, metrics: metrics, sync: sync)
@@ -223,17 +223,9 @@ struct EPGGridScroller: View {
                 point: clamped,
                 animated: animated
             )
-            if animated {
-                withAnimation(.easeOut(duration: 0.25)) {
-                    sync.mirror = clamped
-                }
-            } else {
-                var transaction = Transaction()
-                transaction.disablesAnimations = true
-                withTransaction(transaction) {
-                    sync.mirror = clamped
-                }
-            }
+            var transaction = Transaction(animation: animated ? .easeOut(duration: 0.25) : nil)
+            transaction.disablesAnimations = !animated
+            sync.setMirror(clamped, transaction: transaction, timeline: timeline, metrics: metrics, now: now)
         }
     #endif
 }
@@ -344,8 +336,8 @@ struct EPGGridScroller: View {
             switch focus {
             case let .channel(rowIndex):
                 moveFromChannel(rowIndex: rowIndex, direction: direction)
-            case let .cell(rowIndex, cellID):
-                moveFromCell(rowIndex: rowIndex, cellID: cellID, direction: direction)
+            case let .cell(rowIndex, cellID, cellStart):
+                moveFromCell(rowIndex: rowIndex, cellID: cellID, cellStart: cellStart, direction: direction)
             }
         }
 
@@ -371,9 +363,9 @@ struct EPGGridScroller: View {
             }
         }
 
-        private func moveFromCell(rowIndex: Int, cellID: String, direction: MoveCommandDirection) {
+        private func moveFromCell(rowIndex: Int, cellID: String, cellStart: Date, direction: MoveCommandDirection) {
             let row = rows[rowIndex]
-            guard let cellIndex = row.cells.firstIndex(where: { $0.id == cellID }) else { return }
+            guard let cellIndex = EPGProgramStrip.cellIndex(cells: row.cells, id: cellID, start: cellStart) else { return }
             switch direction {
             case .left:
                 if cellIndex > 0 {
@@ -406,8 +398,8 @@ struct EPGGridScroller: View {
             let anchorX = preferredX ?? visibleAnchorX(of: cell)
             preferredX = anchorX
             let cells = rows[rowIndex].cells
-            guard let target = cells.last(where: { timeline.x(for: $0.start) <= anchorX }) ?? cells.first else { return }
-            focusCell(rowIndex: rowIndex, cell: target)
+            guard let index = EPGProgramStrip.cellIndex(cells: cells, timeline: timeline, atX: anchorX) else { return }
+            focusCell(rowIndex: rowIndex, cell: cells[index])
         }
 
         /// The x a programme "reads at": the midpoint of its visible span, so
@@ -425,9 +417,9 @@ struct EPGGridScroller: View {
         private func landVirtualFocus(onRow rowIndex: Int) {
             let cells = rows[rowIndex].cells
             let leadingX = sync.offset.x + 12
-            guard let cell = cells.last(where: { timeline.x(for: $0.start) <= leadingX }) ?? cells.first else { return }
+            guard let index = EPGProgramStrip.cellIndex(cells: cells, timeline: timeline, atX: leadingX) else { return }
             preferredX = nil
-            focusCell(rowIndex: rowIndex, cell: cell)
+            focusCell(rowIndex: rowIndex, cell: cells[index])
         }
 
         private func focusChannel(rowIndex: Int) {
@@ -437,7 +429,7 @@ struct EPGGridScroller: View {
         }
 
         private func focusCell(rowIndex: Int, cell: EPGProgramCell) {
-            virtualFocus = .cell(rowIndex: rowIndex, cellID: cell.id)
+            virtualFocus = .cell(rowIndex: rowIndex, cellID: cell.id, cellStart: cell.start)
             ensureCellVisible(rowIndex: rowIndex, cell: cell)
         }
 
@@ -510,7 +502,7 @@ struct EPGGridScroller: View {
         /// Menu from the programmes: collapse to the channel hub and snap
         /// back to now.
         private func handleExitCommand() {
-            guard case let .cell(rowIndex, _) = virtualFocus else { return }
+            guard case let .cell(rowIndex, _, _) = virtualFocus else { return }
             requestScroll(to: CGPoint(x: scrollTarget(forNow: Date()), y: sync.offset.y), animated: false)
             preferredX = nil
             virtualFocus = .channel(rowIndex: rowIndex)
@@ -520,8 +512,8 @@ struct EPGGridScroller: View {
             switch virtualFocus {
             case let .channel(rowIndex) where rows.indices.contains(rowIndex):
                 onPlay(rows[rowIndex].stream)
-            case let .cell(rowIndex, cellID) where rows.indices.contains(rowIndex):
-                guard let cell = rows[rowIndex].cells.first(where: { $0.id == cellID }) else { return }
+            case let .cell(rowIndex, cellID, cellStart) where rows.indices.contains(rowIndex):
+                guard let cell = focusedCell(in: rows[rowIndex], id: cellID, start: cellStart) else { return }
                 playCell(rows[rowIndex], cell)
             default:
                 break
@@ -540,11 +532,15 @@ struct EPGGridScroller: View {
         }
 
         private func showVirtualCellDetails() {
-            guard case let .cell(rowIndex, cellID) = virtualFocus, rows.indices.contains(rowIndex),
-                  let cell = rows[rowIndex].cells.first(where: { $0.id == cellID }),
+            guard case let .cell(rowIndex, cellID, cellStart) = virtualFocus, rows.indices.contains(rowIndex),
+                  let cell = focusedCell(in: rows[rowIndex], id: cellID, start: cellStart),
                   !cell.isGap
             else { return }
             selection = EPGSelection(id: cell.id, stream: rows[rowIndex].stream, cell: cell)
+        }
+
+        private func focusedCell(in row: EPGChannelRow, id: String, start: Date) -> EPGProgramCell? {
+            EPGProgramStrip.cellIndex(cells: row.cells, id: id, start: start).map { row.cells[$0] }
         }
 
         var virtualFocusRow: EPGChannelRow? {
@@ -570,12 +566,18 @@ struct EPGGridScroller: View {
 
         private var virtualFocusDescription: String {
             guard let row = virtualFocusRow else { return "" }
-            guard case let .cell(_, cellID) = virtualFocus,
-                  let cell = row.cells.first(where: { $0.id == cellID }), !cell.isGap
+            guard case let .cell(_, cellID, cellStart) = virtualFocus,
+                  let cell = focusedCell(in: row, id: cellID, start: cellStart), !cell.isGap
             else {
                 return row.name
             }
-            return "\(cell.title), \(row.name)"
+            guard let day = EPGDayLabel.accessibilityDay(forProgrammeStarting: cell.start, today: EPGDayLabel.today(at: now)) else {
+                return "\(cell.title), \(row.name)"
+            }
+            return String(
+                localized: "\(cell.title), \(row.name), \(day.formatted(EPGDayLabel.accessibilityDayFormat))",
+                comment: "tvOS VoiceOver description of the focused guide programme when it did not start today. Arguments: title, channel, and the programme's day (weekday, day, month)."
+            )
         }
     }
 #endif

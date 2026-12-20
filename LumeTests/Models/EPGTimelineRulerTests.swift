@@ -56,4 +56,40 @@ struct EPGTimelineRulerTests {
         #expect(!EPGTimeline.tickIsCoveredByNowPill(at(minutes: 30), now: now))
         #expect(!EPGTimeline.tickIsCoveredByNowPill(at(minutes: 60), now: now))
     }
+
+    // MARK: - Guide history windows
+
+    private static var utc: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(identifier: "UTC")!
+        return calendar
+    }
+
+    /// 08:47 UTC, so the window anchors on the 08:30 half hour.
+    private static let liveNow = Date(timeIntervalSince1970: 1_800_000_000 + 47 * 60)
+    private static let liveAnchor = Date(timeIntervalSince1970: 1_800_000_000 + 30 * 60)
+
+    @Test(arguments: [12, 24, 48, 72])
+    func `the live window reaches back the chosen hours and a day ahead`(hoursBehind: Int) {
+        let timeline = EPGTimeline.live(
+            now: Self.liveNow, pointsPerMinute: 10, hoursBehind: Double(hoursBehind), calendar: Self.utc
+        )
+        let behind = TimeInterval(hoursBehind) * 3600
+        #expect(timeline.start == Self.liveAnchor.addingTimeInterval(-behind))
+        #expect(timeline.end == Self.liveAnchor.addingTimeInterval(24 * 3600))
+        #expect(timeline.totalMinutes == CGFloat(hoursBehind + 24) * 60)
+    }
+
+    @Test(arguments: [12, 24, 48, 72])
+    func `the live window still parks on now`(hoursBehind: Int) {
+        let timeline = EPGTimeline.live(
+            now: Self.liveNow, pointsPerMinute: 10, hoursBehind: Double(hoursBehind), calendar: Self.utc
+        )
+        let parkedX = timeline.halfHourParkingX(forNow: Self.liveNow, leadIn: 10)
+
+        #expect(parkedX == timeline.x(for: Self.liveAnchor))
+        #expect(parkedX == CGFloat(hoursBehind) * 60 * 10)
+        let leadIn = (timeline.x(for: Self.liveNow) - parkedX) / 10
+        #expect(leadIn >= 10 && leadIn < 40)
+    }
 }

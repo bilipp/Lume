@@ -101,6 +101,7 @@ struct AVPlayerEngineView: View {
     #endif
 
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
 
     private let autoHideInterval: TimeInterval = 4
@@ -114,17 +115,17 @@ struct AVPlayerEngineView: View {
     var body: some View {
         ZStack {
             Color.black
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             AVPlayerVideoContainer(coordinator: coordinator)
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             // Always-present transparent layer that reliably catches taps over
             // the player surface, mirroring the VLCKit/KSPlayer hosts. Full
             // bleed: the host keeps the overlays inside the safe area on iOS,
             // but a tap at the very edges should still summon the controls.
             tapCatcher
-                .ignoresSafeArea()
+                .playerSurfaceIgnoresSafeArea()
 
             if isControlsVisible, !loadFailed {
                 controlsOverlay
@@ -421,7 +422,7 @@ struct AVPlayerEngineView: View {
         #if os(macOS)
             MacPlayerWindowRouter.shared.closePlayer()
         #else
-            dismiss.dismissPlayer()
+            dismiss.dismissPlayer(playerWillDismiss)
         #endif
     }
 

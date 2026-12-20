@@ -8,6 +8,7 @@ extension PlaylistDetailView {
         editPassword = playlist.password
         editEPGURL = playlist.epgURL ?? ""
         editMacAddress = playlist.macAddress ?? ""
+        editUserAgent = playlist.userAgent ?? ""
         if isStalker {
             do {
                 editStalkerIdentity = try StalkerIdentityStore().load(for: playlist)
