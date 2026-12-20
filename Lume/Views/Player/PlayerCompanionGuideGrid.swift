@@ -16,6 +16,7 @@
         let model: PlayerCompanionGuideGridModel
         let metrics: EPGMetrics
         let onSelectProgramme: ((PlayerCompanionGuideChannel, EPGProgramCell) -> Void)?
+        let onSelectChannel: ((PlayerCompanionGuideChannel) -> Void)?
 
         @State private var sync = EPGScrollSync()
         @State private var position = ScrollPosition()
@@ -36,7 +37,7 @@
                 .accessibilityHidden(true)
 
                 HStack(spacing: metrics.channelColumnGap) {
-                    PlayerCompanionGuideColumn(model: model, metrics: metrics, sync: sync)
+                    PlayerCompanionGuideColumn(model: model, metrics: metrics, sync: sync, onSelectChannel: onSelectChannel)
                     grid
                 }
             }
@@ -115,17 +116,24 @@
         let model: PlayerCompanionGuideGridModel
         let metrics: EPGMetrics
         let sync: EPGScrollSync
+        let onSelectChannel: ((PlayerCompanionGuideChannel) -> Void)?
 
         var body: some View {
             Color.clear
                 .frame(width: metrics.channelColumnWidth)
                 .frame(maxHeight: .infinity)
                 .overlay(alignment: .top) {
-                    PlayerCompanionGuideColumnCells(model: model, metrics: metrics, sync: sync)
-                        .equatable()
-                        .offset(y: -sync.mirror.y)
+                    PlayerCompanionGuideColumnCells(
+                        model: model, metrics: metrics, sync: sync, onSelectChannel: onSelectChannel
+                    )
+                    .equatable()
+                    .offset(y: -sync.mirror.y)
                 }
                 .clipped()
+                // `clipped()` leaves hit testing alone: without this, a realized
+                // cell scrolled past the column's top would take taps meant for
+                // the player above it.
+                .contentShape(Rectangle())
         }
     }
 
@@ -135,6 +143,9 @@
         let metrics: EPGMetrics
         /// Observed for `rowWindow` only.
         let sync: EPGScrollSync
+        /// Not compared: what it reads of the pane, the list's scope, only
+        /// changes along with the rows.
+        let onSelectChannel: ((PlayerCompanionGuideChannel) -> Void)?
 
         static func == (lhs: Self, rhs: Self) -> Bool {
             lhs.model.rows.count == rhs.model.rows.count
@@ -160,13 +171,57 @@
             )
         }
 
+        @ViewBuilder
         private func cell(_ channel: PlayerCompanionGuideChannel, isPlaying: Bool) -> some View {
+            if let onSelectChannel {
+                Button {
+                    onSelectChannel(channel)
+                } label: {
+                    Color.clear.frame(width: metrics.channelColumnWidth, height: metrics.rowHeight)
+                }
+                .buttonStyle(ChannelButtonStyle(channel: channel, metrics: metrics, isPlaying: isPlaying))
+                .accessibilityLabel(Text(channel.name))
+                .accessibilityAddTraits(isPlaying ? .isSelected : [])
+            } else {
+                ChannelCell(channel: channel, metrics: metrics, isPlaying: isPlaying, isPressed: false)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(isPlaying ? .isSelected : [])
+            }
+        }
+    }
+
+    /// Draws a channel button as its cell: the hub card while pressed.
+    private struct ChannelButtonStyle: ButtonStyle {
+        let channel: PlayerCompanionGuideChannel
+        let metrics: EPGMetrics
+        let isPlaying: Bool
+
+        func makeBody(configuration: Configuration) -> some View {
+            ChannelCell(channel: channel, metrics: metrics, isPlaying: isPlaying, isPressed: configuration.isPressed)
+                .contentShape(Rectangle())
+                .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
+        }
+    }
+
+    /// A channel cell, ringed in the accent colour while it is the one playing.
+    private struct ChannelCell: View {
+        let channel: PlayerCompanionGuideChannel
+        let metrics: EPGMetrics
+        let isPlaying: Bool
+        let isPressed: Bool
+
+        private var highlight: EPGChannelCellHighlight {
+            if isPressed { return .hub }
+            return isPlaying ? .row : .none
+        }
+
+        var body: some View {
             EPGChannelCell(
                 name: channel.name,
                 logoURL: channel.logoURL,
                 catchupCapable: channel.catchupCapable,
                 metrics: metrics,
-                highlight: isPlaying ? .row : .none
+                highlight: highlight
             )
             .overlay {
                 if isPlaying {
@@ -174,8 +229,6 @@
                         .strokeBorder(LiveTVPalette.accent, lineWidth: 2)
                 }
             }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(isPlaying ? .isSelected : [])
         }
     }
 

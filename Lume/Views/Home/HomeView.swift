@@ -279,15 +279,15 @@ struct HomeView: View {
         if isSectionEnabled(section) {
             switch section {
             case .recentlyWatched:
-                rail("Recently Watched", recentlyWatched, onRemove: removeFromRecentlyWatched)
+                rail("Recently Watched", recentlyWatched, liveScope: .recentlyWatched, onRemove: removeFromRecentlyWatched)
             case .favorites:
-                rail("Favorites", favorites)
+                rail("Favorites", favorites, liveScope: .favorites)
             case .forYou:
                 ForYouRow(
                     items: recommendations,
                     seriesResume: seriesResume,
                     isLoading: !recommendationsLoaded,
-                    onPlayLive: playChannel,
+                    onPlayLive: { playChannel($0, scope: nil) },
                     onVote: vote,
                     animationNamespace: animationNamespace
                 )
@@ -318,10 +318,12 @@ struct HomeView: View {
 
     /// A standard Home rail that only renders when it has items. The Recently
     /// Watched rail passes `onRemove` to add its remove-from-history action.
+    /// `liveScope` is the Live TV list a channel played from the rail surfs.
     @ViewBuilder
     private func rail(
         _ title: LocalizedStringKey,
         _ items: [HomeMediaItem],
+        liveScope: LiveChannelScope? = nil,
         onRemove: ((HomeMediaItem) -> Void)? = nil
     ) -> some View {
         if !items.isEmpty {
@@ -329,7 +331,7 @@ struct HomeView: View {
                 title: title,
                 items: items,
                 seriesResume: seriesResume,
-                onPlayLive: playChannel,
+                onPlayLive: { playChannel($0, scope: liveScope) },
                 onRemove: onRemove,
                 onStartMultiView: startMultiView,
                 animationNamespace: animationNamespace
@@ -527,9 +529,9 @@ struct HomeView: View {
         #endif
     }
 
-    private func playChannel(_ stream: LiveStream) {
+    private func playChannel(_ stream: LiveStream, scope: LiveChannelScope?) {
         guard let media = PlayableMedia.from(
-            stream: stream, ownedByOneOf: playlists, surfScope: LiveSurfScope(catalogScope)
+            stream: stream, ownedByOneOf: playlists, scope: scope, surfScope: LiveSurfScope(catalogScope)
         ) else { return }
         if ExternalPlayback.open(media) { return }
         #if os(macOS)
