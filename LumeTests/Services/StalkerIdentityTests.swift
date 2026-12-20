@@ -40,6 +40,19 @@ struct StalkerIdentityTests {
         #expect(!StalkerIdentityStore.legacyAccountMatches(account, playlist: playlist))
     }
 
+    @Test func `legacy records migrate to playlist IDs without copying account credentials`() throws {
+        let playlist = Playlist(name: "Synthetic", serverURL: "https://portal.example.invalid/", username: "", password: "")
+        playlist.macAddress = "00:1a:79:00:00:01"
+        let data = Data(#"{"account":["https://portal.example.invalid/"," 00:1A:79:00:00:01 ","",""],"identity":{"deviceId1":"ONE"}}"#.utf8)
+        let migrated = try #require(try StalkerIdentityStore.migratedLegacyRecord(data, for: playlist))
+        #expect(migrated.identity.deviceId1 == "ONE")
+        let object = try #require(JSONSerialization.jsonObject(with: migrated.data) as? [String: Any])
+        #expect(object["playlistID"] as? String == playlist.id.uuidString)
+        #expect(object["account"] == nil)
+        playlist.password = "ROTATED-PASSWORD"
+        #expect(try StalkerIdentityStore.migratedLegacyRecord(data, for: playlist) == nil)
+    }
+
     @Test func `block reasons classify common portal refusals without leaking identifiers`() {
         #expect(StalkerBlockReason.classify("Device conflict - Serial Number mismatch (SN1001)") == .serialMismatch)
         #expect(StalkerBlockReason.classify("Device conflict on another device") == .deviceMismatch)

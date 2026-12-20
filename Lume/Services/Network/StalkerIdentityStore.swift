@@ -32,6 +32,14 @@ nonisolated struct StalkerIdentityStore {
             && account[3] == playlist.password
     }
 
+    static func migratedLegacyRecord(_ data: Data, for playlist: Playlist) throws -> (identity: StalkerIdentity, data: Data)? {
+        guard let legacy = try? JSONDecoder().decode(LegacyRecord.self, from: data),
+              legacy.matches(playlist)
+        else { return nil }
+        let migrated = Record(playlistID: playlist.id, identity: legacy.identity)
+        return (legacy.identity, try JSONEncoder().encode(migrated))
+    }
+
     private func query(_ reference: String) -> [String: Any] {
         [
             kSecClass as String: kSecClassGenericPassword,
@@ -58,12 +66,8 @@ nonisolated struct StalkerIdentityStore {
             guard record.playlistID == playlist.id else { throw StalkerIdentityError.localIdentityRequired }
             return record.identity
         }
-        guard let legacy = try? JSONDecoder().decode(LegacyRecord.self, from: data),
-              legacy.matches(playlist)
-        else { throw StalkerIdentityError.localIdentityRequired }
-        let migrated = Record(playlistID: playlist.id, identity: legacy.identity)
-        let encoded = try JSONEncoder().encode(migrated)
-        let statusOfUpdate = SecItemUpdate(query(reference) as CFDictionary, [kSecValueData as String: encoded] as CFDictionary)
+        guard let migrated = try Self.migratedLegacyRecord(data, for: playlist) else { throw StalkerIdentityError.localIdentityRequired }
+        let statusOfUpdate = SecItemUpdate(query(reference) as CFDictionary, [kSecValueData as String: migrated.data] as CFDictionary)
         guard statusOfUpdate == errSecSuccess else { throw StalkerIdentityError.storageUnavailable }
         return migrated.identity
     }
