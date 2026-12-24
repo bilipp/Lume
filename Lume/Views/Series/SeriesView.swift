@@ -127,12 +127,19 @@ struct SeriesView: View {
             .navigationDestination(for: GenreSelection.self) { selection in
                 SeriesGenreView(genre: selection.genre, scope: scope, animationNamespace: animationNamespace)
             }
+            .navigationDestination(for: Movie.self) { movie in
+                MovieDetailView(movie: movie, animationNamespace: animationNamespace)
+                #if os(iOS)
+                    .navigationTransition(.zoom(sourceID: movie.id, in: animationNamespace))
+                #endif
+            }
             .navigationDestination(for: Series.self) { series in
                 SeriesDetailView(series: series, animationNamespace: animationNamespace)
                 #if os(iOS)
                     .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
                 #endif
             }
+            .personDestination()
         }
     }
 

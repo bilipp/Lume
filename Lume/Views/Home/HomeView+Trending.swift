@@ -58,8 +58,7 @@ extension HomeView {
         movies: [TrendingTitle],
         tvSeries: [TrendingTitle]
     ) -> (movies: [HomeMediaItem], series: [HomeMediaItem], heroes: [HeroItem]) {
-        let moviesByTmdbId = fetchMovies(tmdbIds: movies.map(\.id))
-        let seriesByTmdbId = fetchSeries(tmdbIds: tvSeries.map(\.id))
+        let matches = libraryMatcher.matches(movieIDs: movies.map(\.id), seriesIDs: tvSeries.map(\.id), in: modelContext)
 
         var movieItems: [HomeMediaItem] = []
         var seriesItems: [HomeMediaItem] = []
@@ -68,7 +67,7 @@ extension HomeView {
         for index in 0 ..< maxCount {
             if index < movies.count {
                 let title = movies[index]
-                if let movie = moviesByTmdbId[title.id] {
+                if let movie = matches.movies[title.id] {
                     movieItems.append(.movie(movie))
                     heroes.append(.movie(
                         movie,
@@ -79,7 +78,7 @@ extension HomeView {
             }
             if index < tvSeries.count {
                 let title = tvSeries[index]
-                if let series = seriesByTmdbId[title.id] {
+                if let series = matches.series[title.id] {
                     seriesItems.append(.series(series))
                     heroes.append(.series(
                         series,
@@ -204,12 +203,11 @@ extension HomeView {
             case let .show(id): showIDs.append(id)
             }
         }
-        let moviesByTmdbId = fetchMovies(tmdbIds: movieIDs)
-        let seriesByTmdbId = fetchSeries(tmdbIds: showIDs)
+        let matches = libraryMatcher.matches(movieIDs: movieIDs, seriesIDs: showIDs, in: modelContext)
         let matched: [HomeMediaItem] = titles.compactMap { title in
             switch title {
-            case let .movie(id): moviesByTmdbId[id].map(HomeMediaItem.movie)
-            case let .show(id): seriesByTmdbId[id].map(HomeMediaItem.series)
+            case let .movie(id): matches.movies[id].map(HomeMediaItem.movie)
+            case let .show(id): matches.series[id].map(HomeMediaItem.series)
             }
         }
         return Array(matched.prefix(20))
@@ -217,42 +215,10 @@ extension HomeView {
 
     // MARK: - Batched catalog lookup
 
-    /// All in-scope catalog matches for the given TMDB ids from one
-    /// query, keyed by id. The per-title variant this replaces issued one fetch
-    /// per trending/watchlist row — hundreds of sequential main-context
-    /// round-trips on every Home load.
-    private func fetchMovies(tmdbIds: [Int]) -> [Int: Movie] {
-        let ids = Set(tmdbIds)
-        guard !ids.isEmpty else { return [:] }
-        let descriptor = FetchDescriptor<Movie>(predicate: movieTmdbIdPredicate(ids: ids))
-        let scope = scopeMatcher
-        var copies: [Int: [Movie]] = [:]
-        for movie in (try? modelContext.fetch(descriptor)) ?? []
-            where scope.contains(movie.id, .movies) && !restriction.hides(categoryID: movie.categoryId)
-        {
-            guard let tmdbId = movie.tmdbId else { continue }
-            copies[tmdbId, default: []].append(movie)
-        }
-        let ranking = titleRanking
-        let grouped = groupDuplicateTitles
-        return copies.mapValues { ranking.best(of: $0, grouped: grouped) }
-    }
-
-    private func fetchSeries(tmdbIds: [Int]) -> [Int: Series] {
-        let ids = Set(tmdbIds)
-        guard !ids.isEmpty else { return [:] }
-        let descriptor = FetchDescriptor<Series>(predicate: seriesTmdbIdPredicate(ids: ids))
-        let scope = scopeMatcher
-        var copies: [Int: [Series]] = [:]
-        for series in (try? modelContext.fetch(descriptor)) ?? []
-            where scope.contains(series.id, .series) && !restriction.hides(categoryID: series.categoryId)
-        {
-            guard let tmdbId = series.tmdbId else { continue }
-            copies[tmdbId, default: []].append(series)
-        }
-        let ranking = titleRanking
-        let grouped = groupDuplicateTitles
-        return copies.mapValues { ranking.best(of: $0, grouped: grouped) }
+    /// Matches in one query per type rather than one fetch per row. Locked
+    /// playlists are left to the scope, which never lists one.
+    private var libraryMatcher: LibraryTMDBMatcher {
+        LibraryTMDBMatcher(ranking: titleRanking, restriction: restriction, grouped: groupDuplicateTitles)
     }
 }
 

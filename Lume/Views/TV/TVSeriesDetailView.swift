@@ -132,7 +132,10 @@
 
                     if !displayedCast.isEmpty {
                         TVRail(title: "Cast", items: displayedCast) { member in
-                            TVCastCard(member: member)
+                            TVCastLink(
+                                route: PersonRoute(member: member),
+                                role: member.role
+                            )
                         }
                     }
 
@@ -146,7 +149,7 @@
 
                     if !similar.isEmpty {
                         TVRail(title: "You May Also Like", items: similar) { item in
-                            posterLink(for: item)
+                            TVPosterLink(item: item)
                                 .railFavoriteMenu(item, in: modelContext, groupStates: $railGroupStates)
                         }
                     }
@@ -313,26 +316,6 @@
             }
             .padding(.horizontal, TVDetailMetrics.horizontalInset)
             .focusSection()
-        }
-
-        // MARK: - Rail items
-
-        @ViewBuilder
-        private func posterLink(for item: HomeMediaItem) -> some View {
-            switch item {
-            case let .movie(movie):
-                NavigationLink(value: movie) {
-                    TVPosterCard(title: item.title, imageURL: item.imageURL)
-                }
-                .buttonStyle(TVCardButtonStyle())
-            case let .series(series):
-                NavigationLink(value: series) {
-                    TVPosterCard(title: item.title, imageURL: item.imageURL)
-                }
-                .buttonStyle(TVCardButtonStyle())
-            case .live:
-                EmptyView()
-            }
         }
 
         // MARK: - Derived data

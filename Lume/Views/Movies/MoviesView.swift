@@ -135,6 +135,13 @@ struct MoviesView: View {
                     .navigationTransition(.zoom(sourceID: movie.id, in: animationNamespace))
                 #endif
             }
+            .navigationDestination(for: Series.self) { series in
+                SeriesDetailView(series: series, animationNamespace: animationNamespace)
+                #if os(iOS)
+                    .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
+                #endif
+            }
+            .personDestination()
         }
     }
 

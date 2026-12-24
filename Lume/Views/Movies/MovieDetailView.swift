@@ -82,7 +82,7 @@ struct MovieDetailView: View {
                         .transition(.opacity)
                 }
             }
-            .background(backgroundColor)
+            .background(Color.detailBackground)
             .paywall(isPresented: $showDownloadPaywall, highlight: .downloads)
             #if os(iOS)
                 .toolbar(.hidden, for: .tabBar)
@@ -282,16 +282,6 @@ struct MovieDetailView: View {
             rating: movie.rating > 0 ? movie.rating : nil,
             contentRating: movie.contentRating
         )
-    }
-
-    private var backgroundColor: Color {
-        #if os(macOS)
-            Color(nsColor: .windowBackgroundColor)
-        #elseif os(tvOS)
-            Color.black
-        #else
-            Color(uiColor: .systemBackground)
-        #endif
     }
 
     /// The playlist this movie actually belongs to (ids are `"<playlistUUID>-…"`),

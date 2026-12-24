@@ -237,6 +237,7 @@ struct HomeView: View {
                     .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
                 #endif
             }
+            .personDestination()
             .homeDownloadsDestination()
             .homeHeroDestination(heroSelection, animationNamespace: animationNamespace)
             .environment(\.titleGroupStates, groupStates)

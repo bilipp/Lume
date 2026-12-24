@@ -56,6 +56,19 @@ enum DetailMetrics {
     }
 }
 
+extension Color {
+    /// The page background of the movie, series and person detail pages.
+    static var detailBackground: Color {
+        #if os(macOS)
+            Color(nsColor: .windowBackgroundColor)
+        #elseif os(tvOS)
+            Color.black
+        #else
+            Color(uiColor: .systemBackground)
+        #endif
+    }
+}
+
 // MARK: - Backdrop image
 
 /// A wide artwork fill that prefers the TMDB backdrop and gracefully falls back
@@ -269,7 +282,13 @@ struct CastRow: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: 16) {
                 ForEach(cast) { member in
-                    CastCard(member: member)
+                    NavigationLink(value: PersonRoute(member: member)) {
+                        CastCard(name: member.name, role: member.role, profilePath: member.profilePath)
+                    }
+                    .buttonStyle(.plain)
+                    .detailCardHoverEffect(cornerRadius: 12)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityHint(Text("person.cast.hint"))
                 }
             }
             .padding(.horizontal, DetailMetrics.contentPadding)
@@ -278,34 +297,28 @@ struct CastRow: View {
 }
 
 private struct CastCard: View {
-    let member: CastMember
+    let name: String
+    let role: String?
+    let profilePath: String?
 
     var body: some View {
         VStack(spacing: 8) {
-            CachedAsyncImage(url: TMDBClient.profileURL(member.profilePath), maxPixelSize: 78) { phase in
-                switch phase {
-                case let .success(image):
-                    image.resizable().aspectRatio(contentMode: .fill)
-                case .empty where member.profilePath != nil:
-                    Rectangle().fill(Color.gray.opacity(0.25)).overlay { ProgressView() }
-                default:
-                    Rectangle().fill(Color.gray.opacity(0.25))
-                        .overlay {
-                            Image(systemName: "person.fill")
-                                .font(.title)
-                                .foregroundStyle(.secondary)
-                        }
-                }
-            }
+            ProfileImage(
+                path: profilePath,
+                maxPixelSize: 78,
+                placeholderFill: Color.gray.opacity(0.25),
+                iconFont: .title,
+                iconStyle: .secondary
+            )
             .frame(width: 78, height: 78)
             .clipShape(Circle())
 
             VStack(spacing: 2) {
-                Text(member.name)
+                Text(name)
                     .font(.caption.weight(.semibold))
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
-                if let role = member.role, !role.isEmpty {
+                if let role, !role.isEmpty {
                     Text(role)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -315,6 +328,19 @@ private struct CastCard: View {
             }
         }
         .frame(width: 92)
+        .contentShape(Rectangle())
+    }
+}
+
+extension View {
+    @ViewBuilder
+    func detailCardHoverEffect(cornerRadius: CGFloat) -> some View {
+        #if os(iOS) || os(visionOS)
+            contentShape(.hoverEffect, RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+                .hoverEffect(.highlight)
+        #else
+            self
+        #endif
     }
 }
 
@@ -366,6 +392,7 @@ struct SimilarRow: View {
 struct DetailPosterCard: View {
     let title: String
     let imageURL: URL?
+    var subtitle: String?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -390,10 +417,18 @@ struct DetailPosterCard: View {
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .shadow(radius: 2)
 
-            Text(title)
-                .font(.caption)
-                .lineLimit(2)
-                .frame(width: 120, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.caption)
+                    .lineLimit(2)
+                if let subtitle {
+                    Text(subtitle)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            .frame(width: 120, alignment: .leading)
         }
     }
 }

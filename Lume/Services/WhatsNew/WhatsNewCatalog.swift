@@ -24,6 +24,20 @@ nonisolated enum WhatsNewCatalog {
 
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
+            version: AppVersion(3, 7),
+            highlights: [
+                WhatsNewItem(
+                    id: "3.7.cast-pages",
+                    symbol: "person.crop.circle",
+                    title: text("whatsNew.3_7.castPages.title", "Explore the Cast"),
+                    summary: text(
+                        "whatsNew.3_7.castPages.summary",
+                        "Select an actor on a movie or series page to see their biography and the other titles they appear in."
+                    )
+                )
+            ]
+        ),
+        WhatsNewRelease(
             version: AppVersion(3, 6),
             highlights: [
                 WhatsNewItem(

@@ -91,7 +91,7 @@ struct SeriesDetailView: View {
                         .transition(.opacity)
                 }
             }
-            .background(backgroundColor)
+            .background(Color.detailBackground)
             #if os(iOS)
                 .toolbar(.hidden, for: .tabBar)
                 .navigationBarBackButtonHidden(true)
@@ -394,16 +394,6 @@ struct SeriesDetailView: View {
     /// every body evaluation, so it must stay O(episodes) with no sorting.
     var nextEpisode: Episode? {
         SeriesEpisodeProgress.nextEpisode(in: shown.episodes, fallback: seasonEpisodes.first)
-    }
-
-    private var backgroundColor: Color {
-        #if os(macOS)
-            Color(nsColor: .windowBackgroundColor)
-        #elseif os(tvOS)
-            Color.black
-        #else
-            Color(uiColor: .systemBackground)
-        #endif
     }
 
     /// The playlist that owns the copy on screen, which plays its episodes.
