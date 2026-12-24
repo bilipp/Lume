@@ -34,7 +34,7 @@ nonisolated struct TMDBClient {
         case week
     }
 
-    private let baseURL = Self.configuredBaseURL
+    private let baseURL: String
     private static let imageBaseURL = "https://image.tmdb.org/t/p/"
     private let session: URLSession
     private let token: String?
@@ -44,20 +44,22 @@ nonisolated struct TMDBClient {
     /// override in iOS Settings — there is deliberately no in-app language
     /// picker. Every request localises text, and the title-detail requests also
     /// localise videos and logo artwork.
-    private let language: String
+    let language: String
 
     /// The ISO 639-1 portion of `language` (e.g. `de` from `de-DE`). Used for
     /// the `include_image_language` / `include_video_language` parameters and
     /// for ranking logos, which TMDB keys by language code only.
-    private var languageCode: String {
+    var languageCode: String {
         String(language.prefix { $0 != "-" })
     }
 
     init(
         session: URLSession = .shared,
         token: String? = TMDBClient.tokenFromBundle(),
-        language: String = TMDBClient.preferredLanguageCode()
+        language: String = TMDBClient.preferredLanguageCode(),
+        baseURL: String = TMDBClient.configuredBaseURL
     ) {
+        self.baseURL = baseURL
         self.session = session
         self.token = token
         self.language = language
@@ -257,9 +259,9 @@ nonisolated struct TMDBClient {
 
     // MARK: - Networking
 
-    private func get<T: Decodable>(_ path: String) async throws -> T {
+    func get<T: Decodable>(_ path: String, language override: String? = nil) async throws -> T {
         guard isConfigured, let token else { throw TMDBError.missingToken }
-        let localizedPath = TMDBClient.pathWithLanguage(path, language: language)
+        let localizedPath = TMDBClient.pathWithLanguage(path, language: override ?? language)
         guard let url = URL(string: baseURL + localizedPath) else { throw TMDBError.invalidURL }
 
         var request = URLRequest(url: url)

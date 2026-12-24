@@ -18069,6 +18069,186 @@
           }
         }
       }
+    },
+    "whatsNew.3_7.castPages.summary" : {
+      "comment" : "What’s New 3.7 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر ممثلًا في صفحة فيلم أو مسلسل لترى سيرته الذاتية والأعمال الأخرى التي شارك فيها."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle auf der Seite eines Films oder einer Serie einen Schauspieler, um seine Biografie und seine weiteren Titel zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Select an actor on a movie or series page to see their biography and the other titles they appear in."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecciona a un actor en la página de una película o serie para ver su biografía y los otros títulos en los que aparece."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sélectionnez un acteur sur la page d’un film ou d’une série pour découvrir sa biographie et les autres titres dans lesquels il joue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seleziona un attore nella pagina di un film o di una serie per vedere la sua biografia e gli altri titoli in cui recita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映画やシリーズのページで俳優を選ぶと、その経歴とほかの出演作を見られます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "영화나 시리즈 페이지에서 배우를 선택하면 약력과 다른 출연작을 볼 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecteer een acteur op de pagina van een film of serie om de biografie te zien en de andere titels waarin die speelt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz aktora na stronie filmu lub serialu, aby zobaczyć jego biografię i inne tytuły, w których występuje."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Selecione um ator na página de um filme ou série para ver a biografia e os outros títulos em que participa."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите актёра на странице фильма или сериала, чтобы увидеть его биографию и другие работы с его участием."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bir film ya da dizi sayfasında bir oyuncuyu seçerek biyografisini ve rol aldığı diğer yapımları görün."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在电影或剧集页面中选择一位演员，即可查看其简介和参演的其他作品。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_7.castPages.title" : {
+      "comment" : "What’s New 3.7 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "تعرّف على طاقم التمثيل"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Besetzung entdecken"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore the Cast"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descubre el reparto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Découvrez la distribution"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scopri il cast"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "キャストをもっと知る"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "출연진 살펴보기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ontdek de cast"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poznaj obsadę"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Explore o elenco"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Знакомьтесь с актёрами"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oyuncuları Keşfedin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "探索演员阵容"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

@@ -154,6 +154,7 @@ adapted per size class
 #### 🎬 Movies & Series
 - Category-based browsing with poster grids and horizontal rails
 - Rich detail views: plot, rating, cast, director, genre, runtime, release date
+- **Cast pages**: select an actor to see their photo, biography, age and other roles, with the titles in your library first and ready to play (on Apple TV, library titles only)
 - **External ratings** from IMDb, Rotten Tomatoes (critics & audience), Metacritic, Trakt, Letterboxd, and TMDB (via MDBList)
 - Season / episode navigation with **per-episode progress**
 - TMDB-enriched artwork, logos, and trailers

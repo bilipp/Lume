@@ -407,63 +407,14 @@
         }
     }
 
-    // MARK: - Cast card
-
-    struct TVCastCard: View {
-        let member: CastMember
-
-        @FocusState private var isFocused: Bool
-
-        var body: some View {
-            VStack(spacing: 14) {
-                CachedAsyncImage(url: TMDBClient.profileURL(member.profilePath, size: "w342"), maxPixelSize: 160) { phase in
-                    switch phase {
-                    case let .success(image):
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    case .empty where member.profilePath != nil:
-                        Rectangle().fill(Color.white.opacity(0.08)).overlay { ProgressView() }
-                    default:
-                        Rectangle().fill(Color.white.opacity(0.08))
-                            .overlay {
-                                Image(systemName: "person.fill")
-                                    .font(.system(size: 56))
-                                    .foregroundStyle(.white.opacity(0.5))
-                            }
-                    }
-                }
-                .frame(width: TVDetailMetrics.castAvatar, height: TVDetailMetrics.castAvatar)
-                .clipShape(Circle())
-                .overlay(
-                    Circle().stroke(.white.opacity(isFocused ? 0.9 : 0), lineWidth: 4)
-                )
-
-                VStack(spacing: 4) {
-                    Text(member.name)
-                        .font(.system(size: 24, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .lineLimit(1)
-                    if let role = member.role, !role.isEmpty {
-                        Text(role)
-                            .font(.system(size: 22))
-                            .foregroundStyle(.white.opacity(0.6))
-                            .lineLimit(1)
-                    }
-                }
-                .frame(width: TVDetailMetrics.castCardWidth)
-            }
-            .focusable(true)
-            .focused($isFocused)
-            .scaleEffect(isFocused ? 1.08 : 1.0)
-            .animation(.easeOut(duration: 0.18), value: isFocused)
-        }
-    }
-
     // MARK: - Poster card
 
     /// A poster-style card for the "You May Also Like" / collection rails.
     struct TVPosterCard: View {
         let title: String
         let imageURL: URL?
+        /// A second line under the title, such as the role on a person page.
+        var subtitle: String?
 
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {
@@ -492,6 +443,14 @@
                     .foregroundStyle(.white)
                     .lineLimit(2)
                     .frame(width: TVDetailMetrics.posterCardWidth, alignment: .leading)
+
+                if let subtitle, !subtitle.isEmpty {
+                    Text(subtitle)
+                        .font(.system(size: 22))
+                        .foregroundStyle(.white.opacity(0.6))
+                        .lineLimit(1)
+                        .frame(width: TVDetailMetrics.posterCardWidth, alignment: .leading)
+                }
             }
         }
     }

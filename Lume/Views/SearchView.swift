@@ -151,6 +151,7 @@ struct SearchView: View {
                     .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
                 #endif
             }
+            .personDestination()
             .task(id: searchText) {
                 // Debounce raw keystrokes. .task(id:) cancels the in-flight task
                 // (including this sleep) the instant searchText changes, so the
