@@ -35,6 +35,7 @@ Release would change what ships. Debug, Release and Sideload are untouched.
 | Microbenchmarks | `ParsingBenchmarks`, `PersistenceBenchmarks`, `M3UPersistenceBenchmarks` | Parser / import regressions |
 | Browse read path | `BrowseQueryBenchmarks`, `EPGQueryBenchmarks` | A browse fetch going back to scanning |
 | Sports resolve | `SportsQueryBenchmarks` | The fixture→channel resolve going back to an unbounded guide scan |
+| Guide refresh | `EPGRefreshBenchmarks` | A refresh going back to holding every channel or programme in memory |
 | Player navigation | `BrowseQueryBenchmarks+Navigation` | A previous/next lookup going back to reading the whole list |
 | Combined browse | `CombinedBrowseQueryBenchmarks` | A multi-playlist fetch leaving SQL for a per-member fetch-and-merge |
 | End-to-end import | `M3UColdImportBenchmarks` | The whole production cold import, phase by phase |
@@ -267,6 +268,36 @@ materializing rows: about 7.5 s for the guide rows in the window and 2 s for the
 can match it, matching scored every channel against every fixture — 11.4M pairs
 here, which does not finish in a benchmark run. A jump back toward that means a
 fixture is being scored against channels the index should have excluded.
+
+## The guide refresh stays flat in memory
+
+`EPGRefreshBenchmarks` drives the production `EPGSyncManager.syncAllSources()`
+over 56,713 channels and a guide of 120,000 programmes that hasn't changed since
+the last refresh. No programme is written, so what it measures is the reading: the
+channels to guide, the guide file against the stored listings, and the whole
+listings table again to find the outdated ones.
+
+Read the peak. The refresh starts shortly after launch, next to whatever the
+viewer just put on, and an Apple TV ends the app when the two together need too
+much. Both whole-table reads used to go through a single `ModelContext`, which
+keeps every row it has handed out. `propertiesToFetch` and
+`enumerate(_:batchSize:)` don't change that. `PagedRead` gives every page a
+context of its own.
+
+iPhone 17 Pro simulator (iOS 27.0), Benchmark configuration, 2026-12-25, both
+measured passes:
+
+| | Clock | Peak memory |
+|---|---|---|
+| One context per table | 5.4 s, 4.6 s | 238 MB, 85 MB |
+| `PagedRead` | 4.6 s, 4.5 s | 59 MB, 59 MB |
+
+Compare the first pass: the second runs in the same process and read far lower
+before the change.
+
+The app itself, launched with the same number of channels and a guide two days
+old (96,000 programmes to write and as many to delete), peaked at 405 MB before
+the change and 72 MB after it, in three runs each.
 
 ## The Lume Cloud push at 100k content rows
 

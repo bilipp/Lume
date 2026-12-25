@@ -159,6 +159,8 @@ Three separate `ModelContainer`s:
 ### SwiftData
 - Enrichment saves run on a **background** `ModelContext` (`ContentSyncManager.enrich*`) — not the view context.
 - Main-thread saves during playback stall KSPlayer every ~5 s. Buffer to `UserDefaults`; flush at playback boundaries.
+- Never read a whole catalog or guide table through one `ModelContext`. It keeps every row it handed out, and neither `enumerate(_:batchSize:)` nor `propertiesToFetch` changes that: 56k channels cost 232 MB, and an Apple TV ends the app instead of swapping. Use `PagedRead`.
+- A background guide refresh waits while a player covers the app (`EPGSyncService.mustWaitForPlayer`). Sync Now doesn't. A Mac player in its own window and the tvOS guide preview don't count; the preview pauses for the refresh.
 - `PlaylistDeletion` helper must be used for any playlist removal (UI **and** iCloud reconcile) — `Movie`/`Series`/`LiveStream` have no cascade relationship to `Playlist`.
 - The reconciler after `switchProfile` rebuilds the dropped content shadow — don't remove that pass; optimize the fetch predicate instead.
 

@@ -1,5 +1,6 @@
 import Foundation
 @testable import Lume
+import os
 import SwiftData
 import Testing
 
@@ -169,6 +170,29 @@ struct StalkerPortalGuideSyncTests {
         let sourceID = source.id
         let stored = try ModelContext(container).fetch(FetchDescriptor<EPGSource>(predicate: #Predicate { $0.id == sourceID }))
         #expect(stored.first?.syncStatus == .error)
+    }
+
+    /// A portal's guide is held in memory rather than in a file, so a refresh
+    /// that waits has to do so before it asks for one.
+    @Test func `a portal is asked for its guide after the wait`() async throws {
+        let container = try makeTestContainer()
+        let context = ModelContext(container)
+        let playlist = Playlist(name: "Portal", portalURL: "http://portal.test/c/", macAddress: "00:1A:79:00:00:00")
+        context.insert(playlist)
+        let key = StalkerPortalGuide.channelKey(playlistID: playlist.id, streamId: 2)
+        context.insert(LiveStream(id: "\(playlist.id.uuidString)-live-2", streamId: 2, name: "Films", epgChannelId: key))
+        context.insert(EPGSource(name: "Portal", url: StalkerPortalGuide.sourceURL(playlistID: playlist.id), playlistID: playlist.id))
+        try context.save()
+
+        let steps = OSAllocatedUnfairLock(initialState: [String]())
+        let now = Int(Date().timeIntervalSince1970)
+        let synced = await EPGSyncManager(modelContainer: container) { _, _ in
+            steps.withLock { $0.append("fetch") }
+            return [StalkerEPGProgramme(channelId: "2", title: "Film", start: now, stop: now + 3600)]
+        }.syncAllSources(beforeIngest: { steps.withLock { $0.append("wait") } })
+
+        #expect(synced)
+        #expect(steps.withLock(\.self) == ["wait", "fetch"])
     }
 
     private static func xmltvTime(_ secs: Int) -> String {
