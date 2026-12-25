@@ -62,10 +62,7 @@ nonisolated enum TraktPendingWatchedStore {
     /// Where the parked state lives. Excluded from backup — the next import
     /// rebuilds it from Trakt.
     static var fileURL: URL? {
-        guard let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { return nil }
-        return support.appendingPathComponent("TraktPendingWatched.json")
+        AppDataDirectory.url?.appendingPathComponent("TraktPendingWatched.json")
     }
 
     static func load() -> TraktPendingWatched {
