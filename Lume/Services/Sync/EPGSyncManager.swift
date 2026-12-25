@@ -23,8 +23,10 @@
 //  matches to the second — and the guide drew their schedules on top of each
 //  other.
 //
-//  Memory stays flat regardless of guide size: files live on disk, and only one
-//  batch of `ParsedProgramme` structs is held at a time.
+//  Memory stays flat regardless of guide size: files live on disk, only one
+//  batch of `ParsedProgramme` structs is held at a time, and the two tables a
+//  refresh has to read whole, the channels and the stored listings, are read a
+//  page at a time (`PagedRead`).
 //
 //  A Stalker playlist's source reads the portal's own guide (`get_epg_info`)
 //  instead of a file. It runs after every XMLTV source whatever its age, so an
@@ -64,8 +66,15 @@ actor EPGSyncManager {
     ///   is fetched from the provider with that playlist's credentials.
     /// - Parameter userAgents: each playlist's custom User-Agent, by playlist
     ///   id; a source linked to one downloads with it.
+    /// - Parameter beforeIngest: awaited once the guide files are downloaded,
+    ///   before anything is written. `EPGSyncService` waits for the player to
+    ///   close there.
     @discardableResult
-    func syncAllSources(lockedPlaylistIDs: Set<UUID> = [], userAgents: [UUID: String] = [:]) async -> Bool {
+    func syncAllSources(
+        lockedPlaylistIDs: Set<UUID> = [],
+        userAgents: [UUID: String] = [:],
+        beforeIngest: @Sendable () async -> Void = {}
+    ) async -> Bool {
         let sources = enabledSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
         guard !sources.isEmpty else {
             Logger.database.info("No enabled EPG sources, skipping EPG sync")
@@ -83,12 +92,7 @@ actor EPGSyncManager {
         // is cancelled mid-transfer (routine: a content sync cancels a
         // background guide refresh) writes nothing, and which sources failed is
         // known before anything is deleted.
-        var downloads: [Download] = []
-        for source in sources {
-            if let download = await download(source) {
-                downloads.append(download)
-            }
-        }
+        let downloads = await downloads(of: sources, beforeIngest: beforeIngest)
         defer { removeTempFiles(downloads) }
         guard !downloads.isEmpty, !Task.isCancelled else {
             for download in downloads {
@@ -149,6 +153,38 @@ actor EPGSyncManager {
         }
     }
 
+    /// The guides of every source that could be read. Files come first and sit
+    /// on disk during `beforeIngest`. A portal's guide is held in memory, so it
+    /// is only asked for after that.
+    private func downloads(
+        of sources: [SourceInfo],
+        beforeIngest: @Sendable () async -> Void
+    ) async -> [Download] {
+        var downloads: [Download] = []
+        for source in sources where source.portal == nil {
+            if let download = await download(source) { downloads.append(download) }
+        }
+        await beforeIngest()
+        dropMissingFiles(from: &downloads)
+        for source in sources where source.portal != nil {
+            if let download = await download(source) { downloads.append(download) }
+        }
+        return downloads
+    }
+
+    /// Fails the sources whose file is gone. `beforeIngest` can take hours, and
+    /// the system may clear `tmp` while the app is suspended; a missing file
+    /// would read as an empty guide and cost the source the one it has.
+    private func dropMissingFiles(from downloads: inout [Download]) {
+        downloads.removeAll { download in
+            guard case let .file(fileURL, _) = download.payload,
+                  !FileManager.default.fileExists(atPath: fileURL.path)
+            else { return false }
+            markStatus(download.source.id, .error)
+            return true
+        }
+    }
+
     private func download(_ source: SourceInfo) async -> Download? {
         markStatus(source.id, .syncing)
         if let portal = source.portal {
@@ -178,11 +214,11 @@ actor EPGSyncManager {
     }
 
     private func download(_ source: SourceInfo, portal: EPGPortalSource) async -> Download? {
-        let channelKeys = portalChannelKeys(playlistID: portal.playlistID)
-        // No channels stored yet: nothing to ask the portal for, and nothing
-        // of this source's to keep.
-        guard !channelKeys.isEmpty else { return Download(source: source, payload: .programmes([])) }
         do {
+            let channelKeys = try portalChannelKeys(playlistID: portal.playlistID)
+            // No channels stored yet: nothing to ask the portal for, and nothing
+            // of this source's to keep.
+            guard !channelKeys.isEmpty else { return Download(source: source, payload: .programmes([])) }
             let entries = try await fetchPortalGuide(portal.configuration, StalkerPortalGuide.periodHours)
             let programmes = StalkerPortalGuide.programmes(from: entries, channelKeys: channelKeys)
             let sourceID = source.id
@@ -279,29 +315,44 @@ actor EPGSyncManager {
     private static let portalGuideTimeout: TimeInterval = 120
 
     /// A Stalker playlist's channels: `streamId` to EPG channel id.
-    private func portalChannelKeys(playlistID: UUID) -> [Int: String] {
-        let context = ModelContext(modelContainer)
-        context.autosaveEnabled = false
+    private func portalChannelKeys(playlistID: UUID) throws -> [Int: String] {
         let prefix = "\(playlistID.uuidString)-live-"
-        var descriptor = FetchDescriptor<LiveStream>(predicate: #Predicate { $0.id.starts(with: prefix) })
-        descriptor.propertiesToFetch = [\.streamId, \.epgChannelId]
         var keys: [Int: String] = [:]
-        for stream in (try? context.fetch(descriptor)) ?? [] {
-            guard let epgChannelId = stream.epgChannelId, !epgChannelId.isEmpty else { continue }
-            keys[stream.streamId] = epgChannelId
-        }
+        try PagedRead.forEach(
+            in: modelContainer,
+            id: \LiveStream.id,
+            after: prefix,
+            reading: [\.streamId, \.epgChannelId],
+            where: { cursor in #Predicate { $0.id > cursor && $0.id.starts(with: prefix) } },
+            body: { stream in
+                guard let epgChannelId = stream.epgChannelId, !epgChannelId.isEmpty else { return }
+                keys[stream.streamId] = epgChannelId
+            }
+        )
         return keys
     }
 
     /// The set of EPG channel IDs any live stream references, or nil when there
     /// is nothing to guide (so the sync can be skipped without clearing data).
+    ///
+    /// Also nil when the channels can't all be read: the listings of any it
+    /// missed would be deleted as belonging to no channel.
     private func channelIDs() -> Set<String>? {
-        let context = ModelContext(modelContainer)
-        context.autosaveEnabled = false
-        var descriptor = FetchDescriptor<LiveStream>()
-        descriptor.propertiesToFetch = [\.epgChannelId]
-        let streams = (try? context.fetch(descriptor)) ?? []
-        let ids = Set(streams.compactMap(\.epgChannelId))
+        var ids: Set<String> = []
+        do {
+            try PagedRead.forEach(
+                in: modelContainer,
+                id: \LiveStream.id,
+                reading: [\.epgChannelId],
+                where: { cursor in #Predicate { $0.id > cursor } },
+                body: { stream in
+                    if let id = stream.epgChannelId { ids.insert(id) }
+                }
+            )
+        } catch {
+            Logger.database.error("Failed to read the channels to guide: \(error.localizedDescription)")
+            return nil
+        }
         return ids.isEmpty ? nil : ids
     }
 
@@ -442,20 +493,24 @@ actor EPGSyncManager {
         now: Date = Date(),
         historyHours: Int
     ) {
-        let context = Self.makeContext(modelContainer)
         let retainsAired = historyHours > LiveTVGuideSettings.historyHoursDefault
         let historyStart = now.addingTimeInterval(-Double(historyHours) * 3600)
-        var descriptor = FetchDescriptor<EPGListing>()
-        descriptor.propertiesToFetch = [\.id, \.channelId, \.end]
         var outdated: [String] = []
         do {
-            try context.enumerate(descriptor, batchSize: 5000) { listing in
-                guard !seenListingIDs.contains(listing.id.hashValue) else { return }
-                if let channelIDs, !channelIDs.contains(listing.channelId) { return }
-                if retainsAired, listing.end <= now, listing.end > historyStart { return }
-                outdated.append(listing.id)
-            }
+            try PagedRead.forEach(
+                in: modelContainer,
+                id: \EPGListing.id,
+                reading: [\.channelId, \.end],
+                where: { cursor in #Predicate { $0.id > cursor } },
+                body: { listing in
+                    guard !seenListingIDs.contains(listing.id.hashValue) else { return }
+                    if let channelIDs, !channelIDs.contains(listing.channelId) { return }
+                    if retainsAired, listing.end <= now, listing.end > historyStart { return }
+                    outdated.append(listing.id)
+                }
+            )
             guard !outdated.isEmpty else { return }
+            let context = Self.makeContext(modelContainer)
             for offset in stride(from: 0, to: outdated.count, by: Self.lookupChunk) {
                 let chunk = Array(outdated[offset ..< min(offset + Self.lookupChunk, outdated.count)])
                 try context.delete(model: EPGListing.self, where: #Predicate { chunk.contains($0.id) })

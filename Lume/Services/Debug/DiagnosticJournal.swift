@@ -68,7 +68,7 @@ final nonisolated class DiagnosticJournal: @unchecked Sendable {
     }
 
     static var defaultDirectory: URL? {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+        AppDataDirectory.url?
             // Not inside `Diagnostics/`: MetricKit's archive prunes that
             // directory down to its newest payload files.
             .appendingPathComponent("DiagnosticJournal", isDirectory: true)

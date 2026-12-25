@@ -76,6 +76,8 @@ struct EPGRefreshGate {
 final class EPGSyncService {
     static let shared = EPGSyncService()
 
+    /// Whether a refresh is running. One that waits for the player before it
+    /// starts isn't yet; one that waits before it writes is.
     private(set) var isSyncing = false
 
     private var container: ModelContainer?
@@ -90,15 +92,37 @@ final class EPGSyncService {
     /// confirmed `true` never needs the table re-scanned on later hub opens.
     private var subtitleDataConfirmed = false
 
-    private init() {}
+    /// Whether the last session ended with a refresh it had held back undone.
+    @ObservationIgnored private var wasHeldBackLastSession: Bool
+    @ObservationIgnored private let isPlayerOpen: @MainActor () -> Bool
+    @ObservationIgnored private let playerPoll: Duration
+
+    init(
+        isPlayerOpen: @escaping @MainActor () -> Bool = { ScreenOccupancy.shared.playerCoversBrowseRoot },
+        playerPoll: Duration = .seconds(5)
+    ) {
+        self.isPlayerOpen = isPlayerOpen
+        self.playerPoll = playerPoll
+        // Good for one session: should that refresh be what ends the app, the
+        // next one waits again instead of ending the same way.
+        wasHeldBackLastSession = EPGSyncSchedule.isRefreshHeldBack
+        if wasHeldBackLastSession { EPGSyncSchedule.isRefreshHeldBack = false }
+    }
 
     func configure(container: ModelContainer) {
         self.container = container
     }
 
     /// Manual trigger (settings "Sync Now"): refreshes now regardless of the
-    /// schedule or any in-flight content sync.
+    /// schedule, any in-flight content sync or an open player.
     func syncNow() {
+        guard task == nil else {
+            // The background refresh already under way is the viewer's now, so
+            // it stops waiting for the player.
+            isBackgroundRefresh = false
+            isSyncing = true
+            return
+        }
         kick()
     }
 
@@ -193,29 +217,59 @@ final class EPGSyncService {
         return found
     }
 
+    // MARK: - Waiting for the player
+
+    /// Whether the refresh has to wait for the player to close. A background
+    /// one does: its download takes one of the provider's connections from the
+    /// stream, and writing the guide keeps a core busy and re-runs every
+    /// `@Query` on screen. That holds while the player covers the app. A Mac
+    /// player in its own window leaves the guide in view beside it, and the
+    /// tvOS guide's preview pauses for the refresh (`GuidePreviewPolicy`).
+    ///
+    /// Two don't wait: the first refresh ever, because there is no guide until
+    /// it is done, and one the last session held back and never finished, so
+    /// that someone who always goes straight to a channel gets a new guide too.
+    private var mustWaitForPlayer: Bool {
+        isBackgroundRefresh && !wasHeldBackLastSession
+            && EPGSyncSchedule.lastSyncDate != nil && isPlayerOpen()
+    }
+
+    private func waitForPlayer() async {
+        guard mustWaitForPlayer else { return }
+        Logger.database.info("EPG refresh waits for the player to close")
+        EPGSyncSchedule.isRefreshHeldBack = true
+        while mustWaitForPlayer, !Task.isCancelled {
+            try? await Task.sleep(for: playerPoll)
+        }
+    }
+
     private func kick(background: Bool = false) {
         guard let container, task == nil else { return }
-        isSyncing = true
         isBackgroundRefresh = background
-        let manager = EPGSyncManager(modelContainer: container)
-        let playlists = (try? ModelContext(container).fetch(FetchDescriptor<Playlist>())) ?? []
-        let lockedPlaylistIDs = Set(playlists.filter { playlists.isLocked($0) }.map(\.id))
-        let userAgents = Dictionary(
-            playlists.compactMap { playlist in playlist.effectiveUserAgent.map { (playlist.id, $0) } },
-            uniquingKeysWith: { _, last in last }
-        )
+        // Stays true if the player opens later on: the screens under it
+        // recompute when this turns false, Home's For You row by reading the
+        // whole catalog.
+        isSyncing = !mustWaitForPlayer
         // Background guide refresh: run below the UI so an in-flight sync (which
         // saves into the shared catalog container, churning browse `@Query`s)
         // yields CPU to the main thread instead of competing with it. The
         // profile showed EPG ingest pegging a background thread at 100% in
         // lockstep with a frozen main thread right after a playlist sync.
         task = Task(priority: .utility) {
-            let succeeded = await BackgroundActivity.perform("Guide refresh") {
-                await manager.syncAllSources(lockedPlaylistIDs: lockedPlaylistIDs, userAgents: userAgents)
+            await waitForPlayer()
+            // The guide is as fresh as its download, however long the refresh
+            // then waits to write it.
+            let startedAt = Date()
+            var succeeded = false
+            if !Task.isCancelled {
+                isSyncing = true
+                succeeded = await refresh(container)
             }
             if succeeded {
-                EPGSyncSchedule.lastSyncDate = Date()
+                EPGSyncSchedule.lastSyncDate = startedAt
                 EPGSyncSchedule.schemaVersion = SyncFrequency.epgCurrentSchemaVersion
+                EPGSyncSchedule.isRefreshHeldBack = false
+                wasHeldBackLastSession = false
             }
             isSyncing = false
             task = nil
@@ -223,6 +277,23 @@ final class EPGSyncService {
             // A refresh cancelled for a content sync may wind down after that
             // sync already finished and found this task still set.
             runOwedRefresh()
+        }
+    }
+
+    private func refresh(_ container: ModelContainer) async -> Bool {
+        let playlists = (try? ModelContext(container).fetch(FetchDescriptor<Playlist>())) ?? []
+        let lockedPlaylistIDs = Set(playlists.filter { playlists.isLocked($0) }.map(\.id))
+        let userAgents = Dictionary(
+            playlists.compactMap { playlist in playlist.effectiveUserAgent.map { (playlist.id, $0) } },
+            uniquingKeysWith: { _, last in last }
+        )
+        let manager = EPGSyncManager(modelContainer: container)
+        return await BackgroundActivity.perform("Guide refresh") {
+            await manager.syncAllSources(
+                lockedPlaylistIDs: lockedPlaylistIDs,
+                userAgents: userAgents,
+                beforeIngest: { await self.waitForPlayer() }
+            )
         }
     }
 }
