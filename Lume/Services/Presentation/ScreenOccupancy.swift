@@ -72,17 +72,21 @@ final class ScreenOccupancy {
         playerIsVisible || paywallIsVisible || blockingSheetIsVisible || browseRootIsCovered
     }
 
-    /// `isScreenBusy` without the browse root's own presentations, for one the
-    /// root raises itself and so already counts in `browseRootIsCovered`.
-    /// Players are left out where they open in their own window (macOS), so
-    /// they don't cover the browse root's. One playing in the library window
-    /// does.
-    var coversBrowseRoot: Bool {
+    /// Whether a player covers the browse root. Where players open in their
+    /// own window (macOS), only one playing in the library window does.
+    var playerCoversBrowseRoot: Bool {
         #if os(macOS)
-            paywallIsVisible || blockingSheetIsVisible || MacPlayerWindowRouter.shared.isInline
+            MacPlayerWindowRouter.shared.isInline
         #else
-            playerIsVisible || paywallIsVisible || blockingSheetIsVisible
+            playerIsVisible
         #endif
+    }
+
+    /// `isScreenBusy` without the browse root's own presentations, for one the
+    /// root raises itself and so already counts in `browseRootIsCovered`, and
+    /// without the players that don't cover it.
+    var coversBrowseRoot: Bool {
+        playerCoversBrowseRoot || paywallIsVisible || blockingSheetIsVisible
     }
 
     /// What holds back an alert raised at the root: `coversBrowseRoot` plus

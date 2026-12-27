@@ -64,10 +64,7 @@ nonisolated enum MDBListPendingWatchedStore {
     /// Where the parked state lives. Excluded from backup — the next import
     /// rebuilds it from MDBList.
     static var fileURL: URL? {
-        guard let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { return nil }
-        return support.appendingPathComponent("MDBListPendingWatched.json")
+        AppDataDirectory.url?.appendingPathComponent("MDBListPendingWatched.json")
     }
 
     static func load() -> MDBListPendingWatched {

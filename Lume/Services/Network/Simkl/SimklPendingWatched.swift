@@ -64,10 +64,7 @@ nonisolated enum SimklPendingWatchedStore {
     /// Where the parked state lives. Excluded from backup — the next import
     /// rebuilds it from Simkl.
     static var fileURL: URL? {
-        guard let support = FileManager.default.urls(
-            for: .applicationSupportDirectory, in: .userDomainMask
-        ).first else { return nil }
-        return support.appendingPathComponent("SimklPendingWatched.json")
+        AppDataDirectory.url?.appendingPathComponent("SimklPendingWatched.json")
     }
 
     static func load() -> SimklPendingWatched {

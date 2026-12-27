@@ -117,6 +117,10 @@ extension SyncFrequency {
     /// the guide refresh as due once and back-fills the new columns.
     static let epgSchemaKey = "epg.schemaVersion"
 
+    /// UserDefaults key set from when a guide refresh is held back for the
+    /// player until one has finished; see `EPGSyncService.mustWaitForPlayer`.
+    static let epgHeldBackKey = "epg.refreshHeldBack"
+
     /// The guide-schema version this build ingests. A stored value below this
     /// forces one EPG refresh; see `EPGSyncService.isDue`.
     static let epgCurrentSchemaVersion = 2
@@ -180,6 +184,13 @@ enum EPGSyncSchedule {
     static var schemaVersion: Int {
         get { UserDefaults.standard.integer(forKey: SyncFrequency.epgSchemaKey) }
         set { UserDefaults.standard.set(newValue, forKey: SyncFrequency.epgSchemaKey) }
+    }
+
+    /// Whether a refresh was held back for the player and none has finished
+    /// since.
+    static var isRefreshHeldBack: Bool {
+        get { UserDefaults.standard.bool(forKey: SyncFrequency.epgHeldBackKey) }
+        set { UserDefaults.standard.set(newValue, forKey: SyncFrequency.epgHeldBackKey) }
     }
 }
 

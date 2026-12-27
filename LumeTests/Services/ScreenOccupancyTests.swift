@@ -94,6 +94,7 @@ struct ScreenOccupancyTests {
 
         occupancy.noteBlockingSheetAppeared()
         #expect(occupancy.coversBrowseRoot)
+        #expect(occupancy.playerCoversBrowseRoot == false)
         occupancy.noteBlockingSheetDismissed()
 
         occupancy.notePaywallAppeared()
@@ -102,6 +103,7 @@ struct ScreenOccupancyTests {
 
         occupancy.notePlayerAppeared()
         #expect(occupancy.coversBrowseRoot)
+        #expect(occupancy.playerCoversBrowseRoot)
     }
 
     /// Every window runs its own browse root; one closing its sheet must not

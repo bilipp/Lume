@@ -311,15 +311,14 @@ final nonisolated class CloudSyncShadow {
 
     /// The directory holding the baseline files that go with `defaults`.
     ///
-    /// The app's own defaults map to `Application Support/CloudSyncShadow`. Any
-    /// other suite is a test's: it gets a directory of its own under `tmp`,
+    /// The app's own defaults map to `CloudSyncShadow` in `AppDataDirectory`.
+    /// Any other suite is a test's: it gets a directory of its own under `tmp`,
     /// named by a token kept in that suite, so two suites stay as isolated in
     /// their files as they are in their defaults.
     static func directory(for defaults: UserDefaults) -> URL {
         let fileManager = FileManager.default
         guard defaults !== UserDefaults.standard else {
-            let base = fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-                ?? fileManager.temporaryDirectory
+            let base = AppDataDirectory.url ?? fileManager.temporaryDirectory
             return base.appendingPathComponent("CloudSyncShadow", isDirectory: true)
         }
         let tokenKey = "cloudsync.shadow.directoryToken"
