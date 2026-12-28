@@ -129,20 +129,30 @@ struct MoviesView: View {
             .navigationDestination(for: GenreSelection.self) { selection in
                 MovieGenreView(genre: selection.genre, scope: scope, animationNamespace: animationNamespace)
             }
-            .navigationDestination(for: Movie.self) { movie in
-                MovieDetailView(movie: movie, animationNamespace: animationNamespace)
-                #if os(iOS)
-                    .navigationTransition(.zoom(sourceID: movie.id, in: animationNamespace))
-                #endif
-            }
-            .navigationDestination(for: Series.self) { series in
-                SeriesDetailView(series: series, animationNamespace: animationNamespace)
-                #if os(iOS)
-                    .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
-                #endif
+            .navigationDestination(for: Movie.self) { movieDetail($0) }
+            .navigationDestination(for: Series.self) { seriesDetail($0) }
+            .navigationDestination(for: CategoryTitle.self) { title in
+                switch title {
+                case let .movie(movie): movieDetail(movie)
+                case let .series(series): seriesDetail(series)
+                }
             }
             .personDestination()
         }
+    }
+
+    private func movieDetail(_ movie: Movie) -> some View {
+        MovieDetailView(movie: movie, animationNamespace: animationNamespace)
+        #if os(iOS)
+            .navigationTransition(.zoom(sourceID: movie.id, in: animationNamespace))
+        #endif
+    }
+
+    private func seriesDetail(_ series: Series) -> some View {
+        SeriesDetailView(series: series, animationNamespace: animationNamespace)
+        #if os(iOS)
+            .navigationTransition(.zoom(sourceID: series.id, in: animationNamespace))
+        #endif
     }
 
     /// Drives the stack from the shared `DeepLinkRouter` so an `onOpenURL` push

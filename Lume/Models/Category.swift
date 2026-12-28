@@ -101,6 +101,13 @@ extension Category {
         }
     }
 
+    /// The category that holds the series a Stalker portal lists in this `vod`
+    /// one (see `StalkerVODSeries`); nil for every other category.
+    var stalkerSeriesCategoryId: String? {
+        guard type == .vod, let playlist, playlist.sourceType == .stalker else { return nil }
+        return StalkerVODSeries.idPrefix(playlistId: playlist.id) + apiId
+    }
+
     /// Whether the titles are still to be fetched from a Stalker portal, which
     /// happens when the category is opened.
     var awaitsStalkerImport: Bool {

@@ -11,7 +11,7 @@ import SwiftUI
 
 // MARK: - Full Category Content Grid ("Show All")
 
-struct CategoryContentGrid<Item: Identifiable & Hashable & WatchlistFavoritable, Card: View>: View {
+struct CategoryContentGrid<Item: Identifiable & Hashable & CategoryGridItem, Card: View>: View {
     let title: String
     let items: [Item]
     let animationNamespace: Namespace.ID?
@@ -92,7 +92,7 @@ struct CategoryContentGrid<Item: Identifiable & Hashable & WatchlistFavoritable,
         if let favoriteMenu {
             favoriteMenu.toggle(item)
         } else {
-            MediaFavorites.toggle(item, in: modelContext)
+            item.toggleFavorite(in: modelContext)
         }
     }
 }
@@ -232,7 +232,7 @@ enum CategoryTileMetrics {
 
 // MARK: - Category Preview Row
 
-struct CategoryPreviewRow<Item: Identifiable & Hashable & WatchlistFavoritable, Card: View>: View {
+struct CategoryPreviewRow<Item: Identifiable & Hashable & CategoryGridItem, Card: View>: View {
     let category: Category
     let items: [Item]
     /// Whether the category holds more items than this preview shows. When false,
@@ -297,7 +297,7 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & WatchlistFavoritable, 
         if let favoriteMenu {
             favoriteMenu.toggle(item)
         } else {
-            MediaFavorites.toggle(item, in: modelContext)
+            item.toggleFavorite(in: modelContext)
         }
     }
 }
@@ -308,15 +308,17 @@ struct MovieCategoryView: View {
     let category: Category
     var animationNamespace: Namespace.ID?
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.contentRestriction) private var restriction
 
     @AppStorage(SortStorageKey.movieContent) private var contentSortRaw: String = ContentSortOption.playlist.rawValue
     @AppStorage(LibrarySettings.groupDuplicateTitlesKey)
     private var groupDuplicateTitles = LibrarySettings.groupDuplicateTitlesDefault
 
-    @State private var movies: [Movie] = []
+    /// The category's movies, and the series a Stalker portal lists with them.
+    @State private var titles: [CategoryTitle] = []
     /// Favorite and watched state of the loaded titles' other copies, looked
     /// up once per page.
-    @State private var groupStates: [String: TitleGroupState] = [:]
+    @State private var groupStates = TitleGroupStates()
     @State private var canLoadMore = true
     @State private var isLoadingPage = false
     /// True while a Stalker category's content is being fetched from the portal
@@ -351,7 +353,7 @@ struct MovieCategoryView: View {
     var body: some View {
         grid
             .overlay {
-                if isImporting, movies.isEmpty {
+                if isImporting, titles.isEmpty {
                     ProgressView("Loading…")
                 }
             }
@@ -363,8 +365,8 @@ struct MovieCategoryView: View {
                     return
                 }
                 loadedSort = loadKey
-                movies = []
-                groupStates = [:]
+                titles = []
+                groupStates = .empty
                 canLoadMore = true
                 await importStalkerContentIfNeeded()
                 loadNextPage()
@@ -376,7 +378,7 @@ struct MovieCategoryView: View {
     private var grid: some View {
         let base = CategoryContentGrid(
             title: category.name,
-            items: movies,
+            items: titles,
             animationNamespace: animationNamespace,
             emptyTitle: "No Movies",
             emptyIcon: "film.stack",
@@ -384,14 +386,14 @@ struct MovieCategoryView: View {
             sortRaw: $contentSortRaw,
             onLoadMore: { loadNextPage() },
             favoriteMenu: CategoryFavoriteMenu(
-                isFavorite: { TitleGroupStateLookup.state(of: $0, in: groupStates).isFavorite },
-                toggle: { toggleFavorite($0) }
+                isFavorite: { groupStates.isFavorite(title: $0) },
+                toggle: { groupStates.toggleFavorite(title: $0, in: modelContext) }
             ),
-            card: { movie in
-                MovieCardView(movie: movie, fillsWidth: true)
+            card: { title in
+                CategoryTitleCard(title: title, fillsWidth: true)
             }
         )
-        .environment(\.titleGroupStates, TitleGroupStates(movies: groupStates))
+        .environment(\.titleGroupStates, groupStates)
         // Pull-to-refresh re-imports a Stalker category from the portal without
         // waiting out `Category.stalkerContentTTL`. Not offered for fully-synced
         // sources.
@@ -410,26 +412,24 @@ struct MovieCategoryView: View {
         guard canLoadMore, !isLoadingPage else { return }
         isLoadingPage = true
         defer { isLoadingPage = false }
-        var descriptor = CategoryGridQuery.movies(
-            categoryId: category.id,
-            grouped: groupDuplicateTitles,
-            sortBy: contentSort.movieDescriptors
-        )
-        descriptor.fetchOffset = movies.count
-        descriptor.fetchLimit = pageSize
-        let page = (try? modelContext.fetch(descriptor)) ?? []
-        movies.append(contentsOf: page)
+        let page = fetchTitles(after: titles, limit: pageSize)
+        titles.append(contentsOf: page)
         if page.count < pageSize { canLoadMore = false }
-        let keys = page.compactMap(\.titleGroupKey)
-        groupStates.replace(keys: keys, with: TitleGroupStateLookup.movies(keys: keys, in: modelContext))
+        groupStates.add(page, in: modelContext)
+    }
+
+    private func fetchTitles(after loaded: [CategoryTitle] = [], limit: Int) -> [CategoryTitle] {
+        CategoryTitleQuery(
+            categoryId: category.id,
+            seriesCategoryId: category.stalkerSeriesCategoryId.flatMap { restriction.hides(categoryID: $0) ? nil : $0 },
+            grouped: groupDuplicateTitles,
+            sort: contentSort
+        )
+        .fetch(after: loaded, limit: limit, in: modelContext)
     }
 
     private func refreshGroupStates() {
-        groupStates = TitleGroupStateLookup.states(of: movies, in: modelContext)
-    }
-
-    private func toggleFavorite(_ movie: Movie) {
-        TitleGroupFavorites.toggle(movie, updating: &groupStates, in: modelContext)
+        groupStates = TitleGroupStates(of: titles, in: modelContext)
     }
 
     /// Imports the category from the portal the first time it's opened (Stalker
@@ -454,8 +454,8 @@ struct MovieCategoryView: View {
     private func reimportStalkerContent() async {
         guard let playlist = stalkerPlaylist else { return }
         await runStalkerImport(playlist: playlist)
-        movies = []
-        groupStates = [:]
+        titles = []
+        groupStates = .empty
         canLoadMore = true
         loadNextPage()
     }
@@ -464,16 +464,9 @@ struct MovieCategoryView: View {
     /// (persistent model ids), so unchanged items keep the scroll position;
     /// only added/removed titles shift.
     private func reloadLoadedPages() {
-        var descriptor = CategoryGridQuery.movies(
-            categoryId: category.id,
-            grouped: groupDuplicateTitles,
-            sortBy: contentSort.movieDescriptors
-        )
-        let window = max(movies.count, pageSize)
-        descriptor.fetchLimit = window
-        let rows = (try? modelContext.fetch(descriptor)) ?? []
-        canLoadMore = rows.count == window
-        movies = rows
+        let window = max(titles.count, pageSize)
+        titles = fetchTitles(limit: window)
+        canLoadMore = titles.count == window
         refreshGroupStates()
     }
 
@@ -490,47 +483,53 @@ struct MovieCategoryView: View {
 struct MovieCategoryPreview: View {
     let category: Category
     private let limit: Int
+    private let sort: ContentSortOption
     @Query private var movies: [Movie]
+    @Query private var series: [Series]
     var animationNamespace: Namespace.ID?
     @Environment(\.modelContext) private var modelContext
-    @State private var groupStates: [String: TitleGroupState] = [:]
+    @Environment(\.contentRestriction) private var restriction
+    @State private var groupStates = TitleGroupStates()
 
     /// - Parameter grouped: lists each title once (its category primary); the
     ///   caller re-keys the view when it changes, since `@Query` is fixed here.
     init(category: Category, limit: Int, sort: ContentSortOption, grouped: Bool, animationNamespace: Namespace.ID? = nil) {
         self.category = category
         self.limit = limit
+        self.sort = sort
         self.animationNamespace = animationNamespace
         var descriptor = CategoryGridQuery.movies(categoryId: category.id, grouped: grouped, sortBy: sort.movieDescriptors)
         // Fetch one extra so we can tell whether a full grid would show more.
         descriptor.fetchLimit = limit + 1
         _movies = Query(descriptor)
+        var seriesDescriptor = CategoryGridQuery.series(
+            categoryId: category.stalkerSeriesCategoryId ?? "", grouped: grouped, sortBy: sort.seriesDescriptors
+        )
+        seriesDescriptor.fetchLimit = limit + 1
+        _series = Query(seriesDescriptor)
     }
 
     var body: some View {
-        let shown = Array(movies.prefix(limit))
+        let visibleSeries = restriction.hides(categoryID: category.stalkerSeriesCategoryId) ? [] : series
+        let shown = Array(CategoryTitle.merge(movies: movies, series: visibleSeries, sort: sort).prefix(limit))
         CategoryPreviewRow(
             category: category,
             items: shown,
-            hasMore: movies.count > limit,
+            hasMore: movies.count + visibleSeries.count > limit,
             animationNamespace: animationNamespace,
             emptyMessage: "No movies in this category",
             favoriteMenu: CategoryFavoriteMenu(
-                isFavorite: { TitleGroupStateLookup.state(of: $0, in: groupStates).isFavorite },
-                toggle: { toggleFavorite($0) }
+                isFavorite: { groupStates.isFavorite(title: $0) },
+                toggle: { groupStates.toggleFavorite(title: $0, in: modelContext) }
             ),
-            card: { movie in
-                MovieCardView(movie: movie)
+            card: { title in
+                CategoryTitleCard(title: title)
             }
         )
-        .environment(\.titleGroupStates, TitleGroupStates(movies: groupStates))
+        .environment(\.titleGroupStates, groupStates)
         .task(id: shown.compactMap(\.titleGroupKey)) {
-            groupStates = TitleGroupStateLookup.states(of: shown, in: modelContext)
+            groupStates = TitleGroupStates(of: shown, in: modelContext)
         }
-    }
-
-    private func toggleFavorite(_ movie: Movie) {
-        TitleGroupFavorites.toggle(movie, updating: &groupStates, in: modelContext)
     }
 }
 
