@@ -293,7 +293,8 @@ final nonisolated class StalkerClient: Sendable {
             type: "itv",
             action: "get_all_channels"
         )
-        return envelope.js.data
+        let endpoint = try await authorizedSession().endpoint
+        return envelope.js.data.map { $0.resolvingArtwork(endpoint: endpoint) }
     }
 
     // MARK: - VOD (vod) / Series (series)
@@ -308,6 +309,7 @@ final nonisolated class StalkerClient: Sendable {
     /// `search`, when set, filters portal-side — the middleware matches it
     /// against name, original name, actors, director and year — which is how a
     /// Stalker catalog is searched without a local index.
+    /// `genre` filters on a title's own genres, whose ids are not category ids.
     func getOrderedList(
         type: String,
         categoryId: String,
@@ -317,7 +319,7 @@ final nonisolated class StalkerClient: Sendable {
     ) async throws -> (items: [StalkerVODItem], totalItems: Int?, pageSize: Int?) {
         var query = [
             URLQueryItem(name: "category", value: categoryId),
-            URLQueryItem(name: "genre", value: categoryId),
+            URLQueryItem(name: "genre", value: "*"),
             URLQueryItem(name: "sortby", value: "added"),
             URLQueryItem(name: "p", value: String(page))
         ]
@@ -332,7 +334,9 @@ final nonisolated class StalkerClient: Sendable {
             action: "get_ordered_list",
             extraQuery: query
         )
-        return (envelope.js.data, envelope.js.totalItems, envelope.js.maxPageItems)
+        let endpoint = try await authorizedSession().endpoint
+        let items = envelope.js.data.map { $0.resolvingArtwork(endpoint: endpoint) }
+        return (items, envelope.js.totalItems, envelope.js.maxPageItems)
     }
 
     /// The result of walking an ordered list. `complete` is `false` when the
