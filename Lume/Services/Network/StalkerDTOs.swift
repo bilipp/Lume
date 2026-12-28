@@ -44,6 +44,12 @@ nonisolated extension KeyedDecodingContainer {
         guard let raw = stalkerString(key) else { return nil }
         return Int(raw)
     }
+
+    /// Decodes a flag the portal may send as a boolean, `0`/`1`, or a string.
+    nonisolated func stalkerFlag(_ key: Key) -> Bool {
+        if let flag = try? decodeIfPresent(Bool.self, forKey: key) { return flag }
+        return stalkerString(key) == "1"
+    }
 }
 
 // MARK: - Envelopes
@@ -200,7 +206,9 @@ nonisolated struct StalkerChannel: Decodable {
 
 /// A VOD title (`vod get_ordered_list`) or a series (`series get_ordered_list`).
 /// They share the same shape; `seriesNumbers` is populated only for series and
-/// lists the available episode numbers.
+/// lists the available episode numbers. Some portals list series under `vod`
+/// too: those carry `isSeries`, and asking for one by `movie_id` returns a row
+/// per season (`isSeason`).
 nonisolated struct StalkerVODItem: Decodable {
     let id: String?
     let name: String?
@@ -218,6 +226,9 @@ nonisolated struct StalkerVODItem: Decodable {
     /// Episode numbers available for a series item (`series` field). Empty for
     /// plain VOD.
     let seriesNumbers: [Int]
+    let isSeries: Bool
+    let isSeason: Bool
+    let seasonNumber: Int?
 
     init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
@@ -231,7 +242,11 @@ nonisolated struct StalkerVODItem: Decodable {
         genreId = container.stalkerString(.genreId)
         categoryId = container.stalkerString(.categoryId)
         added = container.stalkerString(.added)
-        seriesNumbers = (try? container.decodeIfPresent([Int].self, forKey: .seriesNumbers)) ?? []
+        let numbers = try? container.decodeIfPresent([StalkerString].self, forKey: .seriesNumbers)
+        seriesNumbers = (numbers ?? []).compactMap { $0.value.flatMap { Int($0) } }
+        isSeries = container.stalkerFlag(.isSeries)
+        isSeason = container.stalkerFlag(.isSeason)
+        seasonNumber = container.stalkerInt(.seasonNumber)
     }
 
     enum CodingKeys: String, CodingKey {
@@ -240,6 +255,9 @@ nonisolated struct StalkerVODItem: Decodable {
         case genreId = "tv_genre_id"
         case categoryId = "category_id"
         case seriesNumbers = "series"
+        case isSeries = "is_series"
+        case isSeason = "is_season"
+        case seasonNumber = "season_number"
     }
 }
 

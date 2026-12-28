@@ -500,11 +500,13 @@ final nonisolated class StalkerClient: Sendable {
     // MARK: - Stream resolution
 
     /// Resolves a `cmd` into a short-lived playable URL via `create_link`.
-    func resolveStreamURL(type: StalkerLink.LinkType, cmd: String) async throws -> URL {
+    /// `series` picks the episode when a season's episodes share one `cmd`.
+    func resolveStreamURL(type: StalkerLink.LinkType, cmd: String, series: Int? = nil) async throws -> URL {
+        let episode = series.map { [URLQueryItem(name: "series", value: String($0))] } ?? []
         let envelope: StalkerEnvelope<StalkerCreateLink> = try await request(
             type: type.rawValue,
             action: "create_link",
-            extraQuery: [URLQueryItem(name: "cmd", value: cmd)] + StalkerLink.forwardedQueryItems(from: cmd)
+            extraQuery: [URLQueryItem(name: "cmd", value: cmd)] + episode + StalkerLink.forwardedQueryItems(from: cmd)
         )
         guard let rawCmd = envelope.js.cmd, let url = StalkerLink.resolvedURL(from: rawCmd) else {
             throw StalkerError.noStreamURL

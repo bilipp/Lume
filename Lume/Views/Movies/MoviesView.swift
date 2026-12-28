@@ -21,7 +21,7 @@ struct MoviesView: View {
     @Environment(AutoSyncQueue.self) private var autoSyncQueue: AutoSyncQueue?
     @State private var fallbackPath = NavigationPath()
     @Query private var playlists: [Playlist]
-    @Query(filter: #Predicate<Category> { $0.typeRaw == "vod" && $0.isHidden == false })
+    @Query(filter: Category.shownInMovies)
     private var categories: [Category]
 
     @AppStorage(PlaylistSelectionStore.key) private var selectedPlaylistID: String = ""

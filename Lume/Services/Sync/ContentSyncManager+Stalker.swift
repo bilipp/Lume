@@ -68,6 +68,7 @@ extension ContentSyncManager {
         await progress?.start(.seriesCategories)
         let seriesCategories = await stalkerCategories("series") { try await client.getCategories(type: "series") }
         try syncStalkerCategories(seriesCategories, type: .series, playlistId: playlistId)
+        syncStalkerSeriesStandIns(vodCategories: vodCategories, seriesCategories: seriesCategories, playlistId: playlistId)
         await progress?.update(detail: "\(seriesCategories.count) categories")
         await progress?.complete(.seriesCategories)
 
@@ -166,7 +167,8 @@ extension ContentSyncManager {
         if context.hasChanges { try context.save() }
 
         if !cats.isEmpty {
-            pruneStaleCategories(playlistId: playlistId, type: type, seenApiIds: Set(cats.map(\.id)))
+            let standIns = lookup.keys.filter { StalkerVODSeries.sourceCategory(of: $0) != nil }
+            pruneStaleCategories(playlistId: playlistId, type: type, seenApiIds: Set(cats.map(\.id)).union(standIns))
         }
     }
 
@@ -249,19 +251,14 @@ extension ContentSyncManager {
         skip: SyncSkipSet
     ) async throws {
         await progress?.start(.movies)
-        let playlistPrefix = "\(playlistId.uuidString)-\(CategoryType.vod.rawValue)-"
+        var contents = StalkerVODSeries.CategoryContents()
         let result = try await syncStalkerCatalog(
             client: client, type: "vod",
-            categories: Self.stalkerCategoriesToWalk(categories, playlistPrefix: playlistPrefix, skip: skip),
+            categories: stalkerVODCategoriesToWalk(categories, playlistId: playlistId, skip: skip),
             progress: progress
         ) { batch, seenIds in
-            let kept = Self.stalkerItemsOutsideSkipped(
-                batch, playlistPrefix: playlistPrefix, idPrefix: "\(playlistId.uuidString)-movie-", skip: skip, seenIds: &seenIds
-            )
-            return upsertStalkerMovies(
-                kept, playlistPrefix: playlistPrefix,
-                playlistId: playlistId, seenIds: &seenIds
-            )
+            contents.add(batch)
+            return upsertStalkerVOD(batch, playlistId: playlistId, skip: skip, seenIds: &seenIds)
         }
 
         // Prune only after the walk reached the catalog's end; a truncated
@@ -270,11 +267,20 @@ extension ContentSyncManager {
         let frozen = skip.categoryIDs(of: .vod, playlistId: playlistId)
         if result.complete, !result.seenIds.isEmpty {
             pruneStaleMovies(playlistId: playlistId, seenIds: result.seenIds, keepingCategories: frozen)
+            if !skip.skipsKind(.series) {
+                let vodSeriesPrefix = StalkerVODSeries.idPrefix(playlistId: playlistId)
+                pruneStaleSeries(
+                    playlistId: playlistId, seenIds: result.seenIds,
+                    keepingCategories: skip.categoryIDs(of: .series, playlistId: playlistId),
+                    isExempt: { !$0.hasPrefix(vodSeriesPrefix) }
+                )
+            }
         }
         // A completed full walk pulled every category's content, so none needs
         // an on-demand fetch when opened — except the skipped ones.
         if result.complete {
             markAllStalkerCategoriesImported(type: .vod, playlistId: playlistId, except: frozen)
+            settleStalkerVODCategories(contents, playlistId: playlistId, skip: skip)
         }
         let imported = result.imported
         Logger.database.info("Stalker: synced \(imported) movies")
@@ -349,17 +355,18 @@ extension ContentSyncManager {
             let kept = Self.stalkerItemsOutsideSkipped(
                 batch, playlistPrefix: playlistPrefix, idPrefix: "\(playlistId.uuidString)-series-", skip: skip, seenIds: &seenIds
             )
-            return upsertStalkerSeries(
-                kept, playlistPrefix: playlistPrefix,
-                playlistId: playlistId, seenIds: &seenIds
-            )
+            return upsertStalkerSeries(kept, playlistPrefix: playlistPrefix, seenIds: &seenIds)
         }
 
         // Prune only after the walk reached the catalog's end — see
         // `syncStalkerMovies`.
         let frozen = skip.categoryIDs(of: .series, playlistId: playlistId)
         if result.complete, !result.seenIds.isEmpty {
-            pruneStaleSeries(playlistId: playlistId, seenIds: result.seenIds, keepingCategories: frozen)
+            let vodSeriesPrefix = StalkerVODSeries.idPrefix(playlistId: playlistId)
+            pruneStaleSeries(
+                playlistId: playlistId, seenIds: result.seenIds, keepingCategories: frozen,
+                isExempt: { $0.hasPrefix(vodSeriesPrefix) }
+            )
         }
         if result.complete {
             markAllStalkerCategoriesImported(type: .series, playlistId: playlistId, except: frozen)
@@ -370,19 +377,19 @@ extension ContentSyncManager {
     }
 
     /// Upserts one batch of series items (each carrying its category) on a
-    /// fresh context and returns how many were imported.
+    /// fresh context and returns how many were imported. `playlistPrefix` starts
+    /// both the row ids and their category ids.
     /// Not `private`: reused by the on-demand/search extension.
     func upsertStalkerSeries(
         _ items: [(item: StalkerVODItem, categoryId: String)],
         playlistPrefix: String,
-        playlistId: UUID,
         seenIds: inout Set<String>
     ) -> Int {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         let ids = items.compactMap { entry -> String? in
             guard let stalkerId = entry.item.id else { return nil }
-            return "\(playlistId.uuidString)-series-\(Self.streamId(for: stalkerId))"
+            return "\(playlistPrefix)\(Self.streamId(for: stalkerId))"
         }
         var existing: [String: Series] = [:]
         let fetched = (try? context.fetch(
@@ -397,7 +404,7 @@ extension ContentSyncManager {
         for (item, categoryId) in items {
             guard let stalkerId = item.id else { continue }
             let seriesId = Self.streamId(for: stalkerId)
-            let id = "\(playlistId.uuidString)-series-\(seriesId)"
+            let id = "\(playlistPrefix)\(seriesId)"
             seenIds.insert(id)
 
             let series: Series
@@ -415,49 +422,6 @@ extension ContentSyncManager {
         TitleGroupPrimaries.recompute(categoryKeys: touched, in: context)
         if context.hasChanges { try? context.save() }
         return imported
-    }
-
-    /// Fetches a Stalker series' episodes on demand (the series detail screen
-    /// calls this through `fetchEpisodes`). Best-effort: the portal returns each
-    /// episode as an ordered-list item carrying its own `cmd`, which is stored in
-    /// `directSource` for playback-time `create_link` resolution. Portals that
-    /// don't expose episodes this way yield an empty list, leaving the series
-    /// browsable with no episodes rather than failing.
-    func fetchStalkerEpisodes(seriesId: Int, seriesElementId: String, playlist: Playlist) async throws -> [ParsedEpisode] {
-        let client = StalkerClient(configuration: StalkerClient.Configuration(playlist: playlist))
-        let items = try await client.getAllOrderedItems(
-            type: "series",
-            categoryId: "*",
-            movieId: String(seriesId),
-            maxItems: 2000
-        ).items
-        var result: [ParsedEpisode] = []
-        for (index, item) in items.enumerated() {
-            guard let cmd = item.cmd else { continue }
-            // Stalker series carry a flat episode list; use the provider order
-            // (1-based) for the episode number and group everything under one
-            // season, which is how most portals present a series.
-            let episodeNumbers = item.seriesNumbers.isEmpty ? [index + 1] : item.seriesNumbers
-            for episodeNum in episodeNumbers {
-                let episodeKey = "\(item.id ?? "\(index)")-\(episodeNum)"
-                result.append(ParsedEpisode(
-                    id: "\(seriesElementId)-episode-\(episodeKey)",
-                    episodeId: episodeKey,
-                    title: item.name ?? "",
-                    containerExtension: "mpegts",
-                    seasonNum: 1,
-                    episodeNum: episodeNum,
-                    added: nil,
-                    directSource: cmd,
-                    durationSecs: nil,
-                    movieImage: item.screenshot,
-                    rating: nil,
-                    airDate: item.year,
-                    plot: item.description
-                ))
-            }
-        }
-        return result
     }
 
     // MARK: - Live channels (itv)

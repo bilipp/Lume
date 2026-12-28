@@ -69,7 +69,8 @@ nonisolated enum StalkerLink {
     }
 
     /// Wraps a Stalker `cmd` in a placeholder URL the resolver can later unpack.
-    static func placeholder(type: LinkType, cmd: String) -> URL? {
+    /// `series` is the episode number, for a `cmd` that a whole season shares.
+    static func placeholder(type: LinkType, cmd: String, series: Int? = nil) -> URL? {
         var components = URLComponents()
         components.scheme = scheme
         components.host = "resolve"
@@ -77,6 +78,9 @@ nonisolated enum StalkerLink {
             URLQueryItem(name: "type", value: type.rawValue),
             URLQueryItem(name: "cmd", value: cmd)
         ]
+        if let series {
+            components.queryItems?.append(URLQueryItem(name: "series", value: String(series)))
+        }
         return components.url
     }
 
@@ -86,8 +90,9 @@ nonisolated enum StalkerLink {
         url.scheme == scheme
     }
 
-    /// Unpacks a placeholder URL into its `create_link` type and command.
-    static func decode(_ url: URL) -> (type: LinkType, cmd: String)? {
+    /// Unpacks a placeholder URL into its `create_link` type, command and
+    /// episode number.
+    static func decode(_ url: URL) -> (type: LinkType, cmd: String, series: Int?)? {
         guard url.scheme == scheme,
               let components = URLComponents(url: url, resolvingAgainstBaseURL: false),
               let items = components.queryItems,
@@ -95,7 +100,8 @@ nonisolated enum StalkerLink {
               let typeRaw = items.first(where: { $0.name == "type" })?.value,
               let type = LinkType(rawValue: typeRaw)
         else { return nil }
-        return (type, cmd)
+        let series = items.first { $0.name == "series" }?.value.flatMap { Int($0) }
+        return (type, cmd, series)
     }
 
     /// Query parameters embedded in a direct-URL `cmd`, re-exposed as top-level

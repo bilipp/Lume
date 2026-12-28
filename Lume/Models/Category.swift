@@ -68,6 +68,10 @@ final class Category {
     /// background instead. Unused by Xtream/m3u, whose categories are fully
     /// synced up front.
     var contentImportedAt: Date?
+    /// Set on a Stalker `vod` category whose titles are all series: Movies
+    /// leaves it out, and a `series` category stands in for it (see
+    /// `StalkerVODSeries`). `nil` until its content is known.
+    var holdsOnlySeries: Bool?
 
     init(apiId: String, name: String, parentId: Int, typeRaw: String, playlist: Playlist? = nil) {
         id = "\(playlist?.id.uuidString ?? "unknown")-\(typeRaw)-\(apiId)"
@@ -87,6 +91,20 @@ extension Category {
 
     convenience init(apiId: String, name: String, parentId: Int, type: CategoryType, playlist: Playlist? = nil) {
         self.init(apiId: apiId, name: name, parentId: parentId, typeRaw: type.rawValue, playlist: playlist)
+    }
+
+    /// The categories the Movies tab lists. `!= true` would drop the rows where
+    /// `holdsOnlySeries` is `nil`: SQLite compares NULL as neither.
+    static var shownInMovies: Predicate<Category> {
+        #Predicate {
+            $0.typeRaw == "vod" && $0.isHidden == false && ($0.holdsOnlySeries == nil || $0.holdsOnlySeries == false)
+        }
+    }
+
+    /// Whether the titles are still to be fetched from a Stalker portal, which
+    /// happens when the category is opened.
+    var awaitsStalkerImport: Bool {
+        contentImportedAt == nil && playlist?.sourceType == .stalker
     }
 
     /// How long an on-demand Stalker category import stays fresh. Past this,

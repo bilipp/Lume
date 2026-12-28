@@ -263,7 +263,10 @@ nonisolated extension PlayableMedia {
         let url: URL
         switch playlist.sourceType {
         case .stalker:
-            guard let cmd = episode.directSource, let placeholder = StalkerLink.placeholder(type: .vod, cmd: cmd) else { return nil }
+            guard let source = episode.directSource else { return nil }
+            // An episode picked by number is stored as a complete placeholder.
+            let stored = URL(string: source).flatMap { StalkerLink.isPlaceholder($0) ? $0 : nil }
+            guard let placeholder = stored ?? StalkerLink.placeholder(type: .vod, cmd: source) else { return nil }
             url = placeholder
         case .m3u, .webdav, .jellyfin, .emby, .plex, .silo:
             guard let resolved = episode.directSource.flatMap(URL.init(string:)) else { return nil }

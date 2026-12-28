@@ -236,7 +236,8 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & WatchlistFavoritable, 
     let category: Category
     let items: [Item]
     /// Whether the category holds more items than this preview shows. When false,
-    /// the "Show All" link is hidden — there's nothing more to see.
+    /// the "Show All" link is hidden — there's nothing more to see, unless
+    /// opening the category is what loads it.
     let hasMore: Bool
     let animationNamespace: Namespace.ID?
     let emptyMessage: LocalizedStringKey
@@ -255,7 +256,7 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & WatchlistFavoritable, 
 
                 Spacer()
 
-                if hasMore {
+                if hasMore || category.awaitsStalkerImport {
                     NavigationLink(value: category) {
                         Text("Show All")
                             .font(.subheadline)

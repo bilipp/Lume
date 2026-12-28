@@ -160,7 +160,7 @@ struct ContentManagementView: View {
             return
         }
         categories = allCategories
-            .filter { $0.typeRaw == selectedType.rawValue && $0.id.hasPrefix(prefix) }
+            .filter { $0.typeRaw == selectedType.rawValue && $0.id.hasPrefix(prefix) && $0.holdsOnlySeries != true }
             .sorted { lhs, rhs in
                 (lhs.customOrder ?? lhs.sortOrder, lhs.name) < (rhs.customOrder ?? rhs.sortOrder, rhs.name)
             }
