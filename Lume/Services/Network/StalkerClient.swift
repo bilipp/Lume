@@ -527,14 +527,18 @@ extension StalkerClient {
     /// Candidate middleware endpoints derived from a portal URL.
     /// Portals expose the API at either `…/portal.php` or
     /// `…/server/load.php`, sometimes under a `/stalker_portal/` or `/c/` path.
+    /// A portal can also be installed in a folder (`http://host/tv/c/`): its
+    /// endpoints come first, then the ones at the host root.
     /// The handshake tries these in order and the working one is pinned for the
     /// session.
     nonisolated static func candidateEndpoints(for portalURL: String) -> [URL] {
         let raw = portalURL.trimmingCharacters(in: .whitespacesAndNewlines)
         guard var components = URLComponents(string: raw), components.host != nil else { return [] }
-        // Reduce to scheme://host:port — the path the user pasted (`/c/`,
-        // `/stalker_portal/`, a trailing slash) is just a hint at the variant.
+        // Reduce to scheme://host:port and the portal's folder — the rest of the
+        // path the user pasted (`/c/`, `/stalker_portal/`, a trailing slash) is
+        // just a hint at the variant.
         let pastedPath = components.path.lowercased()
+        let folder = portalFolder(ofPath: components.percentEncodedPath)
         components.query = nil
         components.fragment = nil
 
@@ -544,10 +548,13 @@ extension StalkerClient {
             ["/portal.php", "/server/load.php", "/stalker_portal/server/load.php"]
         }
 
-        return paths.compactMap { path in
-            var copy = components
-            copy.path = path
-            return copy.url
+        let folders = folder.isEmpty ? [""] : [folder, ""]
+        return folders.flatMap { folder in
+            paths.compactMap { path in
+                var copy = components
+                copy.percentEncodedPath = folder + path
+                return copy.url
+            }
         }
     }
 
@@ -558,7 +565,9 @@ extension StalkerClient {
         guard var components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
             return url.absoluteString
         }
-        components.path = components.path.contains("/stalker_portal/") ? "/stalker_portal/c/" : "/c/"
+        let folder = portalFolder(ofPath: components.percentEncodedPath)
+        components.percentEncodedPath = folder
+            + (components.path.contains("/stalker_portal/") ? "/stalker_portal/c/" : "/c/")
         components.query = nil
         components.fragment = nil
         return components.url?.absoluteString ?? url.absoluteString
