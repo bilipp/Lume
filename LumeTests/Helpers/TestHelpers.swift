@@ -147,10 +147,20 @@ struct StringCatalog {
         let localizations = entry["localizations"] as? [String: Any] ?? [:]
         var resolved: [String: String] = [:]
         for (language, value) in localizations where language != sourceLanguage {
-            let unit = (value as? [String: Any])?["stringUnit"] as? [String: Any]
+            let localization = value as? [String: Any]
+            let unit = localization?["stringUnit"] as? [String: Any]
+                ?? Self.pluralUnits(in: localization)?["other"]
             resolved[language] = unit?["value"] as? String ?? ""
         }
         return resolved
+    }
+
+    /// The plural forms of a localization keyed by CLDR category, or `nil`
+    /// when it has no plural variations.
+    fileprivate static func pluralUnits(in localization: [String: Any]?) -> [String: [String: Any]]? {
+        let variations = localization?["variations"] as? [String: Any]
+        guard let plural = variations?["plural"] as? [String: Any] else { return nil }
+        return plural.compactMapValues { ($0 as? [String: Any])?["stringUnit"] as? [String: Any] }
     }
 }
 
@@ -184,13 +194,26 @@ extension StringCatalog {
         let localizations = entry["localizations"] as? [String: Any] ?? [:]
         var languages: Set<String> = [sourceLanguage]
         for (language, value) in localizations {
-            guard let unit = (value as? [String: Any])?["stringUnit"] as? [String: Any],
-                  unit["state"] as? String == "translated",
-                  let text = unit["value"] as? String, !text.isEmpty
+            let localization = value as? [String: Any]
+            let units = (localization?["stringUnit"] as? [String: Any]).map { [$0] }
+                ?? Self.pluralUnits(in: localization).map { Array($0.values) }
+                ?? []
+            guard !units.isEmpty,
+                  units.allSatisfy({ unit in
+                      unit["state"] as? String == "translated" && (unit["value"] as? String)?.isEmpty == false
+                  })
             else { continue }
             languages.insert(language)
         }
         return languages
+    }
+
+    /// The plural forms `key` carries in `language`, by CLDR category (`one`,
+    /// `few`, …), or `nil` when that localization has no plural variations.
+    func pluralForms(for key: String, in language: String) -> [String: String]? {
+        let localizations = rawEntry(for: key)?["localizations"] as? [String: Any]
+        return Self.pluralUnits(in: localizations?[language] as? [String: Any])?
+            .compactMapValues { $0["value"] as? String }
     }
 }
 
