@@ -20,6 +20,7 @@ struct ContentManagementView: View {
     @Query private var playlists: [Playlist]
     @Environment(\.catalogScope) private var catalogScope
     @Environment(\.modelContext) private var modelContext
+    @Environment(ProfileManager.self) private var profileManager: ProfileManager?
 
     @State private var selectedType: CategoryType = .live
 
@@ -54,6 +55,15 @@ struct ContentManagementView: View {
     /// it, which is what makes "hide all, search, show all matches" work.
     @State private var listedCategories: [Category] = []
 
+    /// Drives the push into Select by Language. State rather than a value link
+    /// so Apply can end the push, the preview above it included, in one step.
+    @State private var languageRoute: CategoryLanguageRoute?
+    /// In memory only, until used or the playlist or profile changes.
+    /// Previous `isHidden` of the categories the last language selection changed.
+    @State private var languageUndo: [String: Bool]?
+    /// The active playlist's categories of every type, rebuilt with `categories`.
+    @State private var playlistCategories: [Category] = []
+
     #if !os(tvOS)
         /// Drives the drill-in to channel management. Owned here (not by a List
         /// row's NavigationLink) so the push survives the List reloading its rows.
@@ -83,6 +93,12 @@ struct ContentManagementView: View {
         }
         .hideAllConfirmation("Hide All Categories?", isPresented: $showHideAllConfirmation) {
             changeHidden { ContentOrganizer.hideAll(listedCategories) }
+        }
+        .navigationDestination(item: $languageRoute) { route in
+            CategoryLanguageDestination(route: route, onApply: applyLanguageSelection)
+        }
+        .onChange(of: undoScopeKey) { _, _ in
+            languageUndo = nil
         }
         #if os(tvOS)
         // tvOS pushes via NavigationLink(value:) from TVReorderableContentList.
@@ -130,12 +146,22 @@ struct ContentManagementView: View {
         activePlaylist.map { "\($0.id.uuidString)-" } ?? ""
     }
 
+    /// Whether the active playlist has categories of any type.
+    private var hasAnyCategories: Bool {
+        !playlistCategories.isEmpty
+    }
+
     /// Everything the scoped group depends on, folded into one comparable value.
     /// `allCategories.count` is what keeps the group in step with a sync adding
     /// or removing categories; the actions that rewrite `customOrder` (reorder,
     /// reset) leave the count alone and so refresh the group themselves.
     private var scopeKey: String {
         "\(playlistPrefix)|\(selectedType.rawValue)|\(allCategories.count)"
+    }
+
+    /// The undo snapshot belongs to one playlist and one profile.
+    private var undoScopeKey: String {
+        "\(playlistPrefix)|\(profileManager?.activeProfileID.uuidString ?? "")"
     }
 
     /// The live search term — always empty on tvOS, which has no search field.
@@ -154,16 +180,11 @@ struct ContentManagementView: View {
     /// never from `body` itself, which is the whole point of caching it.
     private func refreshCategories() {
         let prefix = playlistPrefix
-        guard !prefix.isEmpty else {
-            categories = []
-            listedCategories = []
-            return
-        }
-        categories = allCategories
-            .filter { $0.typeRaw == selectedType.rawValue && $0.id.hasPrefix(prefix) && $0.holdsOnlySeries != true }
-            .sorted { lhs, rhs in
-                (lhs.customOrder ?? lhs.sortOrder, lhs.name) < (rhs.customOrder ?? rhs.sortOrder, rhs.name)
-            }
+        let scoped = prefix.isEmpty ? [] : allCategories.filter { $0.id.hasPrefix(prefix) }
+        playlistCategories = scoped
+        categories = scoped
+            .filter { $0.typeRaw == selectedType.rawValue && $0.holdsOnlySeries != true }
+            .sorted(by: ContentOrganizer.listOrder)
         refreshListedCategories()
     }
 
@@ -234,6 +255,31 @@ struct ContentManagementView: View {
         return { $0 }
     }
 
+    // MARK: - Select by Language
+
+    private func startLanguageSelection() {
+        languageRoute = CategoryLanguageRoute(candidates: CategoryLanguageEntry.candidates(playlistCategories))
+    }
+
+    private func applyLanguageSelection(show: Set<String>, hide: Set<String>) {
+        let scoped = playlistCategories
+        var previous: [String: Bool] = [:]
+        changeHidden { previous = ContentOrganizer.applyVisibility(scoped, show: show, hide: hide) }
+        refreshCategories()
+        languageUndo = previous.isEmpty ? nil : previous
+        languageRoute = nil
+        CategoryLanguageEntry.announceApplied(shown: show.count, hidden: hide.count)
+    }
+
+    private func undoLanguageSelection() {
+        guard let previous = languageUndo else { return }
+        languageUndo = nil
+        let scoped = playlistCategories
+        changeHidden { ContentOrganizer.restoreVisibility(scoped, from: previous) }
+        refreshCategories()
+        CategoryLanguageEntry.announceUndone()
+    }
+
     // MARK: - Platform bodies
 
     #if os(tvOS)
@@ -263,6 +309,13 @@ struct ContentManagementView: View {
                             }
                             .buttonStyle(TVContentActionButtonStyle())
                             .focusSection()
+
+                            TVCategoryLanguageEntry(
+                                canSelect: hasAnyCategories,
+                                canUndo: languageUndo != nil,
+                                select: startLanguageSelection,
+                                undo: undoLanguageSelection
+                            )
                         }
 
                         if !combinedMembers.isEmpty {
@@ -395,6 +448,13 @@ struct ContentManagementView: View {
                 }
 
                 ShownContentSyncNote(playlist: activePlaylist)
+
+                CategoryLanguageEntrySection(
+                    canSelect: hasAnyCategories,
+                    canUndo: languageUndo != nil,
+                    select: startLanguageSelection,
+                    undo: undoLanguageSelection
+                )
 
                 if !categories.isEmpty {
                     Section {

@@ -11,6 +11,8 @@ private final nonisolated class StalkerStubProtocol: URLProtocol {
         /// Pages that respond with HTTP 404 instead of a body.
         var failPages: Set<Int> = []
         var orderedListRequests = 0
+        /// Query of the most recent `get_ordered_list` request.
+        var orderedListQuery: [String: String] = [:]
     }
 
     private static let lock = NSLock()
@@ -22,6 +24,10 @@ private final nonisolated class StalkerStubProtocol: URLProtocol {
 
     static func orderedListRequestCount(host: String) -> Int {
         lock.withLock { portals[host]?.orderedListRequests ?? 0 }
+    }
+
+    static func orderedListQuery(host: String) -> [String: String] {
+        lock.withLock { portals[host]?.orderedListQuery ?? [:] }
     }
 
     // `URLProtocol` requires these as `class func` overrides — `static` can't
@@ -64,6 +70,9 @@ private final nonisolated class StalkerStubProtocol: URLProtocol {
             let page = Int(components.queryItems?.first { $0.name == "p" }?.value ?? "") ?? 1
             let (body, fails) = Self.lock.withLock { () -> (String?, Bool) in
                 Self.portals[host]?.orderedListRequests += 1
+                Self.portals[host]?.orderedListQuery = Dictionary(
+                    (components.queryItems ?? []).map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { $1 }
+                )
                 let portal = Self.portals[host]
                 return (portal?.pages[page], portal?.failPages.contains(page) ?? false)
             }
@@ -125,6 +134,20 @@ struct StalkerOrderedListWalkTests {
         #expect(reported == reported.sorted())
         // Exactly one request per page — no re-walk past the last page.
         #expect(StalkerStubProtocol.orderedListRequestCount(host: host) == 3)
+    }
+
+    @Test(arguments: ["vod", "series"])
+    func `a category walk leaves the genre filter open`(type: String) async throws {
+        let host = "walk-genre-\(type).test"
+        StalkerStubProtocol.register(host: host, portal: .init(pages: [1: page(ids: 1 ... 2, total: 2)]))
+
+        let walk = try await makeClient(host: host).getAllOrderedItems(type: type, categoryId: "9")
+
+        #expect(walk.items.count == 2)
+        let query = StalkerStubProtocol.orderedListQuery(host: host)
+        #expect(query["type"] == type)
+        #expect(query["category"] == "9")
+        #expect(query["genre"] == "*")
     }
 
     @Test func `parallel pages reassemble in page order`() async throws {

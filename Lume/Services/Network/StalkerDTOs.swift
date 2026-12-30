@@ -178,7 +178,7 @@ nonisolated struct StalkerChannel: Decodable {
     let number: Int?
     /// The play command passed to `create_link` at playback time.
     let cmd: String?
-    let logo: String?
+    var logo: String?
     /// The genre id this channel belongs to (`tv_genre_id`).
     let genreId: String?
     /// XMLTV channel id used to match this channel to an attached EPG source.
@@ -213,7 +213,7 @@ nonisolated struct StalkerVODItem: Decodable {
     let id: String?
     let name: String?
     let cmd: String?
-    let screenshot: String?
+    var screenshot: String?
     let year: String?
     let description: String?
     let rating: String?
