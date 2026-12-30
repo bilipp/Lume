@@ -61,6 +61,11 @@
         /// secondary output role, no display criteria, no Picture in Picture.
         /// The host sets `isMuted` and `startupTimeout` itself.
         var isEmbedded = false
+        /// The full-screen picture's aspect mode; embedded loads always fit.
+        var aspectMode = PlayerAspectMode.fit {
+            didSet { if aspectMode != oldValue { applyVideoGravity() } }
+        }
+
         /// The startup-failure window for each load, set by the host before
         /// `configure`.
         var startupTimeout = AetherEngineCoordinator.defaultStartupTimeout
@@ -403,6 +408,7 @@
                 })
             }
             self.session = session
+            applyVideoGravity()
             return session
         }
 

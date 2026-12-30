@@ -29,6 +29,7 @@
         case tab(Int)
         case audio
         case subtitles
+        case aspectRatio
         case sources
         case quality
         case hue

@@ -129,6 +129,9 @@ struct KSPlayerEngineView: View {
         /// Whether the stream was playing as the app left the foreground, so
         /// automatic PiP can resume it if the handoff paused it.
         @State var resumesWhenPipStarts = false
+        /// The system PiP controller's own state, which also covers automatic
+        /// PiP. Apart from `isPipActive`, which the overlay's button toggles.
+        @State var isSystemPipActive = false
     #endif
     #if os(macOS)
         /// Drives PiP on macOS in place of the layer's `isPipActive`, whose
@@ -180,6 +183,7 @@ struct KSPlayerEngineView: View {
     @Environment(\.dismiss) var dismiss
     @Environment(\.playerWillDismiss) var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.playerAspectMode) var aspectMode
 
     let autoHideInterval: TimeInterval = 4
     /// How long to wait for the first frame before declaring a stream dead. The
@@ -207,6 +211,7 @@ struct KSPlayerEngineView: View {
             #endif
         }
         .preferredSubtitleSelection(coordinator)
+        .followsPlayerAspectMode(effectiveAspectMode) { applyAspectMode($0) }
     }
 
     // MARK: - tvOS body (shared overlay)
@@ -225,6 +230,7 @@ struct KSPlayerEngineView: View {
                     // changes from within view updates" runtime warnings.
                     DispatchQueue.main.async {
                         isPlaying = (state == .bufferFinished)
+                        applyAspectMode(effectiveAspectMode)
                         updateLoadingState(state)
                         engine.syncState(state)
                         handleState(state)
@@ -257,6 +263,7 @@ struct KSPlayerEngineView: View {
                         }
                     }
                 }
+                .playerAspectLetterbox(effectiveAspectMode)
                 .ignoresSafeArea()
 
                 zapFrameOverlay
@@ -264,7 +271,7 @@ struct KSPlayerEngineView: View {
                 // KSPlayer decodes the selected subtitle into
                 // `subtitleModel.parts`, but the bare `KSVideoPlayer` above draws
                 // only video — this overlay renders those parts on screen.
-                KSSubtitleOverlay(subtitleModel: coordinator.subtitleModel)
+                KSSubtitleOverlay(subtitleModel: coordinator.subtitleModel, mode: effectiveAspectMode)
 
                 tapCatcher
 
@@ -448,6 +455,7 @@ struct KSPlayerEngineView: View {
                     }
                     DispatchQueue.main.async {
                         isPlaying = (state == .bufferFinished)
+                        applyAspectMode(effectiveAspectMode)
                         updateLoadingState(state)
                         refreshVideoInfo()
                         handleState(state)
@@ -468,6 +476,7 @@ struct KSPlayerEngineView: View {
                         chaseVideoInfo()
                     }
                 }
+                .playerAspectLetterbox(effectiveAspectMode)
                 .playerSurfaceIgnoresSafeArea()
 
                 zapFrameOverlay
@@ -475,7 +484,7 @@ struct KSPlayerEngineView: View {
                 // KSPlayer decodes the selected subtitle into
                 // `subtitleModel.parts`, but the bare `KSVideoPlayer` above draws
                 // only video — this overlay renders those parts on screen.
-                KSSubtitleOverlay(subtitleModel: coordinator.subtitleModel)
+                KSSubtitleOverlay(subtitleModel: coordinator.subtitleModel, mode: effectiveAspectMode)
 
                 // Hold the controls back until the stream starts, so the loading
                 // indicator stands in for a player that would otherwise look
@@ -539,6 +548,7 @@ struct KSPlayerEngineView: View {
             .onTapGesture {
                 toggleControls()
             }
+            .playerPinchToFill()
             .onPreferenceChange(PlayerControlsBarHeightKey.self) { episodeOverlayLink.reportControlsBarHeight($0) }
             #if os(macOS)
                 .onChange(of: macPip.isActive) { _, active in isPipActive = active }

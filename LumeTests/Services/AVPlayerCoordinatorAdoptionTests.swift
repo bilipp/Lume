@@ -82,4 +82,35 @@ struct AVPlayerCoordinatorAdoptionTests {
         #expect(fullScreenLayer.player === coordinator.player)
         #expect(coordinator.player.allowsExternalPlayback)
     }
+
+    @Test func `an embedded layer fits whatever the aspect mode`() {
+        let coordinator = AVPlayerCoordinator(isEmbedded: true)
+        let layer = AVPlayerLayer()
+        coordinator.attach(layer: layer)
+        coordinator.aspectMode = .fill
+        #expect(layer.videoGravity == .resizeAspect)
+    }
+
+    @Test func `an adopted layer takes the session aspect mode and fits again when it returns`() {
+        let coordinator = AVPlayerCoordinator(isEmbedded: true)
+        coordinator.isEmbedded = false
+        coordinator.isAdoptedFromPreview = true
+        let fullScreenLayer = AVPlayerLayer()
+        coordinator.attach(layer: fullScreenLayer)
+        #expect(fullScreenLayer.videoGravity == .resizeAspect)
+        coordinator.aspectMode = .fill
+        #expect(fullScreenLayer.videoGravity == .resizeAspectFill)
+        coordinator.aspectMode = .ratio4x3
+        #expect(fullScreenLayer.videoGravity == .resize)
+        coordinator.aspectMode = .fit
+        #expect(fullScreenLayer.videoGravity == .resizeAspect)
+    }
+
+    @Test func `every aspect mode maps to its layer gravity`() {
+        #expect(PlayerAspectMode.fit.videoGravity == .resizeAspect)
+        #expect(PlayerAspectMode.fill.videoGravity == .resizeAspectFill)
+        #expect(PlayerAspectMode.stretch.videoGravity == .resize)
+        #expect(PlayerAspectMode.ratio16x9.videoGravity == .resize)
+        #expect(PlayerAspectMode.ratio4x3.videoGravity == .resize)
+    }
 }

@@ -27,6 +27,8 @@
         private var liveQualitySwitch = PlayerSettings.Playback.liveQualitySwitchDefault
         @AppStorage(PlayerSettings.Playback.skipIntervalKey)
         private var skipIntervalRaw = PlayerSkipInterval.platformDefault
+        @AppStorage(PlayerSettings.VideoAspect.defaultModeKey)
+        private var aspectModeRaw = PlayerSettings.VideoAspect.defaultMode.rawValue
         @AppStorage(PlayerSettings.StreamInfo.enabledKey)
         private var streamInfoEnabled = PlayerSettings.StreamInfo.enabledDefault
         @AppStorage(PlayerSettings.StreamInfo.detailLevelKey)
@@ -67,6 +69,14 @@
             Binding(
                 get: { PlayerSkipInterval(seconds: skipIntervalRaw).seconds },
                 set: { skipIntervalRaw = $0 }
+            )
+        }
+
+        /// Snaps a stale or unknown stored value to Off, like the skip interval.
+        private var aspectModeSelection: Binding<PlayerAspectMode> {
+            Binding(
+                get: { PlayerSettings.VideoAspect.mode(fromRaw: aspectModeRaw) },
+                set: { aspectModeRaw = $0.rawValue }
             )
         }
 
@@ -135,6 +145,12 @@
                         }
                     }
                     .pickerStyle(.menu)
+                    Picker("Aspect Ratio", selection: aspectModeSelection) {
+                        ForEach(PlayerAspectMode.allCases) { mode in
+                            Text(verbatim: mode.settingsName).tag(mode)
+                        }
+                    }
+                    .pickerStyle(.menu)
                 } header: {
                     Text("Playback")
                 } footer: {
@@ -153,6 +169,11 @@
                         }
                         Text("Automatically start the next episode when one finishes.")
                         Text("How far skip back and skip forward jump.")
+                        #if os(iOS) || os(macOS)
+                            Text("How the picture fits the screen when the player opens. Off keeps its original shape. While watching, pinch out to fill the screen.")
+                        #else
+                            Text("How the picture fits the screen when the player opens. Off keeps its original shape.")
+                        #endif
                     }
                 }
 

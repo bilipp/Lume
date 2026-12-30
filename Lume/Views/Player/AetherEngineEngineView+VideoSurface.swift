@@ -48,6 +48,35 @@
         }
     #endif
 
+    /// The full-screen player's picture and its subtitle cues, in the
+    /// session's aspect mode. The cues lay out against the whole container,
+    /// not the letterboxed surface.
+    struct AetherEnginePicture: View {
+        @ObservedObject var coordinator: AetherEngineCoordinator
+        let controlsVisible: Bool
+        @Environment(\.playerAspectMode) private var aspectMode
+
+        var body: some View {
+            ZStack {
+                AetherEngineVideoSurface(videoView: coordinator.videoView)
+                    .playerAspectLetterbox(effectiveMode)
+                    .playerSurfaceIgnoresSafeArea()
+
+                EngineSubtitleCueOverlay(
+                    cues: coordinator.subtitleCues,
+                    controlsVisible: controlsVisible,
+                    videoSize: coordinator.videoInfo.map { CGSize(width: $0.width, height: $0.height) },
+                    mode: effectiveMode
+                )
+            }
+            .followsPlayerAspectMode(effectiveMode) { coordinator.aspectMode = $0 }
+        }
+
+        private var effectiveMode: PlayerAspectMode {
+            aspectMode.wrappedValue.forcingFit(coordinator.isPipActive)
+        }
+    }
+
     final class AetherEngineHostView: LumeAetherPlatformView {
         private weak var hosted: LumeAetherPlatformView?
 

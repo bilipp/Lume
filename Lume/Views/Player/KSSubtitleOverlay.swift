@@ -35,11 +35,26 @@ enum KSSubtitleCue: Equatable {
             self = .empty
         }
     }
+
+    /// Where a bitmap cue of `imageSize` sits in `container`: bottom-centred
+    /// on the mode's picture rect, never scaled up, never past the container.
+    /// Fit matches KSPlayer's own `UIImage.fitRect`.
+    static func imageFrame(imageSize: CGSize, in container: CGSize, mode: PlayerAspectMode) -> CGRect {
+        let region = mode.videoRect(videoSize: nil, in: container)
+        guard imageSize.width > 0, imageSize.height > 0 else {
+            return CGRect(x: region.midX, y: region.maxY, width: 0, height: 0)
+        }
+        let zoom = min(region.width / imageSize.width, region.height / imageSize.height, 1)
+        let size = CGSize(width: imageSize.width * zoom, height: imageSize.height * zoom)
+        return CGRect(x: region.midX - size.width / 2, y: region.maxY - size.height, width: size.width, height: size.height)
+    }
 }
 
 @available(iOS 16.0, macOS 13.0, tvOS 16.0, *)
 struct KSSubtitleOverlay: View {
     @ObservedObject var subtitleModel: SubtitleModel
+    /// The picture's aspect mode, which bitmap cues follow.
+    var mode: PlayerAspectMode = .fit
     @AppStorage(SubtitleStyle.storageKey) private var style = SubtitleStyle.default
     /// Always false off iOS.
     @Environment(\.playerIsCompactFrame) private var isCompactFrame
@@ -49,7 +64,7 @@ struct KSSubtitleOverlay: View {
             Spacer(minLength: 0)
             ZStack {
                 ForEach(subtitleModel.parts) { part in
-                    KSSubtitlePartView(part: part, style: style)
+                    KSSubtitlePartView(part: part, style: style, mode: mode)
                 }
             }
             Spacer(minLength: 0)
@@ -71,6 +86,7 @@ struct KSSubtitleOverlay: View {
 private struct KSSubtitlePartView: View {
     let part: SubtitlePart
     let style: SubtitleStyle
+    let mode: PlayerAspectMode
 
     var body: some View {
         VStack {
@@ -85,15 +101,20 @@ private struct KSSubtitlePartView: View {
         }
     }
 
+    /// Fit keeps KSPlayer's layout in the lower half; other modes place the
+    /// cue on the picture rect over the whole overlay, which a forced ratio
+    /// can narrow or lift.
     @ViewBuilder
     private func imageCue(_ image: UIImage) -> some View {
-        Spacer()
+        if mode.keepsFittedPicture {
+            Spacer()
+        }
         GeometryReader { geometry in
-            let fitRect = image.fitRect(geometry.size)
+            let frame = KSSubtitleCue.imageFrame(imageSize: image.size, in: geometry.size, mode: mode)
             Image(uiImage: image)
                 .resizable()
-                .offset(CGSize(width: fitRect.origin.x, height: fitRect.origin.y))
-                .frame(width: fitRect.size.width, height: fitRect.size.height)
+                .offset(CGSize(width: frame.origin.x, height: frame.origin.y))
+                .frame(width: frame.size.width, height: frame.size.height)
         }
         .padding()
     }

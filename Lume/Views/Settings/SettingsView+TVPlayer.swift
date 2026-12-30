@@ -62,6 +62,7 @@ import SwiftUI
                     tvPremiumToggleRow("Show Next Episode Button", isOn: $showNextEpisodeButton, feature: .playbackControls)
                     tvPremiumToggleRow("Show Skip Intro Button", isOn: $showSkipIntroButton, feature: .playbackControls)
                     TVSkipIntervalRow()
+                    TVAspectRatioRow()
                 }
 
                 TVSourcesSettingsSection()
@@ -368,6 +369,28 @@ import SwiftUI
             }
 
             Text("How far skip back and skip forward jump.")
+                .font(.system(size: 20))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, TVSettingsMetrics.rowHPadding)
+                .padding(.top, 6)
+        }
+    }
+
+    /// The aspect mode a new player session starts in, cycling through
+    /// `PlayerAspectMode.allCases`. Its own view like the skip interval row.
+    private struct TVAspectRatioRow: View {
+        @AppStorage(PlayerSettings.VideoAspect.defaultModeKey)
+        private var aspectModeRaw = PlayerSettings.VideoAspect.defaultMode.rawValue
+
+        var body: some View {
+            let current = PlayerSettings.VideoAspect.mode(fromRaw: aspectModeRaw)
+            TVOptionCycleRow(title: "Aspect Ratio", valueLabel: current.settingsName) {
+                let options = PlayerAspectMode.allCases
+                let index = options.firstIndex(of: current) ?? 0
+                aspectModeRaw = options[(index + 1) % options.count].rawValue
+            }
+
+            Text("How the picture fits the screen when the player opens. Off keeps its original shape.")
                 .font(.system(size: 20))
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, TVSettingsMetrics.rowHPadding)

@@ -27,9 +27,8 @@ struct VLCPlayerEngineView: View {
     /// here re-rendered the engine view (and rebuilt the controls overlay /
     /// menus) on every playback tick. Holding the object and never reading
     /// `current`/`duration` in this body keeps the engine view off the tick path;
-    /// only the scrubber leaf reads it. `@Bindable` so the iOS/macOS overlay can
-    /// still take plain bindings.
-    @Bindable var clock: PlaybackClock
+    /// only the scrubber leaf reads it.
+    var clock: PlaybackClock
     let mediaSwapper: PlayerMediaSwapper
     /// The episode queued after `media`, resolved by the host. Drives the
     /// end-of-episode Next Up affordances; `nil` when there is nothing to play
@@ -112,6 +111,7 @@ struct VLCPlayerEngineView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.playerAspectMode) private var aspectMode
 
     private let autoHideInterval: TimeInterval = 4
     /// How long to wait for the first frame before declaring a stream dead when
@@ -130,6 +130,7 @@ struct VLCPlayerEngineView: View {
                 .playerSurfaceIgnoresSafeArea()
 
             VLCVideoContainer(coordinator: coordinator)
+                .onGeometryChange(for: CGSize.self) { $0.size } action: { coordinator.aspectContainerSize = $0 }
                 .playerSurfaceIgnoresSafeArea()
 
             // Always-present transparent layer that reliably catches taps
@@ -183,6 +184,7 @@ struct VLCPlayerEngineView: View {
         }
         .preferredColorScheme(.dark)
         .hueFrameSource(coordinator)
+        .followsPlayerAspectMode(effectiveAspectMode) { coordinator.aspectMode = $0 }
         .onAppear {
             coordinator.onTime = { current in
                 if !isSeeking, current.isFinite { clock.current = current }
@@ -252,6 +254,10 @@ struct VLCPlayerEngineView: View {
             ))
     }
 
+    private var effectiveAspectMode: PlayerAspectMode {
+        aspectMode.wrappedValue.forcingFit(coordinator.isPipActive)
+    }
+
     // MARK: - Tap Catcher
 
     @ViewBuilder
@@ -288,6 +294,7 @@ struct VLCPlayerEngineView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { toggleControls() }
+                .playerPinchToFill()
         #endif
     }
 
@@ -315,8 +322,7 @@ struct VLCPlayerEngineView: View {
                 media: media,
                 isSeeking: $isSeeking,
                 seekPosition: $seekPosition,
-                currentTime: $clock.current,
-                duration: $clock.duration,
+                clock: clock,
                 hideTask: $hideTask,
                 onClose: { closePlayer() },
                 onTogglePlay: { togglePlay() },

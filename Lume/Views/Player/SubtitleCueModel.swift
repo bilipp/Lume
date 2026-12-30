@@ -96,36 +96,43 @@ nonisolated struct SubtitleBitmap: Identifiable, Equatable, @unchecked Sendable 
     }
 
     /// Where the cue lands in a container of `container` points showing a
-    /// `videoSize` picture aspect-fit. The canvas maps width-aligned and
+    /// `videoSize` picture under `mode`. The canvas maps width-aligned and
     /// centred onto the video rect, so a canvas taller than a cropped video
     /// keeps its cues where the disc authored them, the lower bar included.
-    /// Without a video size the container stands in for the video.
-    static func frame(position: CGRect, canvasSize: CGSize, videoSize: CGSize?, in container: CGSize) -> CGRect {
-        let video = videoRect(videoSize, in: container)
+    /// Without a video size the container stands in for the video. A mode
+    /// other than fit can push the rect past the edges, so the cue is kept
+    /// whole inside the container.
+    static func frame(
+        position: CGRect,
+        canvasSize: CGSize,
+        videoSize: CGSize?,
+        in container: CGSize,
+        mode: PlayerAspectMode = .fit
+    ) -> CGRect {
+        let video = mode.videoRect(videoSize: videoSize, in: container)
         var canvas = video
         if canvasSize.width > 0, canvasSize.height > 0 {
-            let height = video.width * canvasSize.height / canvasSize.width
+            var height = video.width * canvasSize.height / canvasSize.width
+            if !mode.scalesUniformly, let videoSize, videoSize.width > 0, videoSize.height > 0, video.width > 0 {
+                height *= (video.height * videoSize.width) / (videoSize.height * video.width)
+            }
             canvas = CGRect(x: video.minX, y: video.midY - height / 2, width: video.width, height: height)
         }
-        return CGRect(
+        let cue = CGRect(
             x: canvas.minX + position.minX * canvas.width,
             y: canvas.minY + position.minY * canvas.height,
             width: position.width * canvas.width,
             height: position.height * canvas.height
         )
+        return mode.keepsFittedPicture ? cue : clamped(cue, into: container)
     }
 
-    private static func videoRect(_ videoSize: CGSize?, in container: CGSize) -> CGRect {
-        guard let videoSize, videoSize.width > 0, videoSize.height > 0,
-              container.width > 0, container.height > 0
-        else { return CGRect(origin: .zero, size: container) }
-        let scale = min(container.width / videoSize.width, container.height / videoSize.height)
-        let size = CGSize(width: videoSize.width * scale, height: videoSize.height * scale)
-        return CGRect(
-            x: (container.width - size.width) / 2,
-            y: (container.height - size.height) / 2,
-            width: size.width,
-            height: size.height
-        )
+    private static func clamped(_ cue: CGRect, into container: CGSize) -> CGRect {
+        guard container.width > 0, container.height > 0, cue.width > 0, cue.height > 0 else { return cue }
+        let scale = min(1, container.width / cue.width, container.height / cue.height)
+        let size = CGSize(width: cue.width * scale, height: cue.height * scale)
+        let originX = min(max(cue.midX - size.width / 2, 0), container.width - size.width)
+        let originY = min(max(cue.midY - size.height / 2, 0), container.height - size.height)
+        return CGRect(origin: CGPoint(x: originX, y: originY), size: size)
     }
 }

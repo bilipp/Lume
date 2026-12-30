@@ -27,7 +27,7 @@ import VLCKit
 final class VLCPlayerCoordinator: NSObject, ObservableObject {
     @Published var isPlaying = false
     @Published var isPipActive = false
-    @Published private(set) var isPipSupported = false
+    @Published var isPipSupported = false
 
     /// True once the stream has actually started rendering. The host uses this
     /// to decide whether a failure is an initial-load failure (eligible for
@@ -71,12 +71,27 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     /// Re-applied on every state change, see `reapplyUserVolume`.
     var userVolume: (level: Float, muted: Bool) = (1, false)
 
+    /// Tiles and previews never set these (fit); a resize re-applies a distorting mode.
+    var aspectMode = PlayerAspectMode.fit {
+        didSet { if aspectMode != oldValue { applyAspect() } }
+    }
+
+    var aspectContainerSize = CGSize.zero {
+        didSet { if aspectContainerSize != oldValue, !aspectMode.scalesUniformly { applyAspect() } }
+    }
+
+    #if !os(macOS)
+        /// See `VLCPlayerCoordinator+Aspect`.
+        weak var pictureLayer: CALayer?
+        var pictureLayerObservation: NSKeyValueObservation?
+    #endif
+
     var onTime: ((TimeInterval) -> Void)?
     var onDuration: ((TimeInterval) -> Void)?
 
     let mediaPlayer = VLCMediaPlayer()
 
-    private weak var hostView: VLCHostView?
+    weak var hostView: VLCHostView?
     private(set) var isLive = false
     private var startTime: TimeInterval = 0
     private var didConfigure = false
@@ -111,7 +126,7 @@ final class VLCPlayerCoordinator: NSObject, ObservableObject {
     private var resumeLanded = false
 
     /// PiP window controller, delivered by VLC once PiP is ready to use.
-    private var pipController: (any VLCPictureInPictureWindowControlling)?
+    var pipController: (any VLCPictureInPictureWindowControlling)?
 
     var statsTimer: Timer?
     var lastStats: VLCMedia.Stats?
@@ -505,6 +520,9 @@ extension VLCPlayerCoordinator: VLCMediaPlayerDelegate {
     func mediaPlayerTimeChanged(_: Notification) {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
+            #if !os(macOS)
+                scalePicture()
+            #endif
             seekToResumeIfNeeded()
             let seconds = (mediaPlayer.time.value?.doubleValue ?? 0) / 1000
             guard isResumeSettled(currentSeconds: seconds) else { return }
@@ -524,77 +542,5 @@ extension VLCPlayerCoordinator: VLCMediaPlayerDelegate {
             onDuration?(seconds)
             pipController?.invalidatePlaybackState()
         }
-    }
-}
-
-// MARK: - VLCDrawable + Picture in Picture
-
-extension VLCPlayerCoordinator: VLCDrawable, VLCPictureInPictureDrawable, VLCPictureInPictureMediaControlling {
-    /// VLCDrawable — VLC inserts its output surface into our host view.
-    func addSubview(_ view: VLCHostView) {
-        guard let hostView else { return }
-        view.frame = hostView.bounds
-        #if canImport(UIKit)
-            view.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        #elseif canImport(AppKit)
-            view.autoresizingMask = [.width, .height]
-        #endif
-        hostView.addSubview(view)
-    }
-
-    func bounds() -> CGRect {
-        hostView?.bounds ?? .zero
-    }
-
-    /// VLCPictureInPictureDrawable. Returning `nil` is how a Multi-View tile
-    /// opts out: on iOS/tvOS the coordinator has to be the drawable for VLC to
-    /// render at all, so PiP is declined here rather than by withholding it.
-    func mediaController() -> (any VLCPictureInPictureMediaControlling)? {
-        isEmbedded ? nil : self
-    }
-
-    func pictureInPictureReady() -> ((any VLCPictureInPictureWindowControlling)?) -> Void {
-        { [weak self] controller in
-            guard let self else { return }
-            pipController = controller
-            controller?.stateChangeEventHandler = { [weak self] isStarted in
-                DispatchQueue.main.async { [weak self] in
-                    guard let self else { return }
-                    let wasActive = isPipActive
-                    isPipActive = isStarted
-                    if wasActive, !isStarted { onPictureInPictureStop?() }
-                }
-            }
-            DispatchQueue.main.async { self.isPipSupported = controller != nil }
-        }
-    }
-
-    /// VLCPictureInPictureMediaControlling — VLC drives playback from the PiP UI.
-    func play() {
-        mediaPlayer.play()
-    }
-
-    func pause() {
-        mediaPlayer.pause()
-    }
-
-    func seek(by offset: Int64, completion: @escaping () -> Void) {
-        mediaPlayer.jump(withOffset: Int32(offset), completion: completion)
-    }
-
-    func mediaLength() -> Int64 {
-        mediaPlayer.media?.length.value?.int64Value ?? 0
-    }
-
-    func mediaTime() -> Int64 {
-        mediaPlayer.time.value?.int64Value ?? 0
-    }
-
-    func isMediaSeekable() -> Bool {
-        mediaPlayer.isSeekable
-    }
-
-    func isMediaPlaying() -> Bool {
-        mediaPlayer.isPlaying
     }
 }

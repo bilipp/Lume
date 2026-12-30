@@ -18250,6 +18250,366 @@
         }
       }
     },
+    "whatsNew.3_8.aspectRatio.summary" : {
+      "comment" : "What’s New 3.8 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "املأ الشاشة، أو مدّد الصورة، أو اختر 16:9 أو 4:3 أثناء المشاهدة. حدّد الإعداد الافتراضي في الإعدادات › المشغّل."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fülle den Bildschirm, strecke das Bild oder wähle 16:9 oder 4:3, während du schaust. Eine Voreinstellung legst du unter Einstellungen › Player fest."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fill the screen, stretch the picture, or pick 16:9 or 4:3 while you watch. Set a default in Settings › Player."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Llena la pantalla, estira la imagen o elige 16:9 o 4:3 mientras ves. Define el valor predeterminado en Ajustes › Reproductor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplissez l’écran, étirez l’image ou choisissez 16:9 ou 4:3 pendant la lecture. Définissez un réglage par défaut dans Réglages › Lecteur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riempi lo schermo, allunga l’immagine o scegli 16:9 o 4:3 mentre guardi. Imposta un valore predefinito in Impostazioni › Lettore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴中に、画面いっぱいに表示したり、映像を引き伸ばしたり、16:9や4:3を選んだりできます。デフォルトは設定 › プレーヤーで設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시청 중에 화면을 채우거나, 화면을 늘리거나, 16:9 또는 4:3을 선택하세요. 기본값은 설정 › 플레이어에서 지정할 수 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vul het scherm, rek het beeld uit of kies 16:9 of 4:3 terwijl je kijkt. Stel een standaard in via Instellingen › Speler."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wypełnij ekran, rozciągnij obraz albo wybierz 16:9 lub 4:3 podczas oglądania. Ustawienie domyślne wybierzesz w Ustawienia › Odtwarzacz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Preencha o ecrã, estique a imagem ou escolha 16:9 ou 4:3 enquanto vê. Defina um padrão em Ajustes › Player."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Заполните экран, растяните изображение или выберите 16:9 или 4:3 прямо во время просмотра. Значение по умолчанию задаётся в разделе «Настройки» › «Плеер»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlerken ekranı doldurun, görüntüyü uzatın ya da 16:9 veya 4:3 seçin. Varsayılanı Ayarlar › Oynatıcı’dan belirleyin."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "观看时可填满屏幕、拉伸画面，或选择 16:9 或 4:3。可在“设置 › 播放器”中设置默认值。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_8.aspectRatio.title" : {
+      "comment" : "What’s New 3.8 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر كيف تملأ الصورة الشاشة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle, wie das Bild passt"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose How the Picture Fits"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige cómo se ajusta la imagen"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez comment l’image s’affiche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli come si adatta l’immagine"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "映像の表示方法を選択"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "화면 맞춤 방식 선택"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies hoe het beeld past"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz, jak obraz wypełnia ekran"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha como a imagem se ajusta"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите, как подогнать изображение"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görüntünün Nasıl Sığacağını Seçin"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择画面的显示方式"
+          }
+        }
+      }
+    },
+    "whatsNew.3_8.pinchToFill.summary" : {
+      "comment" : "What’s New 3.8 highlight summary.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "باعد بين إصبعيك في المشغّل لملء الشاشة من حافة إلى حافة، وقرّبهما لرؤية الصورة كاملة من جديد."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zieh im Player zwei Finger auseinander, um den Bildschirm randlos zu füllen, und schieb sie zusammen, um wieder das ganze Bild zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinch out in the player to fill the screen edge to edge, and pinch in to see the whole picture again."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Separa los dedos en el reproductor para llenar la pantalla de borde a borde y júntalos para volver a ver la imagen completa."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Écartez deux doigts dans le lecteur pour remplir l’écran bord à bord, et rapprochez-les pour revoir l’image entière."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allarga due dita nel lettore per riempire lo schermo da bordo a bordo e avvicinale per rivedere l’immagine intera."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "プレーヤーでピンチアウトすると画面の端まで映像が広がり、ピンチインすると映像全体が再び表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "플레이어에서 두 손가락을 벌리면 화면 가장자리까지 채워지고, 오므리면 다시 전체 화면이 보입니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spreid twee vingers in de speler om het scherm van rand tot rand te vullen, en knijp ze samen om weer het hele beeld te zien."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozsuń palce w odtwarzaczu, by wypełnić ekran od krawędzi do krawędzi, i zsuń je, by znów zobaczyć cały obraz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afaste os dedos no player para preencher o ecrã de ponta a ponta e junte-os para voltar a ver a imagem inteira."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разведите пальцы в плеере, чтобы изображение заполнило экран от края до края, и сведите их, чтобы снова увидеть его целиком."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oynatıcıda parmaklarınızı açarak ekranı kenardan kenara doldurun, yeniden kıstırarak görüntünün tamamını görün."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "在播放器中双指张开即可让画面铺满屏幕，双指捏合即可重新看到完整画面。"
+          }
+        }
+      }
+    },
+    "whatsNew.3_8.pinchToFill.title" : {
+      "comment" : "What’s New 3.8 highlight title.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "قرّب بإصبعين لملء الشاشة"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mit zwei Fingern den Bildschirm füllen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pinch to Fill the Screen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pellizca para llenar la pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pincez pour remplir l’écran"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pizzica per riempire lo schermo"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ピンチで画面いっぱいに表示"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "핀치하여 화면 채우기"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Knijp om het scherm te vullen"
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rozsuń palce, by wypełnić ekran"
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Belisque para preencher o ecrã"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Разведите пальцы, чтобы заполнить экран"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ekranı Doldurmak İçin Kıstırın"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "双指捏合即可填满屏幕"
+          }
+        }
+      }
+    },
     "whatsNew.3_8.selectByLanguage.note" : {
       "comment" : "What’s New 3.8 note.",
       "extractionState" : "manual",
