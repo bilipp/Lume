@@ -184,10 +184,10 @@ struct LiveTVSectionGroupSection<Row: View>: View {
         /// Each group narrowed to the matching sections; a group left empty is
         /// dropped along with its header.
         private var filteredGroups: [LiveTVSectionGroup] {
-            let trimmed = query.trimmingCharacters(in: .whitespaces)
-            guard !trimmed.isEmpty else { return groups }
+            let words = SearchText.queryWords(query)
+            guard !words.isEmpty else { return groups }
             return groups.compactMap { group in
-                let matches = group.sections.filter { $0.title.localizedCaseInsensitiveContains(trimmed) }
+                let matches = group.sections.filter { SearchText.matches($0.title, words: words) }
                 return matches.isEmpty ? nil : LiveTVSectionGroup(id: group.id, title: group.title, sections: matches)
             }
         }

@@ -316,8 +316,10 @@ struct CategoryLanguageSelectionModelTests {
         }.map(\.key)
     }
 
+    /// The limit is wall-clock time, and in a full run the suite's tests queue
+    /// for the main actor for 15 s and more, so it only has to catch a hang.
     private func waitUntil(_ condition: () -> Bool) async throws {
-        let deadline = ContinuousClock.now + .seconds(5)
+        let deadline = ContinuousClock.now + .seconds(60)
         while !condition() {
             try #require(ContinuousClock.now < deadline)
             try await Task.sleep(for: .milliseconds(5))

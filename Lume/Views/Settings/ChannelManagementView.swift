@@ -43,8 +43,7 @@ struct ChannelManagementView: View {
         #if os(tvOS)
             streams
         #else
-            guard !searchText.isEmpty else { return streams }
-            return streams.filter { $0.name.localizedCaseInsensitiveContains(searchText) }
+            SearchText.filter(streams, query: searchText) { $0.name }
         #endif
     }
 
@@ -132,6 +131,7 @@ struct ChannelManagementView: View {
         }
     #else
         var body: some View {
+            let listed = listedStreams
             List {
                 if !streams.isEmpty {
                     Section {
@@ -147,11 +147,11 @@ struct ChannelManagementView: View {
                     if streams.isEmpty {
                         Text("This category has no channels.")
                             .foregroundStyle(.secondary)
-                    } else if listedStreams.isEmpty {
+                    } else if listed.isEmpty {
                         Text("No channels match your search.")
                             .foregroundStyle(.secondary)
                     } else {
-                        ForEach(listedStreams) { stream in
+                        ForEach(listed) { stream in
                             ChannelManageRow(
                                 title: stream.name,
                                 iconURL: URL(string: stream.streamIcon ?? ""),

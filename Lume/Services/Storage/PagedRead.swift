@@ -42,23 +42,38 @@ nonisolated enum PagedRead {
         where predicate: (_ cursor: String) -> Predicate<Model>,
         body: (Model) -> Void
     ) throws {
-        var cursor = start
-        var fetched = pageSize
-        while fetched == pageSize {
-            try autoreleasepool {
-                let context = ModelContext(container)
-                context.autosaveEnabled = false
-                var descriptor = FetchDescriptor(
-                    predicate: predicate(cursor),
-                    sortBy: [SortDescriptor(id, comparator: .lexical)]
-                )
-                descriptor.fetchLimit = pageSize
-                descriptor.propertiesToFetch = [id] + properties
-                let rows = try context.fetch(descriptor)
-                rows.forEach(body)
-                fetched = rows.count
-                if let last = rows.last { cursor = last[keyPath: id] }
-            }
+        var cursor: String? = start
+        while let after = cursor {
+            cursor = try page(
+                in: container, id: id, after: after, pageSize: pageSize, reading: properties, where: predicate, body: body
+            )
+        }
+    }
+
+    /// One page of `forEach`, for a caller that pauses between pages. Returns
+    /// the cursor of the next page, or nil once the rows ran out.
+    static func page<Model: PersistentModel>(
+        in container: ModelContainer,
+        id: KeyPath<Model, String> & Sendable,
+        after cursor: String = "",
+        pageSize: Int = 5000,
+        reading properties: [PartialKeyPath<Model>],
+        where predicate: (_ cursor: String) -> Predicate<Model>,
+        body: (Model) -> Void
+    ) throws -> String? {
+        try autoreleasepool {
+            let context = ModelContext(container)
+            context.autosaveEnabled = false
+            var descriptor = FetchDescriptor(
+                predicate: predicate(cursor),
+                sortBy: [SortDescriptor(id, comparator: .lexical)]
+            )
+            descriptor.fetchLimit = pageSize
+            descriptor.propertiesToFetch = [id] + properties
+            let rows = try context.fetch(descriptor)
+            rows.forEach(body)
+            guard rows.count == pageSize, let last = rows.last else { return nil }
+            return last[keyPath: id]
         }
     }
 }

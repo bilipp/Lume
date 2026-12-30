@@ -30,6 +30,10 @@ nonisolated enum WhatsNewCatalog {
                 text(
                     "whatsNew.3_8.selectByLanguage.note",
                     "Choose the languages you watch, and Lume shows the matching categories and hides the rest. Find it in Settings › Library › Categories & Channels."
+                ),
+                text(
+                    "whatsNew.3_8.betterSearch.note",
+                    "Search is more forgiving: it ignores accents and punctuation, so “Dr House” finds “Dr. House”, and small typos still find what you meant."
                 )
             ]
         ),

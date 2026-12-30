@@ -287,8 +287,12 @@ struct MultiViewChannelPicker: View {
 
         let term = searchTerm
         let container = modelContext.container
+        let vocabulary = await SearchVocabularyService.shared.load()
+        guard !Task.isCancelled else { return }
         let ids = await Task.detached(priority: .userInitiated) {
-            MultiViewChannelSearch.hits(container: container, term: term, catalogScope: catalogScope)
+            MultiViewChannelSearch.hits(
+                container: container, term: term, catalogScope: catalogScope, vocabulary: vocabulary
+            )
         }.value
         guard !Task.isCancelled else { return }
 
@@ -303,33 +307,33 @@ struct MultiViewChannelPicker: View {
 
 /// The picker's channel search, run on its own background `ModelContext` and
 /// returning only identifiers — managed objects can't cross an actor boundary.
-/// Mirrors `SearchFetcher`, which does the same for the global search screen.
-private nonisolated enum MultiViewChannelSearch {
+/// Runs `SearchFetcher`'s exact `SearchPlan` passes, never its typo passes.
+nonisolated enum MultiViewChannelSearch {
     /// Cap on the rows one search returns, unchanged from the fetch this
     /// replaced. It only bites now: with an `ORDER BY` SQLite had to find and
     /// sort every match before the limit could apply, so a bounded fetch still
     /// walked all 60,093 channels; without one it stops at the 200th hit.
     static let limit = 200
 
-    static func hits(container: ModelContainer, term: String, catalogScope: CatalogScope) -> [PersistentIdentifier] {
-        var descriptor = FetchDescriptor<LiveStream>(predicate: predicate(term: term, catalogScope: catalogScope))
-        descriptor.fetchLimit = limit
-        return ((try? ModelContext(container).fetch(descriptor)) ?? []).map(\.persistentModelID)
+    /// The playlist scope comes from `CatalogScope` in `predicate`.
+    private static let unscoped = SearchScope(playlistID: "", restrictToPlaylist: false, excluded: [])
+
+    static func hits(
+        container: ModelContainer, term: String, catalogScope: CatalogScope, vocabulary: SearchVocabulary? = nil
+    ) -> [PersistentIdentifier] {
+        let plan = SearchPlan(query: term, vocabulary: vocabulary)
+        let run = SearchFetcher.PassRun(context: ModelContext(container), passes: plan.exactPasses, checksWords: plan.checksWords)
+        let scan = SearchFetcher.TypeScan<LiveStream>(
+            predicate: { needles, _ in predicate(needles: needles, catalogScope: catalogScope) }, name: \.name
+        )
+        return run.ids(scopes: [unscoped], limit: limit, scan: scan)
     }
 
-    private static func predicate(term: String, catalogScope: CatalogScope) -> Predicate<LiveStream> {
-        if let prefix = catalogScope.singlePrefix(for: .liveTV) {
-            return #Predicate { stream in
-                stream.isHidden == false
-                    && stream.name.localizedStandardContains(term)
-                    && stream.id.starts(with: prefix)
-            }
-        }
+    private static func predicate(needles: [String], catalogScope: CatalogScope) -> Predicate<LiveStream> {
+        let named = searchLiveStreamPredicate(needles: needles, scope: unscoped)
         let scoped = catalogScope.liveStreamPredicate()
         return #Predicate { stream in
-            stream.isHidden == false
-                && stream.name.localizedStandardContains(term)
-                && scoped.evaluate(stream)
+            named.evaluate(stream) && scoped.evaluate(stream)
         }
     }
 }

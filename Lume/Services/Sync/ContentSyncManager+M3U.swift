@@ -171,8 +171,12 @@ nonisolated enum M3UClassifier {
 /// id/streamId shapes the Xtream pipeline uses, keeping re-syncs idempotent.
 nonisolated enum M3UIdentity {
     static func hash64(_ string: String) -> UInt64 {
+        hash64(string.utf8)
+    }
+
+    static func hash64(_ bytes: some Sequence<UInt8>) -> UInt64 {
         var hash: UInt64 = 0xCBF2_9CE4_8422_2325
-        for byte in string.utf8 {
+        for byte in bytes {
             hash ^= UInt64(byte)
             hash = hash &* 0x0000_0100_0000_01B3
         }

@@ -192,12 +192,7 @@ struct ContentManagementView: View {
     /// Narrows the scoped group by the search field. Split out of
     /// `refreshCategories` so a keystroke re-filters without re-sorting.
     private func refreshListedCategories() {
-        let search = searchKey
-        guard !search.isEmpty else {
-            listedCategories = categories
-            return
-        }
-        listedCategories = categories.filter { $0.name.localizedCaseInsensitiveContains(search) }
+        listedCategories = SearchText.filter(categories, query: searchKey) { $0.name }
     }
 
     // MARK: - Mutations

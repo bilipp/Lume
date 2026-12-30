@@ -344,6 +344,7 @@ extension AutoSync {
         }
         succeeded = true
         ContentIndexingService.shared.kick(after: .seconds(3))
+        SearchVocabularyService.shared.rebuildIfNeeded(container: container)
         return outcome
     }
 

@@ -152,6 +152,7 @@ struct SearchView: View {
                 #endif
             }
             .personDestination()
+            .task { _ = await SearchVocabularyService.shared.load() }
             .task(id: searchText) {
                 // Debounce raw keystrokes. .task(id:) cancels the in-flight task
                 // (including this sleep) the instant searchText changes, so the
@@ -263,7 +264,7 @@ struct SearchView: View {
         )
         guard !Task.isCancelled else { return }
 
-        let assembled = assembleResults(portal: portal, localHits: localHits, scope: searched)
+        let assembled = assembleResults(query: query, portal: portal, localHits: localHits, scope: searched)
         groupStates = groupDuplicateTitles ? TitleGroupStates(results: assembled, in: modelContext) : .empty
         results = assembled
     }
@@ -362,6 +363,9 @@ struct SearchView: View {
         )
         if groupDuplicateTitles { request.titleOverFetch = TitleGrouping.overFetch }
         let container = modelContext.container
+        // Warmed when the screen appears; nil until the first build, which
+        // only costs the spelling and typo passes.
+        let vocabulary = await SearchVocabularyService.shared.load()
         // `Task.detached` starts an unstructured task, which does not inherit
         // this one's cancellation: every keystroke that settled into a query
         // used to leave its scans running to the end, so on a large catalog the
@@ -370,7 +374,7 @@ struct SearchView: View {
         // scans; the partial hits it returns are dropped by
         // `updateResults`, which is the task being cancelled.
         let fetch = Task.detached(priority: .userInitiated) {
-            SearchFetcher.fetch(container: container, request: request)
+            SearchFetcher.fetch(container: container, request: request, vocabulary: vocabulary)
         }
         return await withTaskCancellationHandler {
             await fetch.value
@@ -379,53 +383,37 @@ struct SearchView: View {
         }
     }
 
-    /// Portal hits first (relevance order), then the local pass. Hydrates rows
-    /// in the view context, drops any the active profile restricts, and dedupes
-    /// so an already-imported title isn't listed twice. With duplicate titles
-    /// grouped, each movie and series title is listed once, as the copy
-    /// `scope`'s ranking prefers.
+    /// Hydrates the hits in the view context and lists them in
+    /// `SearchResultMerge` order. The local fetches deliberately run without
+    /// an ORDER BY so SQLite can stop at the per-type limit instead of sorting
+    /// every match first (see `SearchFetcher.fetch`); the ranking is applied
+    /// here, over at most `resultLimit` hydrated rows per type.
     private func assembleResults(
-        portal: (movies: [String], series: [String]), localHits: SearchHits, scope: CatalogScope
+        query: String, portal: (movies: [String], series: [String]), localHits: SearchHits, scope: CatalogScope
     ) -> [SearchResult] {
-        var seen = Set<String>()
-        func visible<Row: TitleGroupedRow>(_ rows: [Row]) -> [Row] {
-            rows.filter { !restriction.hides(categoryID: $0.categoryId) && seen.insert($0.id).inserted }
-        }
-        // The local fetches deliberately run without an ORDER BY so SQLite can
-        // stop at the per-type limit instead of sorting every match first (see
-        // `SearchFetcher.fetch`). The per-type, name-ascending order the list
-        // has always shown is restored here, over at most `resultLimit`
-        // hydrated rows per type. `localizedStandardCompare` is what
-        // `SortDescriptor(\.name)` used, so the ordering is unchanged.
-        let portalMovies = visible(hydrateMovies(ids: portal.movies))
-        let portalSeries = visible(hydrateSeries(ids: portal.series))
-        let localMovies = visible(sortedByName(hydrateSearchHits(localHits.movies, in: modelContext) as [Movie], name: \.name))
-        let localSeries = visible(sortedByName(hydrateSearchHits(localHits.series, in: modelContext) as [Series], name: \.name))
-
-        var movies = portalMovies + localMovies
-        var series = portalSeries + localSeries
-        if groupDuplicateTitles {
-            let ranking = TitleGrouping.Ranking(scope: scope)
-            movies = Array(TitleGrouping.dedupe(movies, ranking: ranking, grouped: true).prefix(portalMovies.count + resultLimit))
-            series = Array(TitleGrouping.dedupe(series, ranking: ranking, grouped: true).prefix(portalSeries.count + resultLimit))
-        }
-
-        var matches: [SearchResult] = []
-        matches += movies.prefix(portalMovies.count).map { .movie($0) }
-        matches += series.prefix(portalSeries.count).map { .series($0) }
-        matches += movies.dropFirst(portalMovies.count).map { .movie($0) }
-        matches += series.dropFirst(portalSeries.count).map { .series($0) }
-        for stream in sortedByName(hydrateSearchHits(localHits.streams, in: modelContext) as [LiveStream], name: \.name)
-            where !restriction.hides(categoryID: stream.categoryId) && seen.insert(stream.id).inserted
-        {
-            matches.append(.liveStream(stream))
-        }
-        return matches
-    }
-
-    /// Name order, by the comparator `SortDescriptor(\.name)` defaults to.
-    private func sortedByName<Model>(_ models: [Model], name: KeyPath<Model, String>) -> [Model] {
-        models.sorted { $0[keyPath: name].localizedStandardCompare($1[keyPath: name]) == .orderedAscending }
+        let restriction = restriction
+        let merge = SearchResultMerge(
+            words: SearchText.queryWords(query),
+            limit: resultLimit,
+            hides: { restriction.hides(categoryID: $0) },
+            grouping: groupDuplicateTitles ? TitleGrouping.Ranking(scope: scope) : nil
+        )
+        return merge.merge(
+            movies: SearchSectionRows(
+                portal: hydrateMovies(ids: portal.movies),
+                exact: hydrateSearchHits(localHits.movies, in: modelContext),
+                typo: hydrateSearchHits(localHits.typoMovies, in: modelContext)
+            ),
+            series: SearchSectionRows(
+                portal: hydrateSeries(ids: portal.series),
+                exact: hydrateSearchHits(localHits.series, in: modelContext),
+                typo: hydrateSearchHits(localHits.typoSeries, in: modelContext)
+            ),
+            streams: SearchSectionRows(
+                exact: hydrateSearchHits(localHits.streams, in: modelContext),
+                typo: hydrateSearchHits(localHits.typoStreams, in: modelContext)
+            )
+        )
     }
 
     /// Fetches `Movie` rows for the given ids in one query, returned in id order.
