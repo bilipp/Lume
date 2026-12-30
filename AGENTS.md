@@ -164,6 +164,12 @@ Three separate `ModelContainer`s:
 - `PlaylistDeletion` helper must be used for any playlist removal (UI **and** iCloud reconcile) — `Movie`/`Series`/`LiveStream` have no cascade relationship to `Playlist`.
 - The reconciler after `switchProfile` rebuilds the dropped content shadow — don't remove that pass; optimize the fetch predicate instead.
 
+### Search
+- `SearchText` (`Lume/Services/Search/`) is the one normaliser for name filters: fold, word split and per-word match. Every name filter uses it (main Search, Multi-View picker, Content/Channel Management, category, language and team pickers); a new filter over typed text uses it too, not `localizedCaseInsensitiveContains` or a `.current`-locale fold. Fold the query once per filter pass, not per row.
+- The word list (`SearchVocabulary`, `SearchVocabulary/words.bin` in `AppDataDirectory`) is a rebuildable file, never SwiftData and never `UserDefaults`. `SearchVocabularyService` builds it off-main through `PagedRead`; a missing, old or corrupt file means "no list", and search still works without it.
+- Search fetches never `sortBy`: SQLite would scan the whole table. Fetch ids with a `fetchLimit` and rank the hydrated rows in memory (`SearchRank`).
+- Typo tolerance is the main search only, and only when the exact passes find fewer than 10 results: with duplicate titles grouped, a title counts once however many copies matched (`SearchFetcher.resultCount`). At most 10 typo results in total, dealt to movies, series and live in turn (`SearchTypoBudget.shares`) so one type can't hide another. The fetch reads up to the cap per type and `SearchResultMerge` shares it out after ranking; grouped, the cap counts titles, after dedupe. The Multi-View picker and the in-memory filters stay exact (accents and punctuation still ignored).
+
 ### iCloud sync
 - Guard reconcile against `LocalCatalogReadiness`; an empty `default.store` would push mass deletions to CloudKit.
 - `UserProfile` must be deduped on every reconcile (not just launch) — fixed-id default profiles multiply per device in CloudKit.

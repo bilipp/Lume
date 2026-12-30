@@ -169,7 +169,7 @@ adapted per size class
 - **tvOS Top Shelf** — Continue Watching and Favorites above the app icon, as poster rows or a backdrop carousel, configurable in Settings › Home
 
 #### 🔎 Discovery & organization
-- Global search across Movies, Series, and Live channels with type filtering
+- Global search across Movies, Series, and Live channels with type filtering — ignores accents and punctuation, matches words in any order, and tolerates small typos
 - **Background content indexing** — matches the whole library against TMDB and builds on-device embedding vectors (Apple NaturalLanguage) as the foundation for semantic search
 - Configurable sort options per category and content type
 - Hide and reorder categories to taste

@@ -95,8 +95,9 @@ nonisolated enum PreferredLanguageCatalog {
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return [] }
         let lowered = trimmed.lowercased()
+        let words = SearchText.queryWords(trimmed)
         return all.filter {
-            $0.code.hasPrefix(lowered) || $0.name.localizedCaseInsensitiveContains(trimmed)
+            $0.code.hasPrefix(lowered) || (!words.isEmpty && SearchText.matches($0.name, words: words))
         }
     }
 

@@ -35,8 +35,8 @@ struct SearchPredicateTests {
         return try ModelContainer(for: schema, configurations: [config])
     }
 
-    private func scope(query: String, excluded: Set<String> = []) -> SearchScope {
-        SearchScope(query: query, playlistID: "", restrictToPlaylist: false, excluded: excluded)
+    private func scope(excluded: Set<String> = []) -> SearchScope {
+        SearchScope(playlistID: "", restrictToPlaylist: false, excluded: excluded)
     }
 
     private func insertMovies(_ context: ModelContext) throws {
@@ -57,7 +57,7 @@ struct SearchPredicateTests {
         try insertMovies(context)
 
         let fetched = try context.fetch(
-            FetchDescriptor<Movie>(predicate: searchMoviePredicate(scope: scope(query: "matrix", excluded: ["nl"])))
+            FetchDescriptor<Movie>(predicate: searchMoviePredicate(needles: ["matrix"], scope: scope(excluded: ["nl"])))
         )
         #expect(Set(fetched.map(\.id)) == ["m1", "m3"])
     }
@@ -68,7 +68,7 @@ struct SearchPredicateTests {
         try insertMovies(context)
 
         let fetched = try context.fetch(
-            FetchDescriptor<Movie>(predicate: searchMoviePredicate(scope: scope(query: "matrix")))
+            FetchDescriptor<Movie>(predicate: searchMoviePredicate(needles: ["matrix"], scope: scope()))
         )
         #expect(Set(fetched.map(\.id)) == ["m1", "m2", "m3"])
     }
@@ -85,7 +85,7 @@ struct SearchPredicateTests {
         try context.save()
 
         let fetched = try context.fetch(
-            FetchDescriptor<Series>(predicate: searchSeriesPredicate(scope: scope(query: "dark", excluded: ["nl"])))
+            FetchDescriptor<Series>(predicate: searchSeriesPredicate(needles: ["dark"], scope: scope(excluded: ["nl"])))
         )
         #expect(fetched.map(\.id) == ["s1"])
     }
@@ -107,7 +107,7 @@ struct SearchPredicateTests {
 
         let fetched = try context.fetch(
             FetchDescriptor<LiveStream>(
-                predicate: searchLiveStreamPredicate(scope: scope(query: "news", excluded: ["nl"]))
+                predicate: searchLiveStreamPredicate(needles: ["news"], scope: scope(excluded: ["nl"]))
             )
         )
         #expect(fetched.map(\.id) == ["l1"])
@@ -133,8 +133,8 @@ struct SearchPredicateTests {
         try context.save()
 
         let fetched = try context.fetch(
-            FetchDescriptor<Movie>(predicate: searchMoviePredicate(scope: SearchScope(
-                query: "matrix", playlistID: "PL-A", restrictToPlaylist: true, excluded: ["nl"]
+            FetchDescriptor<Movie>(predicate: searchMoviePredicate(needles: ["matrix"], scope: SearchScope(
+                playlistID: "PL-A", restrictToPlaylist: true, excluded: ["nl"]
             )))
         )
         #expect(fetched.map(\.id) == ["PL-A-movie-1"])
@@ -156,8 +156,8 @@ struct SearchPredicateTests {
         try context.save()
 
         let fetched = try context.fetch(
-            FetchDescriptor<Movie>(predicate: searchMoviePredicate(scope: SearchScope(
-                query: "matrix", playlistID: "PL-A", restrictToPlaylist: true, excluded: []
+            FetchDescriptor<Movie>(predicate: searchMoviePredicate(needles: ["matrix"], scope: SearchScope(
+                playlistID: "PL-A", restrictToPlaylist: true, excluded: []
             )))
         )
         #expect(fetched.map(\.id) == ["PL-A-movie-1"])
@@ -353,5 +353,240 @@ struct SearchPredicateTests {
         #expect(candidates(combined, all: [outsider, liveOnly, vod], searchAll: true) == [vod])
         #expect(candidates(.isolated(vod), all: [outsider, vod], searchAll: false) == [vod])
         #expect(candidates(.isolated(vod), all: [outsider, vod], searchAll: true) == [outsider, vod])
+    }
+}
+
+// MARK: - Forgiving search
+
+extension SearchPredicateTests {
+    private func search(
+        _ query: String, in context: ModelContext, vocabulary: SearchVocabulary? = nil,
+        playlistIDs: [String] = [], excluded: Set<String> = [], grouped: Bool = false
+    ) -> SearchHits {
+        var request = SearchRequest(
+            query: query, playlistIDs: playlistIDs,
+            wantMovies: true, wantSeries: true, wantLive: true,
+            excludedCategoryIDs: excluded, limit: 50
+        )
+        if grouped { request.titleOverFetch = TitleGrouping.overFetch }
+        return SearchFetcher.fetch(container: context.container, request: request, vocabulary: vocabulary)
+    }
+
+    private func vocabulary(_ names: [String]) -> SearchVocabulary {
+        SearchVocabulary.build(
+            names: names, rowCounts: .init(movies: names.count, series: 0, liveStreams: 0), builtAt: .now
+        )
+    }
+
+    private func titles(_ ids: [PersistentIdentifier], in context: ModelContext) -> [String] {
+        ids.compactMap { id in
+            switch context.model(for: id) {
+            case let movie as Movie: movie.name
+            case let series as Series: series.name
+            case let stream as LiveStream: stream.name
+            default: nil
+            }
+        }
+    }
+
+    private func insertMovies(_ names: [String], in context: ModelContext, prefix: String = "pl") throws {
+        for (index, name) in names.enumerated() {
+            context.insert(Movie(id: "\(prefix)-movie-\(index)", streamId: index, name: name))
+        }
+        try context.save()
+    }
+
+    @Test(arguments: ["Dr House", "house dr", "DR. HOUSE"])
+    func `words match in any order and without punctuation`(query: String) throws {
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(["Dr. House", "House of Glass"], in: context)
+            let hits = search(query, in: context)
+            #expect(titles(hits.movies, in: context) == ["Dr. House"])
+            #expect(hits.typoMovies.isEmpty)
+        }
+    }
+
+    @Test func `accents are ignored`() throws {
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(["Amélie Lumière", "Amsterdam"], in: context)
+            #expect(titles(search("amelie", in: context).movies, in: context) == ["Amélie Lumière"])
+        }
+    }
+
+    @Test func `special letters are found through the word list`() throws {
+        let names = ["Søren Fjord", "Soda Fountain"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            #expect(titles(search("soren", in: context, vocabulary: vocabulary(names)).movies, in: context) == ["Søren Fjord"])
+            let withoutList = search("soren fjord", in: context)
+            #expect(withoutList.typoMovies.isEmpty)
+        }
+    }
+
+    @Test(arguments: ["greys", "grey's", "Grey’s clinic"])
+    func `apostrophes are ignored`(query: String) throws {
+        let names = ["Grey’s Clinic", "Grey Clinic Annex"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            let hits = search(query, in: context, vocabulary: vocabulary(names))
+            #expect(titles(hits.movies, in: context).contains("Grey’s Clinic"))
+            #expect(!titles(hits.movies, in: context).contains("Grey Clinic Annex"))
+        }
+    }
+
+    @Test func `a typo finds the title as a typo hit`() throws {
+        let names = ["Dr. House", "Dr. Holmes"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            let hits = search("dr hosue", in: context, vocabulary: vocabulary(names))
+            #expect(hits.movies.isEmpty)
+            #expect(titles(hits.typoMovies, in: context) == ["Dr. House"])
+            #expect(search("dr hosue", in: context).typoMovies.isEmpty)
+        }
+    }
+
+    @Test func `a corrected word finds the title spelled with a hyphen`() throws {
+        let names = ["Spider-Man: Lantern Bay", "Lantern Bay"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            let hits = search("spidermna", in: context, vocabulary: vocabulary(names))
+            #expect(hits.movies.isEmpty)
+            #expect(titles(hits.typoMovies, in: context) == ["Spider-Man: Lantern Bay"])
+        }
+    }
+
+    @Test func `a corrected word finds the title spelled with a special letter`() throws {
+        let names = ["Søren Vale", "Soda Vale"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            let hits = search("søern", in: context, vocabulary: vocabulary(names))
+            #expect(hits.movies.isEmpty)
+            #expect(titles(hits.typoMovies, in: context) == ["Søren Vale"])
+        }
+    }
+
+    /// `bighosue` holds `hosue` without being it, so the word stays a typo
+    /// while the exact pass still finds those rows.
+    @Test(arguments: [9, 10])
+    func `typo passes run only below ten exact hits`(exactCount: Int) throws {
+        let names = (0 ..< exactCount).map { "Bighosue \($0)" } + ["House of Glass"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            let hits = search("hosue", in: context, vocabulary: vocabulary(names))
+            #expect(hits.movies.count == exactCount)
+            #expect(titles(hits.typoMovies, in: context) == (exactCount < 10 ? ["House of Glass"] : []))
+        }
+    }
+
+    @Test func `each type reads typo hits up to the cap`() throws {
+        let names = (0 ..< 8).map { "House \($0)" }
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(names, in: context)
+            for (index, name) in names.enumerated() {
+                context.insert(Series(id: "pl-series-\(index)", seriesId: index, name: name))
+            }
+            try context.save()
+            let hits = search("hosue", in: context, vocabulary: vocabulary(names))
+            #expect(hits.exactCount == 0)
+            #expect(hits.typoMovies.count == 8)
+            #expect(hits.typoSeries.count == 8)
+            #expect(hits.typoStreams.isEmpty)
+        }
+    }
+
+    @Test func `a channel typo hit shows although more movies than the cap have one`() throws {
+        let names = (0 ..< 12).map { "House \($0)" } + ["House Live"]
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(Array(names.prefix(12)), in: context)
+            context.insert(LiveStream(id: "pl-live-1", streamId: 1, name: "House Live"))
+            try context.save()
+            let hits = search("hosue", in: context, vocabulary: vocabulary(names))
+            #expect(titles(hits.typoStreams, in: context) == ["House Live"])
+            #expect(hits.typoMovies.count == SearchTypoBudget.maxHits)
+        }
+    }
+
+    /// Four `bighosue` titles held by three playlists each: twelve rows, four
+    /// results once copies are grouped.
+    @Test(arguments: [true, false])
+    func `grouped copies count once against the typo threshold`(grouped: Bool) throws {
+        let exactNames = (0 ..< 4).map { "Bighosue \($0)" }
+        try OnDiskCatalogStore.withContext { context in
+            for playlist in ["pa", "pb", "pc"] {
+                for (index, name) in exactNames.enumerated() {
+                    let movie = Movie(id: "\(playlist)-movie-\(index)", streamId: index, name: name)
+                    movie.titleGroupKey = TitleGroupKey.movie(tmdbId: 700 + index, name: name)
+                    context.insert(movie)
+                }
+            }
+            context.insert(Movie(id: "pa-movie-house", streamId: 99, name: "House of Glass"))
+            try context.save()
+            let hits = search("hosue", in: context, vocabulary: vocabulary(exactNames + ["House of Glass"]), grouped: grouped)
+            #expect(hits.movies.count == 12)
+            #expect(titles(hits.typoMovies, in: context) == (grouped ? ["House of Glass"] : []))
+        }
+    }
+
+    @Test func `ten distinct grouped titles get no typo hits`() throws {
+        let exactNames = (0 ..< 10).map { "Bighosue \($0)" }
+        try OnDiskCatalogStore.withContext { context in
+            for (index, name) in exactNames.enumerated() {
+                let movie = Movie(id: "pa-movie-\(index)", streamId: index, name: name)
+                movie.titleGroupKey = TitleGroupKey.movie(tmdbId: 800 + index, name: name)
+                context.insert(movie)
+            }
+            context.insert(Movie(id: "pa-movie-house", streamId: 99, name: "House of Glass"))
+            try context.save()
+            let hits = search("hosue", in: context, vocabulary: vocabulary(exactNames + ["House of Glass"]), grouped: true)
+            #expect(hits.movies.count == 10)
+            #expect(hits.typoMovies.isEmpty)
+        }
+    }
+
+    @Test func `grouped typo hits read past copies of one title`() throws {
+        try OnDiskCatalogStore.withContext { context in
+            for index in 0 ..< 12 {
+                let movie = Movie(id: "p\(index)-movie-1", streamId: index, name: "House of Glass")
+                movie.titleGroupKey = TitleGroupKey.movie(tmdbId: 900, name: "House of Glass")
+                context.insert(movie)
+            }
+            context.insert(Movie(id: "pz-movie-2", streamId: 99, name: "House Tide"))
+            try context.save()
+            let names = ["House of Glass", "House Tide"]
+            let hits = search("hosue", in: context, vocabulary: vocabulary(names), grouped: true)
+            #expect(hits.typoMovies.count == 13)
+            #expect(titles(hits.typoMovies, in: context).contains("House Tide"))
+        }
+    }
+
+    @Test func `typo passes keep hidden, restricted and other playlists out`() throws {
+        let (mine, other) = (UUID().uuidString, UUID().uuidString)
+        try OnDiskCatalogStore.withContext { context in
+            let restricted = Movie(id: "\(mine)-movie-2", streamId: 2, name: "House Kids")
+            restricted.categoryId = "kids"
+            let hiddenChannel = LiveStream(id: "\(mine)-live-2", streamId: 2, name: "House Hidden")
+            hiddenChannel.isHidden = true
+            let rows: [any PersistentModel] = [
+                Movie(id: "\(mine)-movie-1", streamId: 1, name: "Dr. House"), restricted,
+                Movie(id: "\(other)-movie-3", streamId: 3, name: "House Elsewhere"),
+                LiveStream(id: "\(mine)-live-1", streamId: 1, name: "House Live"), hiddenChannel
+            ]
+            rows.forEach { context.insert($0) }
+            try context.save()
+            let names = ["Dr. House", "House Kids", "House Elsewhere", "House Live", "House Hidden"]
+
+            let hits = search("hosue", in: context, vocabulary: vocabulary(names), playlistIDs: [mine], excluded: ["kids"])
+
+            #expect(titles(hits.typoMovies, in: context) == ["Dr. House"])
+            #expect(titles(hits.typoStreams, in: context) == ["House Live"])
+        }
+    }
+
+    @Test func `more words than a predicate takes are all checked`() throws {
+        try OnDiskCatalogStore.withContext { context in
+            try insertMovies(["Night Shift on Glass Island Road", "Night Shift on Glass Island"], in: context)
+            let hits = search("night shift glass island road", in: context)
+            #expect(titles(hits.movies, in: context) == ["Night Shift on Glass Island Road"])
+        }
     }
 }
