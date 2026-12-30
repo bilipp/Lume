@@ -70,9 +70,7 @@ final class Category {
     var contentImportedAt: Date?
     /// Set on a Stalker `vod` category whose titles are all series: Movies
     /// leaves it out, and a `series` category stands in for it (see
-    /// `StalkerVODSeries`). `nil` until its content is known, and while the
-    /// playlist hides its Series tab. On a stand-in, `false` records that its
-    /// `vod` category turned out to hold no series; the next sync removes it.
+    /// `StalkerVODSeries`). `nil` until its content is known.
     var holdsOnlySeries: Bool?
 
     init(apiId: String, name: String, parentId: Int, typeRaw: String, playlist: Playlist? = nil) {
@@ -108,24 +106,6 @@ extension Category {
     var stalkerSeriesCategoryId: String? {
         guard type == .vod, let playlist, playlist.sourceType == .stalker else { return nil }
         return StalkerVODSeries.idPrefix(playlistId: playlist.id) + apiId
-    }
-
-    /// The other row of a Stalker `vod` category and its series stand-in.
-    private var stalkerCounterpartId: String? {
-        if let stalkerSeriesCategoryId { return stalkerSeriesCategoryId }
-        guard type == .series, let playlist, playlist.sourceType == .stalker,
-              let source = StalkerVODSeries.sourceCategory(of: apiId) else { return nil }
-        return "\(playlist.id.uuidString)-\(CategoryType.vod.rawValue)-\(source)"
-    }
-
-    /// Locks or unlocks the category for child profiles. A `vod` category and
-    /// its stand-in are one category on the portal, so they share the lock.
-    func toggleRestricted(in context: ModelContext) {
-        isRestricted.toggle()
-        guard let id = stalkerCounterpartId else { return }
-        var descriptor = FetchDescriptor<Category>(predicate: #Predicate { $0.id == id })
-        descriptor.fetchLimit = 1
-        (try? context.fetch(descriptor))?.first?.isRestricted = isRestricted
     }
 
     /// Whether the titles are still to be fetched from a Stalker portal, which

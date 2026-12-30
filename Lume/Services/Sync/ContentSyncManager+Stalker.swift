@@ -42,8 +42,7 @@ extension ContentSyncManager {
         playlistId: UUID,
         progress: SyncProgress?,
         full: Bool = false,
-        skip: SyncSkipSet = .none,
-        profiles: ProfileHiddenStateSource? = nil
+        skip: SyncSkipSet = .none
     ) async throws -> [SyncStep] {
         let client = StalkerClient(configuration: StalkerClient.Configuration(playlist: playlist))
 
@@ -69,10 +68,7 @@ extension ContentSyncManager {
         await progress?.start(.seriesCategories)
         let seriesCategories = await stalkerCategories("series") { try await client.getCategories(type: "series") }
         try syncStalkerCategories(seriesCategories, type: .series, playlistId: playlistId)
-        syncStalkerSeriesStandIns(
-            vodCategories: vodCategories, seriesCategories: seriesCategories,
-            playlistId: playlistId, skip: skip, profiles: profiles
-        )
+        syncStalkerSeriesStandIns(vodCategories: vodCategories, seriesCategories: seriesCategories, playlistId: playlistId)
         await progress?.update(detail: "\(seriesCategories.count) categories")
         await progress?.complete(.seriesCategories)
 
@@ -90,8 +86,8 @@ extension ContentSyncManager {
         // items — only the "Download Full Catalog" action (`full`) walks them.
         if full {
             let walk = try await walkStalkerCatalog(
-                StalkerWalk(client: client, playlistId: playlistId, progress: progress, skip: skip, profiles: profiles),
-                categories: (vod: vodCategories, series: seriesCategories)
+                client: client, categories: (vod: vodCategories, series: seriesCategories),
+                playlistId: playlistId, progress: progress, skip: skip
             )
             failures += walk
         }
@@ -100,35 +96,28 @@ extension ContentSyncManager {
         return failures
     }
 
-    /// What every phase of a full-catalog walk shares.
-    private struct StalkerWalk {
-        let client: StalkerClient
-        let playlistId: UUID
-        let progress: SyncProgress?
-        let skip: SyncSkipSet
-        let profiles: ProfileHiddenStateSource?
-    }
-
     /// The "Download Full Catalog" walk of every movie and series category.
     private func walkStalkerCatalog(
-        _ walk: StalkerWalk,
-        categories: (vod: [StalkerCategory], series: [StalkerCategory])
+        client: StalkerClient,
+        categories: (vod: [StalkerCategory], series: [StalkerCategory]),
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
     ) async throws -> [SyncStep] {
-        let (playlistId, progress, skip) = (walk.playlistId, walk.progress, walk.skip)
         var failures: [SyncStep] = []
-        if walksStalkerVOD(seriesCategories: categories.series, playlistId: playlistId, skip: skip) {
+        if !skip.skipsKind(.vod) {
             try await Task.sleep(for: .seconds(1))
-            // With the Movies tab hidden, the walk only looks for series.
-            let step: SyncStep = skip.skipsKind(.vod) ? .series : .movies
-            try await runStalkerPhase(step, progress: progress, failures: &failures) {
-                try await syncStalkerMovies(walk, categories: categories.vod, step: step)
+            try await runStalkerPhase(.movies, progress: progress, failures: &failures) {
+                try await syncStalkerMovies(
+                    client: client, categories: categories.vod, playlistId: playlistId, progress: progress, skip: skip
+                )
             }
         }
         if !skip.skipsKind(.series) {
             try await Task.sleep(for: .seconds(1))
             try await runStalkerPhase(.series, progress: progress, failures: &failures) {
                 try await syncStalkerSeries(
-                    client: walk.client, categories: categories.series, playlistId: playlistId, progress: progress, skip: skip
+                    client: client, categories: categories.series, playlistId: playlistId, progress: progress, skip: skip
                 )
             }
         }
@@ -254,17 +243,22 @@ extension ContentSyncManager {
 
     // MARK: - Movies (vod)
 
-    private func syncStalkerMovies(_ walk: StalkerWalk, categories: [StalkerCategory], step: SyncStep) async throws {
-        let (playlistId, progress, skip) = (walk.playlistId, walk.progress, walk.skip)
-        await progress?.start(step)
+    private func syncStalkerMovies(
+        client: StalkerClient,
+        categories: [StalkerCategory],
+        playlistId: UUID,
+        progress: SyncProgress?,
+        skip: SyncSkipSet
+    ) async throws {
+        await progress?.start(.movies)
         var contents = StalkerVODSeries.CategoryContents()
         let result = try await syncStalkerCatalog(
-            client: walk.client, type: "vod",
+            client: client, type: "vod",
             categories: stalkerVODCategoriesToWalk(categories, playlistId: playlistId, skip: skip),
             progress: progress
         ) { batch, seenIds in
             contents.add(batch)
-            return upsertStalkerVOD(batch, playlistId: playlistId, skip: skip, profiles: walk.profiles, seenIds: &seenIds)
+            return upsertStalkerVOD(batch, playlistId: playlistId, skip: skip, seenIds: &seenIds)
         }
 
         // Prune only after the walk reached the catalog's end; a truncated
@@ -272,9 +266,7 @@ extension ContentSyncManager {
         // against it would delete titles still on the portal.
         let frozen = skip.categoryIDs(of: .vod, playlistId: playlistId)
         if result.complete, !result.seenIds.isEmpty {
-            if !skip.skipsKind(.vod) {
-                pruneStaleMovies(playlistId: playlistId, seenIds: result.seenIds, keepingCategories: frozen)
-            }
+            pruneStaleMovies(playlistId: playlistId, seenIds: result.seenIds, keepingCategories: frozen)
             if !skip.skipsKind(.series) {
                 let vodSeriesPrefix = StalkerVODSeries.idPrefix(playlistId: playlistId)
                 pruneStaleSeries(
@@ -287,14 +279,12 @@ extension ContentSyncManager {
         // A completed full walk pulled every category's content, so none needs
         // an on-demand fetch when opened — except the skipped ones.
         if result.complete {
-            if !skip.skipsKind(.vod) {
-                markAllStalkerCategoriesImported(type: .vod, playlistId: playlistId, except: frozen)
-            }
+            markAllStalkerCategoriesImported(type: .vod, playlistId: playlistId, except: frozen)
             settleStalkerVODCategories(contents, playlistId: playlistId, skip: skip)
         }
         let imported = result.imported
-        Logger.database.info("Stalker: synced \(imported) vod titles")
-        await progress?.complete(step)
+        Logger.database.info("Stalker: synced \(imported) movies")
+        await progress?.complete(.movies)
     }
 
     /// Upserts one batch of VOD items (each carrying its category) on a fresh

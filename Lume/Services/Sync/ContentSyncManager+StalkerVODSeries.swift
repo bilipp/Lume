@@ -71,17 +71,11 @@ extension ContentSyncManager {
         _ items: [(item: StalkerVODItem, categoryId: String)],
         playlistId: UUID,
         skip: SyncSkipSet = .none,
-        profiles: ProfileHiddenStateSource? = nil,
         seenIds: inout Set<String>
     ) -> Int {
-        let shows = items.filter(\.item.isSeries)
-        // Movie rows an earlier version stored for these series. The sweep must
-        // not take the ones whose series isn't written: their favorites move
-        // over once it is.
-        seenIds.formUnion(shows.compactMap { Self.stalkerMovieId(of: $0.item, playlistId: playlistId) })
         let moviePrefix = "\(playlistId.uuidString)-\(CategoryType.vod.rawValue)-"
         let seriesPrefix = StalkerVODSeries.idPrefix(playlistId: playlistId)
-        let movies = skip.skipsKind(.vod) ? [] : Self.stalkerItemsOutsideSkipped(
+        let movies = Self.stalkerItemsOutsideSkipped(
             items.filter { !$0.item.isSeries },
             playlistPrefix: moviePrefix, idPrefix: "\(playlistId.uuidString)-movie-", skip: skip, seenIds: &seenIds
         )
@@ -90,44 +84,26 @@ extension ContentSyncManager {
         )
         guard !skip.skipsKind(.series) else { return imported }
         let series = Self.stalkerItemsOutsideSkipped(
-            shows,
+            items.filter(\.item.isSeries),
             playlistPrefix: seriesPrefix, idPrefix: seriesPrefix, skip: skip, seenIds: &seenIds
         )
         guard !series.isEmpty else { return imported }
         // The stand-in carries the parental restriction, so it comes first.
-        addStalkerSeriesStandIns(for: Set(series.map(\.categoryId)), playlistId: playlistId, profiles: profiles)
+        addStalkerSeriesStandIns(for: Set(series.map(\.categoryId)), playlistId: playlistId)
         imported += upsertStalkerSeries(series, playlistPrefix: seriesPrefix, seenIds: &seenIds)
-        replaceStalkerMovies(storedFor: series.map(\.item), playlistId: playlistId, profiles: profiles)
+        removeStalkerMovies(storedFor: series.map(\.item), playlistId: playlistId)
         return imported
     }
 
-    private static func stalkerMovieId(of item: StalkerVODItem, playlistId: UUID) -> String? {
-        item.id.map { "\(playlistId.uuidString)-movie-\(streamId(for: $0))" }
-    }
-
-    /// Deletes the movie rows that earlier versions stored for these series,
-    /// moving what the user set on them to the series.
-    private func replaceStalkerMovies(
-        storedFor items: [StalkerVODItem],
-        playlistId: UUID,
-        profiles: ProfileHiddenStateSource?
-    ) {
+    /// Deletes the movie rows that earlier versions stored for these series.
+    private func removeStalkerMovies(storedFor series: [StalkerVODItem], playlistId: UUID) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
-        let ids = items.compactMap { Self.stalkerMovieId(of: $0, playlistId: playlistId) }
+        let ids = series.compactMap { item in
+            item.id.map { "\(playlistId.uuidString)-movie-\(Self.streamId(for: $0))" }
+        }
         let movies = (try? context.fetch(FetchDescriptor<Movie>(predicate: #Predicate { ids.contains($0.id) }))) ?? []
         guard !movies.isEmpty else { return }
-        let seriesPrefix = StalkerVODSeries.idPrefix(playlistId: playlistId)
-        let seriesIds = Dictionary(
-            movies.map { ($0.id, seriesPrefix + String($0.streamId)) }, uniquingKeysWith: { first, _ in first }
-        )
-        let targets = Array(seriesIds.values)
-        let stored = (try? context.fetch(FetchDescriptor<Series>(predicate: #Predicate { targets.contains($0.id) }))) ?? []
-        let seriesById = Dictionary(stored.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for movie in movies {
-            seriesIds[movie.id].flatMap { seriesById[$0] }?.adoptUserState(of: movie)
-        }
-        copyOtherProfilesState(from: seriesIds, to: .series, profiles: profiles)
         let touched = TitleGroupPrimaries.Touched(movies: TitleGroupPrimaries.categoryKeys(of: movies))
         for movie in movies {
             context.delete(movie)
@@ -140,13 +116,7 @@ extension ContentSyncManager {
 
     /// Imports one `vod` category's titles, for the category itself and for its
     /// stand-in.
-    func importStalkerVODCategory(
-        apiId: String,
-        client: StalkerClient,
-        playlistId: UUID,
-        hidesSeriesTab: Bool
-    ) async throws -> Int {
-        let profiles = await AutoSync.profileHiddenStateSource()
+    func importStalkerVODCategory(apiId: String, client: StalkerClient, playlistId: UUID) async throws -> Int {
         let walk = try await client.getAllOrderedItems(type: "vod", categoryId: apiId)
         let entries = walk.items.map { (item: $0, categoryId: apiId) }
         var seen = Set<String>()
@@ -156,7 +126,7 @@ extension ContentSyncManager {
             try Task.checkCancellation()
             let batch = Array(entries[start ..< min(start + batchSize, entries.count)])
             autoreleasepool {
-                imported += upsertStalkerVOD(batch, playlistId: playlistId, profiles: profiles, seenIds: &seen)
+                imported += upsertStalkerVOD(batch, playlistId: playlistId, seenIds: &seen)
             }
         }
         if walk.complete {
@@ -166,21 +136,137 @@ extension ContentSyncManager {
             markStalkerCategoryImported(
                 apiId: StalkerVODSeries.standInApiId(for: apiId), type: .series, playlistId: playlistId
             )
-            settleStalkerVODCategories(contents, playlistId: playlistId, hidesSeriesTab: hidesSeriesTab)
+            settleStalkerVODCategories(contents, playlistId: playlistId)
         }
         Logger.database.info("Stalker: imported \(imported) items for category \(apiId)")
         return imported
     }
-}
 
-private extension Series {
-    /// Takes over what the user set on the movie row this series was stored as.
-    func adoptUserState(of movie: Movie) {
-        if movie.isFavorite, !isFavorite {
-            isFavorite = true
-            favoriteOrder = movie.favoriteOrder
+    // MARK: - Categories
+
+    /// Records what a completed walk found: whether each category holds only
+    /// series, and that its stand-in is up to date.
+    func settleStalkerVODCategories(
+        _ contents: StalkerVODSeries.CategoryContents,
+        playlistId: UUID,
+        skip: SyncSkipSet = .none
+    ) {
+        guard !skip.skipsKind(.series) else { return }
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        let sources = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .vod)
+        let standIns = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .series)
+        for apiId in contents.withMovies.union(contents.withSeries) {
+            guard let source = sources[apiId] else { continue }
+            let holdsOnlySeries = !contents.withMovies.contains(apiId)
+            if source.holdsOnlySeries != holdsOnlySeries { source.holdsOnlySeries = holdsOnlySeries }
+            if let standIn = standIns[StalkerVODSeries.standInApiId(for: apiId)], !skip.skipsCategory(standIn.id) {
+                standIn.contentImportedAt = Date()
+            }
         }
-        if addedToWatchlistDate == nil { addedToWatchlistDate = movie.addedToWatchlistDate }
-        if recommendationVoteRaw == 0 { recommendationVoteRaw = movie.recommendationVoteRaw }
+        if context.hasChanges { try? context.save() }
+    }
+
+    /// Adds the missing stand-ins for these `vod` categories.
+    private func addStalkerSeriesStandIns(for apiIds: Set<String>, playlistId: UUID) {
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        let sources = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .vod)
+        let standIns = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .series)
+        for apiId in apiIds where standIns[StalkerVODSeries.standInApiId(for: apiId)] == nil {
+            guard let source = sources[apiId] else { continue }
+            insertStalkerSeriesStandIn(for: source, in: context)
+        }
+        if context.hasChanges { try? context.save() }
+    }
+
+    /// The stand-in starts with everything the user set on its source.
+    private func insertStalkerSeriesStandIn(for source: Category, in context: ModelContext) {
+        let standIn = Category(
+            apiId: StalkerVODSeries.standInApiId(for: source.apiId),
+            name: source.name, parentId: 0, type: .series, playlist: source.playlist
+        )
+        standIn.sortOrder = source.sortOrder
+        standIn.customOrder = source.customOrder
+        standIn.customIcon = source.customIcon
+        standIn.isHidden = source.isHidden
+        standIn.isRestricted = source.isRestricted
+        standIn.lastRefreshed = Date()
+        context.insert(standIn)
+    }
+
+    /// Brings the stand-ins in line with a sync's category lists. On a portal
+    /// with no series section, a category whose name says "series" gets one
+    /// before its content is known.
+    func syncStalkerSeriesStandIns(
+        vodCategories: [StalkerCategory],
+        seriesCategories: [StalkerCategory],
+        playlistId: UUID
+    ) {
+        guard !vodCategories.isEmpty else { return }
+        let context = ModelContext(modelContainer)
+        context.autosaveEnabled = false
+        let sources = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .vod)
+        let series = buildExistingCategoryLookup(context: context, playlistId: playlistId, type: .series)
+        let hasSeriesSection = seriesCategories.contains { $0.id != "*" }
+            || series.keys.contains { $0 != "*" && StalkerVODSeries.sourceCategory(of: $0) == nil }
+
+        for (apiId, standIn) in series {
+            guard let sourceId = StalkerVODSeries.sourceCategory(of: apiId) else { continue }
+            guard let source = sources[sourceId], !isEmptyStalkerStandIn(standIn, of: source, in: context) else {
+                context.delete(standIn)
+                continue
+            }
+            if standIn.name != source.name { standIn.name = source.name }
+            if standIn.sortOrder != source.sortOrder { standIn.sortOrder = source.sortOrder }
+        }
+        if !hasSeriesSection {
+            guessStalkerSeriesCategories(sources: sources, standIns: series, in: context)
+        }
+        if context.hasChanges { try? context.save() }
+    }
+
+    private func guessStalkerSeriesCategories(
+        sources: [String: Category],
+        standIns: [String: Category],
+        in context: ModelContext
+    ) {
+        for (apiId, source) in sources where source.holdsOnlySeries == nil {
+            guard StalkerVODSeries.nameSuggestsSeries(source.name) else { continue }
+            source.holdsOnlySeries = true
+            if standIns[StalkerVODSeries.standInApiId(for: apiId)] == nil {
+                insertStalkerSeriesStandIn(for: source, in: context)
+            }
+        }
+    }
+
+    /// Whether the source turned out to hold movies and no series.
+    private func isEmptyStalkerStandIn(_ standIn: Category, of source: Category, in context: ModelContext) -> Bool {
+        guard source.holdsOnlySeries == false, standIn.contentImportedAt != nil else { return false }
+        let id = standIn.id
+        let count = try? context.fetchCount(FetchDescriptor<Series>(predicate: #Predicate { $0.categoryId == id }))
+        return count == 0
+    }
+
+    /// The `vod` categories a full walk requests: the visible ones, and the
+    /// hidden ones whose stand-in is visible.
+    func stalkerVODCategoriesToWalk(
+        _ categories: [StalkerCategory],
+        playlistId: UUID,
+        skip: SyncSkipSet
+    ) -> [StalkerCategory] {
+        let prefix = "\(playlistId.uuidString)-\(CategoryType.vod.rawValue)-"
+        let walked = Set(Self.stalkerCategoriesToWalk(categories, playlistPrefix: prefix, skip: skip).map(\.id))
+        guard walked.count < categories.count, !skip.skipsKind(.series) else {
+            return categories.filter { walked.contains($0.id) }
+        }
+        let standIns = buildExistingCategoryLookup(
+            context: ModelContext(modelContainer), playlistId: playlistId, type: .series
+        )
+        return categories.filter { category in
+            if walked.contains(category.id) { return true }
+            guard let standIn = standIns[StalkerVODSeries.standInApiId(for: category.id)] else { return false }
+            return !skip.skipsCategory(standIn.id)
+        }
     }
 }

@@ -44,13 +44,9 @@ extension Series {
     /// progress. Call only after a *successful* fetch — it stamps the episode
     /// cache, which suppresses further refreshes until it goes stale again.
     func insertEpisodes(_ parsed: [ParsedEpisode], into context: ModelContext) {
-        let existing = Dictionary(episodes.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let existingIds = Set(episodes.map(\.id))
         var insertedIds: [String] = []
-        for parsed in parsed {
-            if let episode = existing[parsed.id] {
-                episode.adoptStalkerLink(from: parsed)
-                continue
-            }
+        for parsed in parsed where !existingIds.contains(parsed.id) {
             insertedIds.append(parsed.id)
             let episode = Episode(
                 id: parsed.id,
@@ -89,17 +85,5 @@ extension Series {
                 userInfo: [Notification.episodeIDsKey: insertedIds]
             )
         }
-    }
-}
-
-private extension Episode {
-    /// Earlier versions stored a season's shared `cmd` without the episode
-    /// number, which plays the same stream for every episode.
-    func adoptStalkerLink(from parsed: ParsedEpisode) {
-        guard let source = parsed.directSource, source != directSource,
-              let url = URL(string: source), StalkerLink.isPlaceholder(url) else { return }
-        directSource = source
-        title = parsed.title
-        seasonNum = parsed.seasonNum
     }
 }

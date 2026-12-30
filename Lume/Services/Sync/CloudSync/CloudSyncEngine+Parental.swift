@@ -218,10 +218,6 @@ extension CloudSyncEngine {
             return value == nil
         }
         category.isRestricted = value != nil
-        // An app version without series stand-ins locks only the `vod` category.
-        if value != nil, let standInId = category.stalkerSeriesCategoryId {
-            (try? fetchCategory(standInId))?.isRestricted = true
-        }
         return true
     }
 
