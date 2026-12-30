@@ -76,6 +76,47 @@ enum ContentOrganizer {
         }
     }
 
+    /// Shows the items in `show` and hides those in `hide` (hide wins for an id
+    /// in both), writing only where the flag changes. Returns the previous
+    /// `isHidden` of every item it changed, for `restoreVisibility`.
+    @discardableResult
+    static func applyVisibility(
+        _ items: [some ContentItem],
+        show: Set<String>,
+        hide: Set<String>
+    ) -> [String: Bool] {
+        var previous: [String: Bool] = [:]
+        for item in items {
+            let hidden: Bool
+            if hide.contains(item.id) {
+                hidden = true
+            } else if show.contains(item.id) {
+                hidden = false
+            } else {
+                continue
+            }
+            guard item.isHidden != hidden else { continue }
+            previous[item.id] = item.isHidden
+            item.isHidden = hidden
+        }
+        return previous
+    }
+
+    /// Puts back the `isHidden` values `applyVisibility` returned; items not in
+    /// the snapshot stay as they are.
+    static func restoreVisibility(_ items: [some ContentItem], from snapshot: [String: Bool]) {
+        for item in items {
+            guard let hidden = snapshot[item.id], item.isHidden != hidden else { continue }
+            item.isHidden = hidden
+        }
+    }
+
+    /// The order Categories & Channels lists a type's categories in: the
+    /// user's order, then the playlist's.
+    static func listOrder(_ lhs: Category, _ rhs: Category) -> Bool {
+        (lhs.customOrder ?? lhs.sortOrder, lhs.name) < (rhs.customOrder ?? rhs.sortOrder, rhs.name)
+    }
+
     private static func stampOrder(_ arranged: [some ContentItem]) {
         stamp(arranged, into: \.customOrder)
     }

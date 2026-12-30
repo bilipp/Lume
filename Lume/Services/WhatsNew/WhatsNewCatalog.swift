@@ -24,6 +24,16 @@ nonisolated enum WhatsNewCatalog {
 
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
+            version: AppVersion(3, 8),
+            highlights: [],
+            notes: [
+                text(
+                    "whatsNew.3_8.selectByLanguage.note",
+                    "Choose the languages you watch, and Lume shows the matching categories and hides the rest. Find it in Settings › Library › Categories & Channels."
+                )
+            ]
+        ),
+        WhatsNewRelease(
             version: AppVersion(3, 7),
             highlights: [
                 WhatsNewItem(

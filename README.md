@@ -173,6 +173,7 @@ adapted per size class
 - **Background content indexing** — matches the whole library against TMDB and builds on-device embedding vectors (Apple NaturalLanguage) as the foundation for semantic search
 - Configurable sort options per category and content type
 - Hide and reorder categories to taste
+- **Select categories by language** — pick the languages you watch, preview the result, and Lume shows the matching categories and hides the rest
 - Favorites and watched markers across every content type
 - **Long-press to favorite** — hold a movie or series card anywhere in the app (right-click on macOS, pinch-and-hold on visionOS) to add or remove a favorite without opening its detail screen
 - **Deep links** — open a title straight from a URL: `lume://movie/{tmdbId}` and `lume://series/{tmdbId}`

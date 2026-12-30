@@ -18249,6 +18249,96 @@
           }
         }
       }
+    },
+    "whatsNew.3_8.selectByLanguage.note" : {
+      "comment" : "What’s New 3.8 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "اختر اللغات التي تشاهد بها، وسيعرض Lume الفئات المطابقة ويخفي الباقي. تجد ذلك في الإعدادات › المكتبة › الفئات والقنوات."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die Sprachen, die du schaust, und Lume zeigt die passenden Kategorien und blendet den Rest aus. Zu finden unter Einstellungen › Mediathek › Kategorien & Sender."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the languages you watch, and Lume shows the matching categories and hides the rest. Find it in Settings › Library › Categories & Channels."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige los idiomas que ves y Lume muestra las categorías que coinciden y oculta el resto. Está en Ajustes › Biblioteca › Categorías y canales."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez les langues que vous regardez : Lume affiche les catégories correspondantes et masque les autres. Rendez-vous dans Réglages › Bibliothèque › Catégories et chaînes."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scegli le lingue che guardi e Lume mostra le categorie corrispondenti e nasconde le altre. Trovi tutto in Impostazioni › Libreria › Categorie e canali."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "視聴する言語を選ぶと、Lumeが該当するカテゴリを表示し、それ以外を非表示にします。設定 › ライブラリ › カテゴリとチャンネルから設定できます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "시청하는 언어를 선택하면 Lume이 해당 카테고리를 표시하고 나머지는 숨깁니다. 설정 › 라이브러리 › 카테고리 및 채널에서 찾아보세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kies de talen waarin je kijkt, en Lume toont de bijpassende categorieën en verbergt de rest. Je vindt het in Instellingen › Bibliotheek › Categorieën en zenders."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wybierz języki, w których oglądasz, a Lume pokaże pasujące kategorie i ukryje pozostałe. Znajdziesz to w Ustawienia › Biblioteka › Kategorie i kanały."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha os idiomas que vê e o Lume mostra as categorias correspondentes e oculta as restantes. Encontra isto em Ajustes › Biblioteca › Categorias e canais."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите языки, на которых вы смотрите, и Lume покажет подходящие категории, а остальные скроет. Ищите в разделе «Настройки» › «Медиатека» › «Категории и каналы»."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İzlediğiniz dilleri seçin; Lume eşleşen kategorileri gösterir ve geri kalanını gizler. Ayarlar › Arşiv › Kategoriler ve Kanallar’da bulabilirsiniz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "选择你观看的语言，Lume 会显示匹配的类别并隐藏其余类别。可在“设置 › 媒体库 › 类别与频道”中找到。"
+          }
+        }
+      }
     }
   },
   "version" : "1.1"

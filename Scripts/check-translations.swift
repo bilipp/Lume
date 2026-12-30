@@ -16,6 +16,20 @@ let paths: [String] = CommandLine.arguments.count > 1
 
 var failed = false
 
+/// A localization's string units: its own, or every leaf of its plural or
+/// device variations.
+func stringUnits(in localization: [String: Any]) -> [[String: Any]] {
+    if let unit = localization["stringUnit"] as? [String: Any] {
+        return [unit]
+    }
+    guard let variations = localization["variations"] as? [String: Any] else { return [] }
+    return variations.values.flatMap { forms -> [[String: Any]] in
+        (forms as? [String: Any])?.values.flatMap { form in
+            (form as? [String: Any]).map(stringUnits) ?? []
+        } ?? []
+    }
+}
+
 for path in paths {
     let url = URL(fileURLWithPath: path)
     guard let data = try? Data(contentsOf: url),
@@ -46,15 +60,15 @@ for path in paths {
         let localizations = entry["localizations"] as? [String: Any] ?? [:]
 
         for language in allLanguages {
-            guard let locEntry = localizations[language] as? [String: Any],
-                  let stringUnit = locEntry["stringUnit"] as? [String: Any],
-                  let value = stringUnit["value"] as? String, !value.isEmpty
+            let units = (localizations[language] as? [String: Any]).map(stringUnits) ?? []
+            guard !units.isEmpty,
+                  units.allSatisfy({ ($0["value"] as? String)?.isEmpty == false })
             else {
                 missingByLanguage[language, default: []].append(key)
                 continue
             }
-            let state = stringUnit["state"] as? String ?? ""
-            if state == "new" || state == "needs_review" {
+            let states = units.map { $0["state"] as? String ?? "" }
+            if states.contains(where: { $0 == "new" || $0 == "needs_review" }) {
                 newStateByLanguage[language, default: []].append(key)
             }
         }

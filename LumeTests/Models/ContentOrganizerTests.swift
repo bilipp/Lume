@@ -109,6 +109,54 @@ struct ContentOrganizerTests {
         #expect(streams.allSatisfy { !$0.isHidden })
     }
 
+    // MARK: - Apply / restore visibility
+
+    @Test func `apply visibility writes only changed items and returns their previous state`() {
+        let cats = makeCategories(["DE Eins", "UK One", "FR Un", "Kids"])
+        cats[1].isHidden = true // shown by the apply
+        cats[2].isHidden = true // already hidden, stays hidden
+
+        let previous = ContentOrganizer.applyVisibility(
+            cats,
+            show: [cats[0].id, cats[1].id],
+            hide: [cats[2].id, cats[3].id]
+        )
+
+        #expect(cats.map(\.isHidden) == [false, false, true, true])
+        #expect(previous == [cats[1].id: true, cats[3].id: false])
+    }
+
+    @Test func `apply visibility leaves ids outside both sets alone`() {
+        let cats = makeCategories(["A", "B"])
+        cats[1].isHidden = true
+
+        let previous = ContentOrganizer.applyVisibility(cats, show: [cats[0].id], hide: [])
+
+        #expect(cats.map(\.isHidden) == [false, true])
+        #expect(previous.isEmpty)
+    }
+
+    @Test func `apply visibility never touches the parental lock`() {
+        let cats = makeCategories(["A", "B"])
+        cats[0].isRestricted = true
+
+        ContentOrganizer.applyVisibility(cats, show: [cats[0].id], hide: [cats[1].id])
+
+        #expect(cats.map(\.isRestricted) == [true, false])
+    }
+
+    @Test func `restore visibility puts back only the changed items`() {
+        let cats = makeCategories(["A", "B", "C"])
+        cats[0].isHidden = true
+        let snapshot = ContentOrganizer.applyVisibility(cats, show: [cats[0].id], hide: [cats[1].id])
+        // A change the apply did not make survives the undo.
+        cats[2].isHidden = true
+
+        ContentOrganizer.restoreVisibility(cats, from: snapshot)
+
+        #expect(cats.map(\.isHidden) == [true, false, true])
+    }
+
     // MARK: - LiveStream custom order precedence
 
     @Test func `live stream custom order overrides provider order`() {

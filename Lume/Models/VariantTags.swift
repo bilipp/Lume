@@ -103,13 +103,6 @@ private nonisolated extension VariantTags {
     static let leadingTag = /^\s*[\[(|]?\s*([A-Z]{2,3})\s*(?:[\])|:•]|\s-\s)/
     static let bracketedTag = /[\[(|]\s*([A-Za-z]{2,3})\s*[\])|]/
 
-    static func languageCode(forTag tag: String) -> String? {
-        let upper = tag.uppercased()
-        if let code = providerTags[upper] { return code }
-        guard !nonLanguageTags.contains(upper) else { return nil }
-        return TrackLanguageMatcher.normalize(tag)
-    }
-
     /// A language spelled out in a category name ("German Movies", "Filme
     /// Deutsch"). Words of four letters or more only, so short codes go
     /// through the tag rules above.
@@ -119,6 +112,15 @@ private nonisolated extension VariantTags {
             .filter { $0.count >= 4 }
             .compactMap { TrackLanguageMatcher.normalize(String($0)) }
             .first
+    }
+}
+
+nonisolated extension VariantTags {
+    static func languageCode(forTag tag: String) -> String? {
+        let upper = tag.uppercased()
+        if let code = providerTags[upper] { return code }
+        guard !nonLanguageTags.contains(upper) else { return nil }
+        return TrackLanguageMatcher.normalize(tag)
     }
 
     /// Country prefixes providers use in place of a language code, and the
