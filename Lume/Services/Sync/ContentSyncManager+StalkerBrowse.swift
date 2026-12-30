@@ -27,7 +27,13 @@ extension ContentSyncManager {
         guard type == .vod || type == .series, !apiId.isEmpty else { return 0 }
         let client = StalkerClient(configuration: StalkerClient.Configuration(playlist: playlist))
         if let vodCategory = type == .vod ? apiId : StalkerVODSeries.sourceCategory(of: apiId) {
-            return try await importStalkerVODCategory(apiId: vodCategory, client: client, playlistId: playlist.id)
+            let hiddenKinds = SyncSkipResolver.skippedKinds(
+                hiddenTabsRaw: playlist.hiddenTabsRaw, combinedTypesRaw: playlist.combinedTypesRaw
+            )
+            return try await importStalkerVODCategory(
+                apiId: vodCategory, client: client, playlistId: playlist.id,
+                hidesSeriesTab: hiddenKinds.contains(.series)
+            )
         }
         let playlistId = playlist.id
         let walk = try await client.getAllOrderedItems(
@@ -111,7 +117,9 @@ extension ContentSyncManager {
             let items = await (try? client.getAllOrderedItems(
                 type: "vod", categoryId: "*", search: query, maxItems: limit
             ))?.items ?? []
-            let hits = upsertStalkerVODSearchHits(items, playlistId: playlistId)
+            let hits = await upsertStalkerVODSearchHits(
+                items, playlistId: playlistId, profiles: AutoSync.profileHiddenStateSource()
+            )
             if includeMovies { movieIds = hits.movies }
             if includeSeries { seriesIds = hits.series }
         }
@@ -127,11 +135,12 @@ extension ContentSyncManager {
     /// Upserts the hits of a `vod` search, movies and series alike.
     func upsertStalkerVODSearchHits(
         _ items: [StalkerVODItem],
-        playlistId: UUID
+        playlistId: UUID,
+        profiles: ProfileHiddenStateSource? = nil
     ) -> (movies: [String], series: [String]) {
         var seen = Set<String>()
         let entries = items.map { (item: $0, categoryId: $0.categoryId ?? "*") }
-        _ = upsertStalkerVOD(entries, playlistId: playlistId, seenIds: &seen)
+        _ = upsertStalkerVOD(entries, playlistId: playlistId, profiles: profiles, seenIds: &seen)
         // Movies without a `cmd` aren't upserted (see `upsertStalkerMovies`).
         let movies = items.filter { !$0.isSeries && $0.cmd != nil }
         return (

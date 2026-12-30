@@ -180,10 +180,11 @@ struct ContentManagementView: View {
     /// never from `body` itself, which is the whole point of caching it.
     private func refreshCategories() {
         let prefix = playlistPrefix
-        let scoped = prefix.isEmpty ? [] : allCategories.filter { $0.id.hasPrefix(prefix) }
+        // A category that holds only series is listed through its stand-in.
+        let scoped = prefix.isEmpty ? [] : allCategories.filter { $0.id.hasPrefix(prefix) && $0.holdsOnlySeries != true }
         playlistCategories = scoped
         categories = scoped
-            .filter { $0.typeRaw == selectedType.rawValue && $0.holdsOnlySeries != true }
+            .filter { $0.typeRaw == selectedType.rawValue }
             .sorted(by: ContentOrganizer.listOrder)
         refreshListedCategories()
     }
@@ -399,7 +400,7 @@ struct ContentManagementView: View {
                     isReordering: $isReordering,
                     scrollProxy: proxy,
                     isRestricted: { $0.isRestricted },
-                    onToggleRestricted: { $0.isRestricted.toggle() }
+                    onToggleRestricted: { $0.toggleRestricted(in: modelContext) }
                 )
             }
         }
@@ -481,7 +482,7 @@ struct ContentManagementView: View {
                                 isRestricted: category.isRestricted,
                                 drillInValue: selectedType == .live ? category : nil,
                                 onToggleHidden: { changeHidden { category.isHidden.toggle() } },
-                                onToggleRestricted: { category.isRestricted.toggle() },
+                                onToggleRestricted: { category.toggleRestricted(in: modelContext) },
                                 onDrillIn: { selectedCategory = $0 }
                             )
                         }
