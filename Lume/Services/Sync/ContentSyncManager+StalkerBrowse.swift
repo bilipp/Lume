@@ -26,9 +26,18 @@ extension ContentSyncManager {
     func importStalkerCategory(apiId: String, type: CategoryType, playlist: Playlist) async throws -> Int {
         guard type == .vod || type == .series, !apiId.isEmpty else { return 0 }
         let client = StalkerClient(configuration: StalkerClient.Configuration(playlist: playlist))
+        if let vodCategory = type == .vod ? apiId : StalkerVODSeries.sourceCategory(of: apiId) {
+            let hiddenKinds = SyncSkipResolver.skippedKinds(
+                hiddenTabsRaw: playlist.hiddenTabsRaw, combinedTypesRaw: playlist.combinedTypesRaw
+            )
+            return try await importStalkerVODCategory(
+                apiId: vodCategory, client: client, playlistId: playlist.id,
+                hidesSeriesTab: hiddenKinds.contains(.series)
+            )
+        }
         let playlistId = playlist.id
         let walk = try await client.getAllOrderedItems(
-            type: type == .vod ? "vod" : "series", categoryId: apiId
+            type: "series", categoryId: apiId
         )
         let playlistPrefix = "\(playlistId.uuidString)-\(type.rawValue)-"
         let entries = walk.items.map { (item: $0, categoryId: apiId) }
@@ -40,18 +49,7 @@ extension ContentSyncManager {
             try Task.checkCancellation()
             let batch = Array(entries[start ..< min(start + batchSize, entries.count)])
             autoreleasepool {
-                switch type {
-                case .vod:
-                    imported += upsertStalkerMovies(
-                        batch, playlistPrefix: playlistPrefix, playlistId: playlistId, seenIds: &seen
-                    )
-                case .series:
-                    imported += upsertStalkerSeries(
-                        batch, playlistPrefix: playlistPrefix, playlistId: playlistId, seenIds: &seen
-                    )
-                case .live:
-                    break
-                }
+                imported += upsertStalkerSeries(batch, playlistPrefix: playlistPrefix, seenIds: &seen)
             }
         }
         if walk.complete {
@@ -62,7 +60,7 @@ extension ContentSyncManager {
     }
 
     /// Stamps one category's `contentImportedAt`.
-    private func markStalkerCategoryImported(apiId: String, type: CategoryType, playlistId: UUID) {
+    func markStalkerCategoryImported(apiId: String, type: CategoryType, playlistId: UUID) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
         let categoryId = "\(playlistId.uuidString)-\(type.rawValue)-\(apiId)"
@@ -74,7 +72,8 @@ extension ContentSyncManager {
     }
 
     /// Stamps every category of `type` imported — used after a completed full
-    /// catalog download, which already pulled all of them.
+    /// catalog download, which already pulled all of them. The series stand-ins
+    /// of VOD categories are left to `settleStalkerVODCategories`.
     func markAllStalkerCategoriesImported(type: CategoryType, playlistId: UUID, except skipped: Set<String> = []) {
         let context = ModelContext(modelContainer)
         context.autosaveEnabled = false
@@ -84,7 +83,9 @@ extension ContentSyncManager {
             FetchDescriptor<Category>(predicate: #Predicate { $0.typeRaw == typeRaw })
         )) ?? []
         let now = Date()
-        for category in cats where category.id.hasPrefix(prefix) && !skipped.contains(category.id) {
+        for category in cats where category.id.hasPrefix(prefix) && !skipped.contains(category.id)
+            && !(type == .series && StalkerVODSeries.sourceCategory(of: category.apiId) != nil)
+        {
             category.contentImportedAt = now
         }
         try? context.save()
@@ -111,51 +112,59 @@ extension ContentSyncManager {
         let playlistId = playlist.id
         var movieIds: [String] = []
         var seriesIds: [String] = []
-        if includeMovies {
+        // The `vod` list can hold series too, so a series-only search asks it as well.
+        if includeMovies || includeSeries {
             let items = await (try? client.getAllOrderedItems(
                 type: "vod", categoryId: "*", search: query, maxItems: limit
             ))?.items ?? []
-            movieIds = upsertStalkerSearchHits(items, kind: .vod, playlistId: playlistId)
+            let hits = await upsertStalkerVODSearchHits(
+                items, playlistId: playlistId, profiles: AutoSync.profileHiddenStateSource()
+            )
+            if includeMovies { movieIds = hits.movies }
+            if includeSeries { seriesIds = hits.series }
         }
         if includeSeries {
             let items = await (try? client.getAllOrderedItems(
                 type: "series", categoryId: "*", search: query, maxItems: limit
             ))?.items ?? []
-            seriesIds = upsertStalkerSearchHits(items, kind: .series, playlistId: playlistId)
+            seriesIds += upsertStalkerSeriesSearchHits(items, playlistId: playlistId)
         }
         return (movieIds, seriesIds)
     }
 
-    /// Upserts search-hit items and returns their element ids, preserving the
-    /// portal's order and dropping duplicates.
-    private func upsertStalkerSearchHits(
+    /// Upserts the hits of a `vod` search, movies and series alike.
+    func upsertStalkerVODSearchHits(
         _ items: [StalkerVODItem],
-        kind: CategoryType,
-        playlistId: UUID
-    ) -> [String] {
-        guard !items.isEmpty else { return [] }
-        let playlistPrefix = "\(playlistId.uuidString)-\(kind.rawValue)-"
-        let entries = items.map { (item: $0, categoryId: $0.categoryId ?? "*") }
+        playlistId: UUID,
+        profiles: ProfileHiddenStateSource? = nil
+    ) -> (movies: [String], series: [String]) {
         var seen = Set<String>()
-        switch kind {
-        case .vod:
-            _ = upsertStalkerMovies(entries, playlistPrefix: playlistPrefix, playlistId: playlistId, seenIds: &seen)
-        case .series:
-            _ = upsertStalkerSeries(entries, playlistPrefix: playlistPrefix, playlistId: playlistId, seenIds: &seen)
-        case .live:
-            return []
-        }
-        // Recompute the element ids in portal order. Movies without a `cmd`
-        // aren't upserted (see `upsertStalkerMovies`), so skip them here too.
-        let elementKind = kind == .vod ? "movie" : "series"
-        var ordered: [String] = []
+        let entries = items.map { (item: $0, categoryId: $0.categoryId ?? "*") }
+        _ = upsertStalkerVOD(entries, playlistId: playlistId, profiles: profiles, seenIds: &seen)
+        // Movies without a `cmd` aren't upserted (see `upsertStalkerMovies`).
+        let movies = items.filter { !$0.isSeries && $0.cmd != nil }
+        return (
+            Self.stalkerElementIDs(of: movies, prefix: "\(playlistId.uuidString)-movie-"),
+            Self.stalkerElementIDs(of: items.filter(\.isSeries), prefix: StalkerVODSeries.idPrefix(playlistId: playlistId))
+        )
+    }
+
+    private func upsertStalkerSeriesSearchHits(_ items: [StalkerVODItem], playlistId: UUID) -> [String] {
+        guard !items.isEmpty else { return [] }
+        let prefix = "\(playlistId.uuidString)-\(CategoryType.series.rawValue)-"
+        var seen = Set<String>()
+        let entries = items.map { (item: $0, categoryId: $0.categoryId ?? "*") }
+        _ = upsertStalkerSeries(entries, playlistPrefix: prefix, seenIds: &seen)
+        return Self.stalkerElementIDs(of: items, prefix: prefix)
+    }
+
+    /// The items' element ids in the portal's order, without duplicates.
+    private static func stalkerElementIDs(of items: [StalkerVODItem], prefix: String) -> [String] {
         var unique = Set<String>()
-        for item in items {
-            guard let stalkerId = item.id else { continue }
-            if kind == .vod, item.cmd == nil { continue }
-            let id = "\(playlistId.uuidString)-\(elementKind)-\(Self.streamId(for: stalkerId))"
-            if unique.insert(id).inserted { ordered.append(id) }
+        return items.compactMap { item in
+            guard let stalkerId = item.id else { return nil }
+            let id = prefix + String(streamId(for: stalkerId))
+            return unique.insert(id).inserted ? id : nil
         }
-        return ordered
     }
 }

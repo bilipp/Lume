@@ -129,7 +129,7 @@ actor ContentSyncManager {
             try await performM3USync(playlist: playlist, playlistId: playlistId, progress: progress, skip: skip)
         case .stalker:
             failedSteps = try await performStalkerSync(
-                playlist: playlist, playlistId: playlistId, progress: progress, full: full, skip: skip
+                playlist: playlist, playlistId: playlistId, progress: progress, full: full, skip: skip, profiles: profiles
             )
         case .webdav:
             try await performWebDAVSync(playlist: playlist, playlistId: playlistId, progress: progress, skip: skip)
