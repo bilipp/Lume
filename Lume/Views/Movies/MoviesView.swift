@@ -28,6 +28,7 @@ struct MoviesView: View {
     @State private var showingSync = false
     @State private var showingSettings = false
     @State private var genres: [String] = []
+    @State private var prewarmer = BrowseCategoryPrewarmer()
 
     @AppStorage(SortStorageKey.movieCategories) private var categorySortRaw: String = CategorySortOption.playlist.rawValue
     @AppStorage(SortStorageKey.movieContent) private var contentSortRaw: String = ContentSortOption.playlist.rawValue
@@ -82,11 +83,9 @@ struct MoviesView: View {
                                 .id("recentlyAdded-\(groupDuplicateTitles)")
 
                             ForEach(layout.previews) { category in
-                                MovieCategoryPreview(
+                                PrewarmedMovieCategoryRow(
                                     category: category,
-                                    limit: previewLimit,
-                                    sort: contentSort,
-                                    grouped: groupDuplicateTitles,
+                                    prewarmer: prewarmer,
                                     animationNamespace: animationNamespace
                                 )
                                 .id("\(category.id)-\(contentSort.rawValue)-\(groupDuplicateTitles)")
@@ -106,6 +105,21 @@ struct MoviesView: View {
                     .browseActivity()
                     .task(id: scope.token) {
                         genres = await GenreDerivation.movieGenres(in: modelContext.container, scope: scope, restriction: restriction)
+                    }
+                    .task(id: "\(scope.token)|\(contentSortRaw)|\(groupDuplicateTitles)|\(layout.previews.map(\.id).joined(separator: ","))") {
+                        let specs = layout.previews.map {
+                            BrowseCategoryPrewarmer.CategorySpec(id: $0.id, stalkerSeriesCategoryId: $0.stalkerSeriesCategoryId)
+                        }
+                        let key = "\(scope.token)|\(contentSortRaw)|\(groupDuplicateTitles)|\(specs.map(\.id).joined(separator: ","))"
+                        await prewarmer.warmMovies(
+                            key: key,
+                            categories: specs,
+                            limit: previewLimit,
+                            sort: contentSort,
+                            grouped: groupDuplicateTitles,
+                            excludedCategoryIDs: restriction.excludedCategoryIDs,
+                            in: modelContext
+                        )
                     }
                 }
             }

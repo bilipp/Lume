@@ -19,7 +19,10 @@ struct MovieCardView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: PosterCardMetrics.titleSpacing) {
             // Poster
-            CachedAsyncImage(url: URL(string: movie.streamIcon ?? ""), maxPixelSize: PosterCardMetrics.posterHeight) { phase in
+            CachedAsyncImage(
+                url: TMDBClient.upgradedPosterURL(URL(string: movie.streamIcon ?? "")),
+                maxPixelSize: PosterCardMetrics.posterHeight
+            ) { phase in
                 switch phase {
                 case .empty:
                     Rectangle()

@@ -18,12 +18,21 @@ struct SeriesCardView: View {
     @Environment(\.titleGroupStates) private var groupStates
 
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.precomputedWatchedSeriesIDs) private var precomputedWatched
     @State private var isFullyWatched = false
+
+    private var watched: Bool {
+        let localWatched = precomputedWatched?.contains(series.id) ?? isFullyWatched
+        return localWatched || series.titleGroupKey.flatMap { groupStates.series[$0] }?.isWatched == true
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: PosterCardMetrics.titleSpacing) {
             // Cover
-            CachedAsyncImage(url: URL(string: series.cover ?? ""), maxPixelSize: PosterCardMetrics.posterHeight) { phase in
+            CachedAsyncImage(
+                url: TMDBClient.upgradedPosterURL(URL(string: series.cover ?? "")),
+                maxPixelSize: PosterCardMetrics.posterHeight
+            ) { phase in
                 switch phase {
                 case .empty:
                     Rectangle()
@@ -48,11 +57,18 @@ struct SeriesCardView: View {
                 }
             }
             .posterArtworkFrame(fillsWidth: fillsWidth)
-            .watchedBadge(isFullyWatched || series.titleGroupKey.flatMap { groupStates.series[$0] }?.isWatched == true)
+            .watchedBadge(watched)
             // `.task` restarts on every appear, so the badge catches up after
-            // episodes are marked watched on the detail screen.
+            // episodes are marked watched on the detail screen. Runs on a
+            // background `ModelContext` when not already precomputed for the row.
             .task(id: series.id) {
-                isFullyWatched = SeriesEpisodeProgress.allEpisodesWatched(seriesID: series.id, in: modelContext)
+                guard precomputedWatched == nil else { return }
+                let seriesID = series.id
+                let container = modelContext.container
+                let done = await Task.detached(priority: .utility) {
+                    SeriesEpisodeProgress.allEpisodesWatched(seriesID: seriesID, in: ModelContext(container))
+                }.value
+                if !Task.isCancelled { isFullyWatched = done }
             }
             .clipShape(RoundedRectangle(cornerRadius: PosterCardMetrics.cornerRadius))
             // A shadow applied after clipShape forces an offscreen render pass per

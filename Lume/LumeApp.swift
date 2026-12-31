@@ -473,7 +473,7 @@ struct LumeApp: App {
                     // Title group keys and category primaries for rows stored
                     // before those columns existed, and Search's word list. Not
                     // on a store that is unreadable or came up emptied.
-                    if case .ready = cloudSync.engine.localCatalogReadiness() {
+                    if case .ready = await cloudSync.engine.localCatalogReadiness() {
                         TitleGroupKeyBackfill.run(container: catalogContainer)
                         SearchVocabularyService.shared.rebuildIfNeeded(container: catalogContainer)
                     }

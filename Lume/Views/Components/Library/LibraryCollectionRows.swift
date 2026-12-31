@@ -114,7 +114,7 @@ private struct CollectionPreviewRow<Item: Identifiable & Hashable & WatchlistFav
 
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(spacing: PosterCardMetrics.railSpacing) {
-                    ForEach(items) { item in
+                    ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                         NavigationLink(value: item) {
                             card(item)
                                 .matchedTransitionSourceIfAvailable(id: item.id, in: animationNamespace)
@@ -125,6 +125,7 @@ private struct CollectionPreviewRow<Item: Identifiable & Hashable & WatchlistFav
                             onToggleFavorite: { toggleFavorite(item) },
                             onRemoveFromRecents: removeAction.map { action in { action(item) } }
                         )
+                        .onAppear { prefetchUpcoming(from: index) }
                     }
                 }
                 .padding(.horizontal)
@@ -132,10 +133,26 @@ private struct CollectionPreviewRow<Item: Identifiable & Hashable & WatchlistFav
             }
             .scrollClipDisabled()
             .frame(height: PosterCardMetrics.rowHeight)
+            .onAppear { prefetchUpcoming(from: -1) }
         }
         #if os(tvOS)
         .focusSection()
         #endif
+    }
+
+    private func prefetchUpcoming(from index: Int) {
+        let urls = items.dropFirst(index + 1).prefix(6).compactMap { item -> URL? in
+            if let movie = item as? Movie {
+                return TMDBClient.upgradedPosterURL(URL(string: movie.streamIcon ?? ""))
+            }
+            if let series = item as? Series {
+                return TMDBClient.upgradedPosterURL(URL(string: series.cover ?? ""))
+            }
+            return nil
+        }
+        guard !urls.isEmpty else { return }
+        let targetSize = PosterCardMetrics.posterHeight
+        Task { await ImagePipeline.shared.prefetch(urls, maxPixelSize: targetSize) }
     }
 
     private func toggleFavorite(_ item: Item) {

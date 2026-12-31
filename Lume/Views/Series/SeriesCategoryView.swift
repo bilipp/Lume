@@ -222,12 +222,58 @@ struct SeriesCategoryPreview: View {
         )
         .environment(\.titleGroupStates, TitleGroupStates(series: groupStates))
         .task(id: shown.compactMap(\.titleGroupKey)) {
-            groupStates = TitleGroupStateLookup.states(of: shown, in: modelContext)
+            let keys = shown.compactMap(\.titleGroupKey)
+            guard !keys.isEmpty else { groupStates = [:]; return }
+            let container = modelContext.container
+            let loaded = await Task.detached(priority: .utility) {
+                TitleGroupStateLookup.series(keys: keys, in: ModelContext(container))
+            }.value
+            if !Task.isCancelled { groupStates = loaded }
         }
     }
 
     private func toggleFavorite(_ series: Series) {
         TitleGroupFavorites.toggle(series, updating: &groupStates, in: modelContext)
+    }
+}
+
+/// Renders a pre-warmed Series category preview row backed by `BrowseCategoryPrewarmer`
+/// so scrolling does not execute a synchronous `@Query` on the main thread.
+struct PrewarmedSeriesCategoryRow: View {
+    let category: Category
+    let prewarmer: BrowseCategoryPrewarmer
+    var animationNamespace: Namespace.ID?
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        if let slice = prewarmer.seriesSlices[category.id] {
+            CategoryPreviewRow(
+                category: category,
+                items: slice.items,
+                hasMore: slice.hasMore,
+                animationNamespace: animationNamespace,
+                emptyMessage: "No series in this category",
+                favoriteMenu: CategoryFavoriteMenu(
+                    isFavorite: { TitleGroupStateLookup.state(of: $0, in: prewarmer.seriesGroupStates).isFavorite },
+                    toggle: { prewarmer.toggleFavorite($0, in: modelContext) }
+                ),
+                card: { series in
+                    SeriesCardView(series: series)
+                }
+            )
+            .environment(\.titleGroupStates, TitleGroupStates(series: prewarmer.seriesGroupStates))
+            .environment(\.precomputedWatchedSeriesIDs, prewarmer.fullyWatchedSeriesIDs)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(category.name)
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+                Color.clear
+                    .frame(height: PosterCardMetrics.rowHeight)
+            }
+        }
     }
 }
 

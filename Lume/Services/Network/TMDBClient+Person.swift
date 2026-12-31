@@ -26,6 +26,23 @@ nonisolated extension TMDBClient {
         backdropURL(path, size: size)
     }
 
+    /// Upgrades tiny TMDB poster URLs (`w92`, `w154`, `w185`, `w342`) served by
+    /// IPTV providers to at least `minWidth` (default `w500`) so posters stay
+    /// sharp on Retina and 4K displays without changing non-TMDB URLs.
+    static func upgradedPosterURL(_ url: URL?, minWidth: Int = 500) -> URL? {
+        guard let url else { return nil }
+        let raw = url.absoluteString
+        guard raw.contains("image.tmdb.org/t/p/w") else { return url }
+        let target = "w\(minWidth)"
+        for small in ["w92", "w154", "w185", "w342"] {
+            if let smallWidth = Int(small.dropFirst()), smallWidth < minWidth,
+               raw.contains("/t/p/\(small)/") {
+                return URL(string: raw.replacingOccurrences(of: "/t/p/\(small)/", with: "/t/p/\(target)/")) ?? url
+            }
+        }
+        return url
+    }
+
     fileprivate static func nonBlank(_ string: String) -> String? {
         let trimmed = string.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? nil : trimmed
