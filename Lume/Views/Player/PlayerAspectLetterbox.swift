@@ -5,8 +5,24 @@ extension View {
     /// black. Other modes leave the surface at the full container. The
     /// surface keeps its identity across modes, so a switch never remounts it.
     func playerAspectLetterbox(_ mode: PlayerAspectMode) -> some View {
-        PlayerAspectLetterboxLayout(ratio: mode.forcedRatio) { self }
-            .background(Color.black)
+        modifier(PlayerAspectZoomModifier(mode: mode))
+    }
+}
+
+private struct PlayerAspectZoomModifier: ViewModifier {
+    let mode: PlayerAspectMode
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    private let detector = SmartZoomBarDetector.shared
+
+    func body(content: Content) -> some View {
+        let zoom = mode.zoomScale(smartCropScale: detector.detectedScale)
+        PlayerAspectLetterboxLayout(ratio: mode.forcedRatio) {
+            content
+                .scaleEffect(zoom)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.25), value: zoom)
+        }
+        .clipped()
+        .background(Color.black)
     }
 }
 

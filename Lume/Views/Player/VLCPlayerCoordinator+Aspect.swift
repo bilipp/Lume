@@ -22,7 +22,7 @@ nonisolated struct VLCAspectParameters: Equatable {
 
     init(mode: PlayerAspectMode, containerSize: CGSize) {
         switch mode {
-        case .fit:
+        case .fit, .smartZoom, .zoom125, .zoom150:
             (fit, aspectRatio) = (.smaller, nil)
         case .fill:
             (fit, aspectRatio) = (.larger, nil)

@@ -4,6 +4,9 @@ import CoreGraphics
 nonisolated enum PlayerAspectMode: String, CaseIterable, Identifiable {
     case fit
     case fill
+    case smartZoom
+    case zoom125
+    case zoom150
     case stretch
     case ratio16x9
     case ratio4x3
@@ -15,18 +18,28 @@ nonisolated enum PlayerAspectMode: String, CaseIterable, Identifiable {
     /// The display aspect the picture is forced to; nil keeps the source's.
     var forcedRatio: CGFloat? {
         switch self {
-        case .fit, .fill, .stretch: nil
+        case .fit, .fill, .smartZoom, .zoom125, .zoom150, .stretch: nil
         case .ratio16x9: 16.0 / 9.0
         case .ratio4x3: 4.0 / 3.0
         }
     }
 
-    /// Fit and fill scale the picture evenly; stretch and forced ratios
-    /// distort it.
+    /// Fit, fill, and zoom modes scale the picture evenly; stretch and forced
+    /// ratios distort it.
     var scalesUniformly: Bool {
         switch self {
-        case .fit, .fill: true
+        case .fit, .fill, .smartZoom, .zoom125, .zoom150: true
         case .stretch, .ratio16x9, .ratio4x3: false
+        }
+    }
+
+    /// Extra uniform zoom applied on top of the fitted surface.
+    func zoomScale(smartCropScale: CGFloat = 1.0) -> CGFloat {
+        switch self {
+        case .smartZoom: min(max(smartCropScale, 1.0), SmartZoomScaleMath.maxSmartCropScale)
+        case .zoom125: 1.25
+        case .zoom150: 1.50
+        case .fit, .fill, .stretch, .ratio16x9, .ratio4x3: 1.0
         }
     }
 
@@ -57,8 +70,8 @@ nonisolated enum PlayerAspectMode: String, CaseIterable, Identifiable {
             return whole
         case .fill:
             scale = max(widthScale, heightScale)
-        case .fit, .ratio16x9, .ratio4x3:
-            scale = min(widthScale, heightScale)
+        case .fit, .smartZoom, .zoom125, .zoom150, .ratio16x9, .ratio4x3:
+            scale = min(widthScale, heightScale) * zoomScale()
         }
         let size = CGSize(width: source.width * scale, height: source.height * scale)
         return CGRect(

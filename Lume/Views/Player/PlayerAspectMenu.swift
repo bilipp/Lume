@@ -73,6 +73,9 @@ nonisolated extension PlayerAspectMode {
         switch self {
         case .fit: "player.aspect.original"
         case .fill: "Fill"
+        case .smartZoom: "Smart Zoom"
+        case .zoom125: "125%"
+        case .zoom150: "150%"
         case .stretch: "Stretch"
         case .ratio16x9: "16:9"
         case .ratio4x3: "4:3"

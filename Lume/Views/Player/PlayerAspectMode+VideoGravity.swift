@@ -7,7 +7,7 @@ nonisolated extension PlayerAspectMode {
     /// stretch into the surface the host letterboxed to them.
     var videoGravity: AVLayerVideoGravity {
         switch self {
-        case .fit: .resizeAspect
+        case .fit, .smartZoom, .zoom125, .zoom150: .resizeAspect
         case .fill: .resizeAspectFill
         case .stretch, .ratio16x9, .ratio4x3: .resize
         }
@@ -16,7 +16,7 @@ nonisolated extension PlayerAspectMode {
     /// The same mapping for KSPlayer's view-based surface.
     var contentMode: UIViewContentMode {
         switch self {
-        case .fit: .scaleAspectFit
+        case .fit, .smartZoom, .zoom125, .zoom150: .scaleAspectFit
         case .fill: .scaleAspectFill
         case .stretch, .ratio16x9, .ratio4x3: .scaleToFill
         }
