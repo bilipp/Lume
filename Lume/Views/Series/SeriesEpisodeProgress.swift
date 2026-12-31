@@ -14,7 +14,7 @@
 import Foundation
 import SwiftData
 
-enum SeriesEpisodeProgress {
+nonisolated enum SeriesEpisodeProgress {
     /// Whether every known episode of the series is watched, for the poster
     /// card's watched badge. Two indexed counts instead of faulting the
     /// `episodes` relationship, which on a grid of long-running shows would

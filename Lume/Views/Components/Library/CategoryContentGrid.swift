@@ -272,7 +272,7 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & CategoryGridItem, Card
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: PosterCardMetrics.railSpacing) {
-                        ForEach(items) { item in
+                        ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
                             NavigationLink(value: item) {
                                 card(item)
                                     .matchedTransitionSourceIfAvailable(id: item.id, in: animationNamespace)
@@ -282,6 +282,7 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & CategoryGridItem, Card
                                 isFavorite: { favoriteMenu?.isFavorite(item) ?? item.isFavorite },
                                 onToggleFavorite: { toggleFavorite(item) }
                             )
+                            .onAppear { prefetchUpcoming(from: index) }
                         }
                     }
                     .padding(.horizontal)
@@ -289,8 +290,30 @@ struct CategoryPreviewRow<Item: Identifiable & Hashable & CategoryGridItem, Card
                 }
                 .scrollClipDisabled()
                 .frame(height: PosterCardMetrics.rowHeight)
+                .onAppear { prefetchUpcoming(from: -1) }
             }
         }
+    }
+
+    private func prefetchUpcoming(from index: Int) {
+        let urls = items.dropFirst(index + 1).prefix(6).compactMap { item -> URL? in
+            if let movie = item as? Movie {
+                return TMDBClient.upgradedPosterURL(URL(string: movie.streamIcon ?? ""))
+            }
+            if let series = item as? Series {
+                return TMDBClient.upgradedPosterURL(URL(string: series.cover ?? ""))
+            }
+            if let title = item as? CategoryTitle {
+                switch title {
+                case let .movie(movie): return TMDBClient.upgradedPosterURL(URL(string: movie.streamIcon ?? ""))
+                case let .series(series): return TMDBClient.upgradedPosterURL(URL(string: series.cover ?? ""))
+                }
+            }
+            return nil
+        }
+        guard !urls.isEmpty else { return }
+        let targetSize = PosterCardMetrics.posterHeight
+        Task { await ImagePipeline.shared.prefetch(urls, maxPixelSize: targetSize) }
     }
 
     private func toggleFavorite(_ item: Item) {
@@ -528,7 +551,63 @@ struct MovieCategoryPreview: View {
         )
         .environment(\.titleGroupStates, groupStates)
         .task(id: shown.compactMap(\.titleGroupKey)) {
-            groupStates = TitleGroupStates(of: shown, in: modelContext)
+            let movieKeys = shown.compactMap { title -> String? in
+                if case let .movie(movie) = title { return movie.titleGroupKey }
+                return nil
+            }
+            let seriesKeys = shown.compactMap { title -> String? in
+                if case let .series(series) = title { return series.titleGroupKey }
+                return nil
+            }
+            guard !movieKeys.isEmpty || !seriesKeys.isEmpty else { groupStates = TitleGroupStates(); return }
+            let container = modelContext.container
+            let loaded = await Task.detached(priority: .utility) {
+                let bg = ModelContext(container)
+                let movies = movieKeys.isEmpty ? [:] : TitleGroupStateLookup.movies(keys: movieKeys, in: bg)
+                let series = seriesKeys.isEmpty ? [:] : TitleGroupStateLookup.series(keys: seriesKeys, in: bg)
+                return TitleGroupStates(movies: movies, series: series)
+            }.value
+            if !Task.isCancelled { groupStates = loaded }
+        }
+    }
+}
+
+/// Renders a pre-warmed Movies category preview row backed by `BrowseCategoryPrewarmer`
+/// so scrolling does not execute a synchronous `@Query` on the main thread.
+struct PrewarmedMovieCategoryRow: View {
+    let category: Category
+    let prewarmer: BrowseCategoryPrewarmer
+    var animationNamespace: Namespace.ID?
+    @Environment(\.modelContext) private var modelContext
+
+    var body: some View {
+        if let slice = prewarmer.movieSlices[category.id] {
+            CategoryPreviewRow(
+                category: category,
+                items: slice.items,
+                hasMore: slice.hasMore,
+                animationNamespace: animationNamespace,
+                emptyMessage: "No movies in this category",
+                favoriteMenu: CategoryFavoriteMenu(
+                    isFavorite: { prewarmer.movieGroupStates.isFavorite(title: $0) },
+                    toggle: { prewarmer.toggleFavorite(title: $0, in: modelContext) }
+                ),
+                card: { title in
+                    CategoryTitleCard(title: title)
+                }
+            )
+            .environment(\.titleGroupStates, prewarmer.movieGroupStates)
+            .environment(\.precomputedWatchedSeriesIDs, prewarmer.fullyWatchedSeriesIDs)
+        } else {
+            VStack(alignment: .leading, spacing: 12) {
+                Text(category.name)
+                    .font(.headline)
+                    .fontWeight(.bold)
+                    .foregroundStyle(.secondary)
+                    .padding(.horizontal)
+                Color.clear
+                    .frame(height: PosterCardMetrics.rowHeight)
+            }
         }
     }
 }

@@ -28,6 +28,7 @@ struct SeriesView: View {
     @State private var showingSync = false
     @State private var showingSettings = false
     @State private var genres: [String] = []
+    @State private var prewarmer = BrowseCategoryPrewarmer()
 
     @AppStorage(SortStorageKey.seriesCategories) private var categorySortRaw: String = CategorySortOption.playlist.rawValue
     @AppStorage(SortStorageKey.seriesContent) private var contentSortRaw: String = ContentSortOption.playlist.rawValue
@@ -80,11 +81,9 @@ struct SeriesView: View {
                                 .id("recentlyAdded-\(groupDuplicateTitles)")
 
                             ForEach(layout.previews) { category in
-                                SeriesCategoryPreview(
+                                PrewarmedSeriesCategoryRow(
                                     category: category,
-                                    limit: previewLimit,
-                                    sort: contentSort,
-                                    grouped: groupDuplicateTitles,
+                                    prewarmer: prewarmer,
                                     animationNamespace: animationNamespace
                                 )
                                 .id("\(category.id)-\(contentSort.rawValue)-\(groupDuplicateTitles)")
@@ -104,6 +103,18 @@ struct SeriesView: View {
                     .browseActivity()
                     .task(id: scope.token) {
                         genres = await GenreDerivation.seriesGenres(in: modelContext.container, scope: scope, restriction: restriction)
+                    }
+                    .task(id: "\(scope.token)|\(contentSortRaw)|\(groupDuplicateTitles)|\(layout.previews.map(\.id).joined(separator: ","))") {
+                        let ids = layout.previews.map(\.id)
+                        let key = "\(scope.token)|\(contentSortRaw)|\(groupDuplicateTitles)|\(ids.joined(separator: ","))"
+                        await prewarmer.warmSeries(
+                            key: key,
+                            categoryIDs: ids,
+                            limit: previewLimit,
+                            sort: contentSort,
+                            grouped: groupDuplicateTitles,
+                            in: modelContext
+                        )
                     }
                 }
             }
