@@ -19,8 +19,12 @@ struct SeriesCardView: View {
 
     @Environment(\.modelContext) private var modelContext
     @State private var isFullyWatched = false
+    #if os(macOS)
+        @State private var isHovering = false
+    #endif
 
     var body: some View {
+        let badges = PosterBadgeMetadata.forSeries(series)
         VStack(alignment: .leading, spacing: PosterCardMetrics.titleSpacing) {
             // Cover
             CachedAsyncImage(url: URL(string: series.cover ?? ""), maxPixelSize: PosterCardMetrics.posterHeight) { phase in
@@ -48,6 +52,11 @@ struct SeriesCardView: View {
                 }
             }
             .posterArtworkFrame(fillsWidth: fillsWidth)
+            #if os(macOS)
+                .posterBadges(badges, isHovered: isHovering)
+            #else
+                .posterBadges(badges)
+            #endif
             .watchedBadge(isFullyWatched || series.titleGroupKey.flatMap { groupStates.series[$0] }?.isWatched == true)
             // `.task` restarts on every appear, so the badge catches up after
             // episodes are marked watched on the detail screen.
@@ -60,6 +69,9 @@ struct SeriesCardView: View {
             // a 2pt shadow is invisible on the 10-foot UI, so we skip it there.
             #if !os(tvOS)
                 .shadow(radius: 2)
+            #endif
+            #if os(macOS)
+                .onHover { isHovering = $0 }
             #endif
 
             // Title
