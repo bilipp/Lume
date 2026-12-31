@@ -37,6 +37,15 @@ struct SearchView: View {
     /// Aggregated user state of the grouped results, loaded once per result set.
     @State private var groupStates = TitleGroupStates.empty
     @State private var playingMedia: PlayableMedia?
+    @State private var activeNaturalQuery: ParsedNaturalQuery?
+    @State private var forceNameSearch = false
+    #if os(macOS)
+        @State private var aiQueryUsed: String?
+        @State private var aiHeadline: String?
+        @State private var aiIsLoading = false
+        @State private var aiError: String?
+        @State private var aiTask: Task<Void, Never>?
+    #endif
 
     /// Max matches fetched per content type. Keeps the result set bounded so the
     /// list stays responsive even when a playlist holds tens of thousands of items.
@@ -90,6 +99,33 @@ struct SearchView: View {
                         description: Text("Search for movies, series, or live TV channels")
                     )
                 } else {
+                    if let natural = activeNaturalQuery, !forceNameSearch {
+                        HStack(spacing: 8) {
+                            Label("Instant filter", systemImage: "line.3.horizontal.decrease.circle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(Color.accentColor)
+                            ForEach(natural.matchedSummaryTokens.prefix(4), id: \.self) { token in
+                                Text(verbatim: token)
+                                    .font(.caption)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 3)
+                                    .background(.quaternary, in: Capsule())
+                            }
+                            Spacer()
+                            Button("Match by name") {
+                                forceNameSearch = true
+                                Task { await updateResults() }
+                            }
+                            .font(.caption)
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
+                        }
+                    }
+
+                    #if os(macOS)
+                        askChatGPTBar(in: searched)
+                    #endif
+
                     // Results — only show "No Results" once a query has actually
                     // been run, so it doesn't flash while the input is debouncing.
                     if results.isEmpty {
@@ -157,9 +193,20 @@ struct SearchView: View {
                 // Debounce raw keystrokes. .task(id:) cancels the in-flight task
                 // (including this sleep) the instant searchText changes, so the
                 // fetch below only fires once typing actually pauses.
+                forceNameSearch = false
+                #if os(macOS)
+                    if aiQueryUsed != trimmedQuery {
+                        aiTask?.cancel()
+                        aiIsLoading = false
+                        aiError = nil
+                        aiQueryUsed = nil
+                        aiHeadline = nil
+                    }
+                #endif
                 let trimmed = trimmedQuery
                 guard !trimmed.isEmpty else {
                     debouncedSearchText = ""
+                    activeNaturalQuery = nil
                     return
                 }
                 try? await Task.sleep(for: Self.debounce)
@@ -234,6 +281,7 @@ struct SearchView: View {
         guard !query.isEmpty else {
             results = []
             groupStates = .empty
+            activeNaturalQuery = nil
             return
         }
 
@@ -244,6 +292,32 @@ struct SearchView: View {
         let wantMovies = filter == .all || filter == .movies
         let wantSeries = filter == .all || filter == .series
         let wantLive = filter == .all || filter == .liveTV
+        let searched = searchedScope
+
+        // Instant zero-AI natural query path (e.g. "action movies", "unwatched sci-fi over 8").
+        if !forceNameSearch,
+           let natural = NaturalSearchParser.parse(query),
+           (wantMovies || wantSeries) {
+            activeNaturalQuery = natural
+            let container = modelContext.container
+            let excluded = restriction.excludedCategoryIDs
+            let limit = resultLimit
+            let hits = await Task.detached(priority: .userInitiated) {
+                NaturalSearchExecutor.execute(
+                    container: container,
+                    parsed: natural,
+                    scope: searched,
+                    excludedCategoryIDs: excluded,
+                    limit: limit
+                )
+            }.value
+            guard !Task.isCancelled else { return }
+            let filtered = hydrateAIHits(hits, wantMovies: wantMovies, wantSeries: wantSeries)
+            groupStates = groupDuplicateTitles ? TitleGroupStates(results: filtered, in: modelContext) : .empty
+            results = filtered
+            return
+        }
+        activeNaturalQuery = nil
 
         // A Stalker portal's movies/series aren't synced locally, so they can
         // only be found through the portal's own search API — asked of every
@@ -252,7 +326,6 @@ struct SearchView: View {
         // search. Cross-playlist search still runs the local pass too, so other
         // playlists' synced content is included.
         let usePortalForVODSeries = playlist?.sourceType == .stalker && !searchAllPlaylists
-        let searched = searchedScope
         let portal = await portalSearch(query: query, scope: searched, wantMovies: wantMovies, wantSeries: wantSeries)
         guard !Task.isCancelled else { return }
 
@@ -270,6 +343,96 @@ struct SearchView: View {
     }
 
     // MARK: - Grouped favorites
+
+    #if os(macOS)
+        @ViewBuilder
+        private func askChatGPTBar(in searched: CatalogScope) -> some View {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 10) {
+                    Image(systemName: "sparkles")
+                        .foregroundStyle(Color.accentColor)
+                    if aiIsLoading {
+                        ProgressView().controlSize(.small)
+                        Text("Asking ChatGPT…")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else if let headline = aiHeadline, aiQueryUsed == trimmedQuery {
+                        Text(headline)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        Text("Describe a plot, mood, or memory in any language")
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                    }
+                    Spacer()
+                    Button {
+                        runAskChatGPT(in: searched)
+                    } label: {
+                        Label("Ask ChatGPT", systemImage: "sparkles")
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.small)
+                    .disabled(aiIsLoading || trimmedQuery.count < 3)
+                }
+                if let aiError {
+                    Text(aiError)
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+
+        private func runAskChatGPT(in searched: CatalogScope) {
+            let prompt = trimmedQuery
+            guard prompt.count >= 3 else { return }
+            aiTask?.cancel()
+            aiIsLoading = true
+            aiError = nil
+            aiTask = Task {
+                do {
+                    let response = try await AskChatGPTSearch.search(
+                        description: prompt,
+                        scope: searched,
+                        excludedCategoryIDs: restriction.excludedCategoryIDs,
+                        container: modelContext.container
+                    )
+                    guard !Task.isCancelled else { return }
+                    let hits = SearchHits(movies: response.movieIDs, series: response.seriesIDs)
+                    let mapped = hydrateAIHits(hits, wantMovies: true, wantSeries: true)
+                    groupStates = groupDuplicateTitles ? TitleGroupStates(results: mapped, in: modelContext) : .empty
+                    results = mapped
+                    aiQueryUsed = prompt
+                    aiHeadline = response.collectionName
+                    aiIsLoading = false
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    aiError = error.localizedDescription
+                    aiIsLoading = false
+                }
+            }
+        }
+    #endif
+
+    private func hydrateAIHits(_ hits: SearchHits, wantMovies: Bool, wantSeries: Bool) -> [SearchResult] {
+        var combined: [SearchResult] = []
+        if wantMovies {
+            for id in hits.movies {
+                if let movie = modelContext.model(for: id) as? Movie {
+                    combined.append(.movie(movie))
+                }
+            }
+        }
+        if wantSeries {
+            for id in hits.series {
+                if let series = modelContext.model(for: id) as? Series {
+                    combined.append(.series(series))
+                }
+            }
+        }
+        return combined
+    }
 
     private func showsFavorite(_ movie: Movie) -> Bool {
         groupDuplicateTitles ? groupStates.state(of: movie).isFavorite : movie.isFavorite

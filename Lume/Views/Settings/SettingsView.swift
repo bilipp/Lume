@@ -221,6 +221,21 @@ struct SettingsView: View {
                             ForEach(entry.categories) { category in
                                 row(for: category)
                             }
+                            #if os(macOS)
+                                if entry.group == .sync {
+                                    NavigationLink {
+                                        ChatGPTSettingsView()
+                                    } label: {
+                                        HStack {
+                                            Label("ChatGPT", systemImage: "sparkles")
+                                            Spacer()
+                                            Text(ChatGPTAuth.shared.isSignedIn ? "Connected" : "Not Connected")
+                                                .font(.subheadline)
+                                                .foregroundStyle(.secondary)
+                                        }
+                                    }
+                                }
+                            #endif
                         } header: {
                             if let title = entry.group.title {
                                 Text(title)
