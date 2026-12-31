@@ -17,6 +17,8 @@
         private var autoPlayNext = PlayerSettings.Playback.autoPlayNextDefault
         @AppStorage(PlayerSettings.Playback.showSkipIntroButtonKey)
         private var showSkipIntroButton = PlayerSettings.Playback.showSkipIntroButtonDefault
+        @AppStorage(SkipSegmentSettings.autoSkipIntrosKey)
+        private var autoSkipIntros = SkipSegmentSettings.autoSkipIntrosDefault
         @AppStorage(PlayerSettings.Playback.chooseSourceBeforePlayingKey)
         private var chooseSourceBeforePlaying = PlayerSettings.Playback.chooseSourceBeforePlayingDefault
         @AppStorage(PlayerSettings.Playback.rotateToLandscapeKey)
@@ -139,6 +141,7 @@
                     }
                     premiumToggle("Autoplay Next Episode", isOn: $autoPlayNext)
                     premiumToggle("Show Skip Intro Button", isOn: $showSkipIntroButton)
+                    Toggle("Auto-Skip Intros & Recaps", isOn: $autoSkipIntros)
                     Picker("Skip Interval", selection: skipIntervalSelection) {
                         ForEach(PlayerSkipInterval.options, id: \.self) { seconds in
                             Text(verbatim: PlayerSkipInterval(seconds: seconds).displayName).tag(seconds)
