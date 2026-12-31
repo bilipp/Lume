@@ -15,8 +15,12 @@ struct MovieCardView: View {
     /// What the title's other copies hold, looked up once per page by the
     /// surface. Absent shows this row's state alone.
     @Environment(\.titleGroupStates) private var groupStates
+    #if os(macOS)
+        @State private var isHovering = false
+    #endif
 
     var body: some View {
+        let badges = PosterBadgeMetadata.forMovie(movie)
         VStack(alignment: .leading, spacing: PosterCardMetrics.titleSpacing) {
             // Poster
             CachedAsyncImage(url: URL(string: movie.streamIcon ?? ""), maxPixelSize: PosterCardMetrics.posterHeight) { phase in
@@ -44,6 +48,11 @@ struct MovieCardView: View {
                 }
             }
             .posterArtworkFrame(fillsWidth: fillsWidth)
+            #if os(macOS)
+                .posterBadges(badges, isHovered: isHovering)
+            #else
+                .posterBadges(badges)
+            #endif
             .watchedBadge(movie.isWatched || movie.titleGroupKey.flatMap { groupStates.movies[$0] }?.isWatched == true)
             .clipShape(RoundedRectangle(cornerRadius: PosterCardMetrics.cornerRadius))
             // A shadow applied after clipShape forces an offscreen render pass per
@@ -51,6 +60,9 @@ struct MovieCardView: View {
             // a 2pt shadow is invisible on the 10-foot UI, so we skip it there.
             #if !os(tvOS)
                 .shadow(radius: 2)
+            #endif
+            #if os(macOS)
+                .onHover { isHovering = $0 }
             #endif
 
             // Title
