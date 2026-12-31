@@ -206,7 +206,10 @@ extension View {
                     }
                 }
                 .onDisappear {
-                    if let source { sink?.unregister(source) }
+                    if let source {
+                        sink?.unregister(source)
+                        SmartZoomBarDetector.shared.setSource(nil)
+                    }
                     source = nil
                 }
         }
@@ -216,6 +219,7 @@ extension View {
             let current = source ?? engine.makeHueFrameSource()
             source = current
             sink.register(current)
+            SmartZoomBarDetector.shared.setSource(current)
         }
     }
 #endif

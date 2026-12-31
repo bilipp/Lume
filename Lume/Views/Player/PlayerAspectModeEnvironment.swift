@@ -14,7 +14,12 @@ struct PlayerAspectModeHost: ViewModifier {
     @Environment(\.playerIsCompactFrame) private var isCompactFrame
 
     func body(content: Content) -> some View {
-        content.environment(\.playerAspectMode, binding)
+        let activeSmartZoom = !isCompactFrame && sessionMode == .smartZoom
+        content
+            .environment(\.playerAspectMode, binding)
+            .onAppear { SmartZoomBarDetector.shared.setActive(activeSmartZoom) }
+            .onChange(of: activeSmartZoom) { _, active in SmartZoomBarDetector.shared.setActive(active) }
+            .onDisappear { SmartZoomBarDetector.shared.setActive(false) }
     }
 
     private var binding: Binding<PlayerAspectMode> {
