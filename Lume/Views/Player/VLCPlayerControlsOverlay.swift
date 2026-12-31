@@ -279,6 +279,7 @@ import VLCKit
                 if hasRate {
                     playbackRateMenu
                 }
+                PlayerSubtitleToolsButton(onResetHideTimer: onResetHideTimer)
                 PlayerAspectMenu(onResetHideTimer: onResetHideTimer)
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton

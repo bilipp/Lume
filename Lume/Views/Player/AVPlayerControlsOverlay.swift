@@ -271,6 +271,7 @@ import SwiftUI
                 if !media.isLive {
                     playbackRateMenu
                 }
+                PlayerSubtitleToolsButton(onResetHideTimer: onResetHideTimer)
                 PlayerAspectMenu(onResetHideTimer: onResetHideTimer)
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton
