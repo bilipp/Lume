@@ -280,6 +280,7 @@
 				C6AA10052FDD00010000AA05 /* Embed Frameworks */,
 				C6AA310C2FDD00020000AB0C /* Embed Foundation Extensions */,
 				C6FEED020000000000000002 /* Inject .env secrets */,
+				C6CA4E000000000000000001 /* Add CarPlay scene */,
 			);
 			buildRules = (
 			);
@@ -563,6 +564,26 @@
 			shellPath = /bin/sh;
 			shellScript = "\"${SRCROOT}/Scripts/fix-ksplayer-frameworks.sh\"\n";
 		};
+		C6CA4E000000000000000001 /* Add CarPlay scene */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(TARGET_BUILD_DIR)/$(INFOPLIST_PATH)",
+			);
+			name = "Add CarPlay scene";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${SRCROOT}/Scripts/add-carplay-scene.sh\"\n";
+		};
 		C6FEED020000000000000002 /* Inject .env secrets */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
@@ -674,7 +695,7 @@
 				"CODE_SIGN_ENTITLEMENTS[sdk=appletvos*]" = "Lume/Lume-tvOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=appletvsimulator*]" = "Lume/Lume-tvOS.entitlements";
 				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = "Lume/Lume-iOS.entitlements";
-				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "Lume/Lume-iOS.entitlements";
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphonesimulator*]" = "Lume/Lume-iOS-CarPlay.entitlements";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 45;
 				DEVELOPMENT_TEAM = CHG45F8MCL;

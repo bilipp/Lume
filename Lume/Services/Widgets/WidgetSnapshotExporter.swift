@@ -76,35 +76,23 @@ enum WidgetSnapshotExporter {
         now: Date = Date()
     ) -> WidgetSnapshot {
         let context = ModelContext(container)
-        let playlists = (try? context.fetch(FetchDescriptor<Playlist>())) ?? []
-        let catalogScope = playlists.scope(for: storedPlaylistID, isPremium: isPremium)
-        guard !catalogScope.isEmpty else {
+        guard let visibility = LibraryQueries.visibility(
+            in: context,
+            storedPlaylistID: storedPlaylistID,
+            isChildProfile: isChildProfile,
+            isPremium: isPremium
+        ) else {
             var empty = WidgetSnapshot.empty
             empty.generatedAt = now
             return empty
         }
 
-        let scope = CatalogScope.Matcher(catalogScope)
-        let restriction = ContentRestriction(
-            isActive: isChildProfile,
-            restrictedCategoryIDs: isChildProfile ? categoryIDs(in: context, matching: #Predicate { $0.isRestricted }) : [],
-            hiddenCategoryIDs: categoryIDs(in: context, matching: #Predicate { $0.isHidden })
-        )
-
         return WidgetSnapshot(
             generatedAt: now,
-            continueWatching: continueWatching(in: context, scope: scope, restriction: restriction, groupsTitles: groupsTitles),
-            favorites: favorites(in: context, scope: scope, restriction: restriction, groupsTitles: groupsTitles),
-            onNow: onNow(in: context, container: container, scope: scope, restriction: restriction, now: now)
+            continueWatching: continueWatching(in: context, visibility: visibility, groupsTitles: groupsTitles),
+            favorites: favorites(in: context, visibility: visibility, groupsTitles: groupsTitles),
+            onNow: onNow(in: context, container: container, visibility: visibility, now: now)
         )
-    }
-
-    private nonisolated static func categoryIDs(
-        in context: ModelContext,
-        matching predicate: Predicate<Category>
-    ) -> Set<String> {
-        let categories = (try? context.fetch(FetchDescriptor<Category>(predicate: predicate))) ?? []
-        return Set(categories.map(\.id))
     }
 
     // MARK: - Continue Watching
@@ -114,122 +102,58 @@ enum WidgetSnapshotExporter {
     /// in-progress episode when it has one (see `HomeMediaItem.progress`).
     private nonisolated static func continueWatching(
         in context: ModelContext,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction,
+        visibility: LibraryQueries.Visibility,
         groupsTitles: Bool
     ) -> [WidgetMediaItem] {
-        let entries = resumableMovies(in: context, scope: scope, restriction: restriction, groupsTitles: groupsTitles)
-            + recentlyWatchedSeries(in: context, scope: scope, restriction: restriction, groupsTitles: groupsTitles)
-        return entries
-            .sorted { $0.lastWatched > $1.lastWatched }
-            .prefix(continueWatchingLimit)
-            .map(\.item)
-    }
-
-    /// A grouped title resumes its most recently played copy, the row the
-    /// deep link opens directly.
-    private nonisolated static func resumableMovies(
-        in context: ModelContext,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction,
-        groupsTitles: Bool
-    ) -> [(lastWatched: Date, item: WidgetMediaItem)] {
-        var entries: [(lastWatched: Date, item: WidgetMediaItem)] = []
-
-        var movieDescriptor = FetchDescriptor<Movie>(
-            predicate: #Predicate { $0.lastWatchedDate != nil && !$0.isWatched && $0.watchProgress > 0 },
-            sortBy: [SortDescriptor(\.lastWatchedDate, order: .reverse)]
-        )
-        movieDescriptor.fetchLimit = TitleGrouping.fetchLimit(30, grouped: groupsTitles)
-        let movies = TitleGrouping.firstPerTitle(
-            ((try? context.fetch(movieDescriptor)) ?? [])
-                .filter { scope.contains($0.id, .movies) && !restriction.hides(categoryID: $0.categoryId) },
-            grouped: groupsTitles
-        )
-        for movie in movies {
-            guard let lastWatched = movie.lastWatchedDate,
-                  let deepLink = WidgetDeepLink.play(kind: .movie, id: movie.id) else { continue }
-            var progress: Double?
-            if let duration = movie.durationSecs, duration > 0 {
-                progress = min(movie.watchProgress / Double(duration), 1)
+        LibraryQueries.continueWatching(
+            in: context,
+            visibility: visibility,
+            groupsTitles: groupsTitles,
+            limit: continueWatchingLimit
+        ).compactMap { entry in
+            switch entry {
+            case let .movie(movie):
+                movieItem(for: movie)
+            case let .episode(episode, show):
+                resumeItem(for: episode, of: show) ?? seriesItem(for: show)
+            case let .series(show):
+                seriesItem(for: show)
             }
-            entries.append((lastWatched, WidgetMediaItem(
-                id: "movie-\(movie.id)",
-                kind: .movie,
-                title: movie.name,
-                subtitle: movie.releaseDate,
-                imageURL: URL(string: movie.streamIcon ?? ""),
-                backdropURL: TMDBClient.backdropURL(movie.backdropPath),
-                progress: progress,
-                deepLink: deepLink,
-                detailLink: WidgetDeepLink.openMovie(id: movie.id)
-            )))
-        }
-        return entries
-    }
-
-    /// Series by their own `lastWatchedDate`, as the Home rail lists them — so a
-    /// show whose last episode was finished still appears, and one removed from
-    /// Recently Watched (which clears that stamp) drops out even though its
-    /// episodes keep their progress.
-    private nonisolated static func recentlyWatchedSeries(
-        in context: ModelContext,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction,
-        groupsTitles: Bool
-    ) -> [(lastWatched: Date, item: WidgetMediaItem)] {
-        var descriptor = FetchDescriptor<Series>(
-            predicate: #Predicate { $0.lastWatchedDate != nil },
-            sortBy: [SortDescriptor(\.lastWatchedDate, order: .reverse)]
-        )
-        descriptor.fetchLimit = TitleGrouping.fetchLimit(30, grouped: groupsTitles)
-        let shows = TitleGrouping.firstPerTitle(
-            ((try? context.fetch(descriptor)) ?? [])
-                .filter { scope.contains($0.id, .series) && !restriction.hides(categoryID: $0.categoryId) },
-            grouped: groupsTitles
-        )
-        guard !shows.isEmpty else { return [] }
-
-        let inProgress = inProgressEpisodes(in: context)
-        return shows.compactMap { show in
-            guard let lastWatched = show.lastWatchedDate else { return nil }
-            if let episode = inProgress[show.id], let item = resumeItem(for: episode, of: show) {
-                return (lastWatched, item)
-            }
-            guard let link = WidgetDeepLink.openSeries(id: show.id) else { return nil }
-            return (lastWatched, WidgetMediaItem(
-                id: "series-\(show.id)",
-                kind: .series,
-                title: show.name,
-                subtitle: nil,
-                imageURL: URL(string: show.cover ?? ""),
-                backdropURL: TMDBClient.backdropURL(show.backdropPath),
-                progress: nil,
-                deepLink: link,
-                detailLink: link
-            ))
         }
     }
 
-    /// The most recently watched in-progress episode of each show, keyed by
-    /// series id and found the way `SeriesResumeLoader` finds it: one fetch over
-    /// the indexed watch-state columns rather than faulting every recently
-    /// watched show's `episodes`.
-    private nonisolated static func inProgressEpisodes(in context: ModelContext) -> [String: Episode] {
-        var descriptor = FetchDescriptor<Episode>(
-            predicate: #Predicate { $0.watchProgress > 0 && $0.isWatched == false }
-        )
-        descriptor.relationshipKeyPathsForPrefetching = [\.series]
-        let episodes = (try? context.fetch(descriptor)) ?? []
-
-        var newest: [String: Episode] = [:]
-        for episode in episodes {
-            guard let seriesID = episode.series?.id else { continue }
-            let watched = episode.lastWatchedDate ?? .distantPast
-            if let seen = newest[seriesID], (seen.lastWatchedDate ?? .distantPast) >= watched { continue }
-            newest[seriesID] = episode
+    private nonisolated static func movieItem(for movie: Movie) -> WidgetMediaItem? {
+        guard let deepLink = WidgetDeepLink.play(kind: .movie, id: movie.id) else { return nil }
+        var progress: Double?
+        if let duration = movie.durationSecs, duration > 0 {
+            progress = min(movie.watchProgress / Double(duration), 1)
         }
-        return newest
+        return WidgetMediaItem(
+            id: "movie-\(movie.id)",
+            kind: .movie,
+            title: movie.name,
+            subtitle: movie.releaseDate,
+            imageURL: URL(string: movie.streamIcon ?? ""),
+            backdropURL: TMDBClient.backdropURL(movie.backdropPath),
+            progress: progress,
+            deepLink: deepLink,
+            detailLink: WidgetDeepLink.openMovie(id: movie.id)
+        )
+    }
+
+    private nonisolated static func seriesItem(for show: Series) -> WidgetMediaItem? {
+        guard let link = WidgetDeepLink.openSeries(id: show.id) else { return nil }
+        return WidgetMediaItem(
+            id: "series-\(show.id)",
+            kind: .series,
+            title: show.name,
+            subtitle: nil,
+            imageURL: URL(string: show.cover ?? ""),
+            backdropURL: TMDBClient.backdropURL(show.backdropPath),
+            progress: nil,
+            deepLink: link,
+            detailLink: link
+        )
     }
 
     private nonisolated static func resumeItem(for episode: Episode, of show: Series) -> WidgetMediaItem? {
@@ -255,14 +179,13 @@ enum WidgetSnapshotExporter {
 
     private nonisolated static func liveFavorites(
         in context: ModelContext,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction
+        visibility: LibraryQueries.Visibility
     ) -> [(order: Int, item: WidgetMediaItem)] {
         var result: [(order: Int, item: WidgetMediaItem)] = []
         let streams = (try? context.fetch(
             FetchDescriptor<LiveStream>(predicate: #Predicate { $0.isFavorite && $0.isHidden == false })
         )) ?? []
-        for stream in streams where scope.contains(stream.id, .liveTV) && !restriction.hides(categoryID: stream.categoryId) {
+        for stream in streams where visibility.allows(stream.id, .liveTV, categoryID: stream.categoryId) {
             guard let deepLink = WidgetDeepLink.play(kind: .live, id: stream.id) else { continue }
             result.append((stream.favoriteOrder ?? Int.max, WidgetMediaItem(
                 id: "live-\(stream.id)",
@@ -281,19 +204,18 @@ enum WidgetSnapshotExporter {
     /// `favoriteOrder` (nil orders last, then alphabetical — same as Home).
     private nonisolated static func favorites(
         in context: ModelContext,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction,
+        visibility: LibraryQueries.Visibility,
         groupsTitles: Bool
     ) -> [WidgetMediaItem] {
         var entries: [(order: Int, item: WidgetMediaItem)] = []
         let ranking = TitleGrouping.Ranking(
-            matcher: scope,
+            matcher: visibility.scope,
             preferredLanguages: groupsTitles ? PlayerLanguageOptions.load().preferredAudioLanguages : []
         )
 
         let movies = TitleGrouping.dedupe(
             ((try? context.fetch(FetchDescriptor<Movie>(predicate: #Predicate { $0.isFavorite }))) ?? [])
-                .filter { scope.contains($0.id, .movies) && !restriction.hides(categoryID: $0.categoryId) },
+                .filter { visibility.allows($0.id, .movies, categoryID: $0.categoryId) },
             ranking: ranking,
             grouped: groupsTitles
         )
@@ -314,7 +236,7 @@ enum WidgetSnapshotExporter {
 
         let series = TitleGrouping.dedupe(
             ((try? context.fetch(FetchDescriptor<Series>(predicate: #Predicate { $0.isFavorite }))) ?? [])
-                .filter { scope.contains($0.id, .series) && !restriction.hides(categoryID: $0.categoryId) },
+                .filter { visibility.allows($0.id, .series, categoryID: $0.categoryId) },
             ranking: ranking,
             grouped: groupsTitles
         )
@@ -333,7 +255,7 @@ enum WidgetSnapshotExporter {
             )))
         }
 
-        entries += liveFavorites(in: context, scope: scope, restriction: restriction)
+        entries += liveFavorites(in: context, visibility: visibility)
 
         return entries
             .sorted { ($0.order, $0.item.title) < ($1.order, $1.item.title) }
@@ -349,20 +271,11 @@ enum WidgetSnapshotExporter {
     private nonisolated static func onNow(
         in context: ModelContext,
         container: ModelContainer,
-        scope: CatalogScope.Matcher,
-        restriction: ContentRestriction,
+        visibility: LibraryQueries.Visibility,
         now: Date
     ) -> [WidgetChannelNow] {
-        let descriptor = FetchDescriptor<LiveStream>(
-            predicate: #Predicate { $0.isFavorite && $0.isHidden == false },
-            sortBy: [SortDescriptor(\.favoriteOrder), SortDescriptor(\.name)]
-        )
-        let streams = ((try? context.fetch(descriptor)) ?? [])
-            .filter { scope.contains($0.id, .liveTV) && !restriction.hides(categoryID: $0.categoryId) }
-            .prefix(onNowLimit)
-
-        let channelIds = streams.compactMap(\.epgChannelId)
-        let guide = ChannelEPGLoader.load(container: container, channelIds: channelIds, now: now)
+        let streams = LibraryQueries.favoriteChannels(in: context, visibility: visibility, limit: onNowLimit)
+        let guide = LibraryQueries.programmes(container: container, channels: streams, now: now)
 
         return streams.compactMap { stream in
             guard let deepLink = WidgetDeepLink.play(kind: .live, id: stream.id) else { return nil }

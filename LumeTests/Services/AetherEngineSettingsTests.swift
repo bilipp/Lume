@@ -302,9 +302,9 @@ struct AetherEngineSettingsTests {
         }
     }
 
-    @Test func `no window for embedded, VOD, Off or the native HLS bypass`() {
+    @Test func `no window for embedded, headless, VOD, Off or the native HLS bypass`() {
         withIsolatedDefaults { defaults in
-            // A stored window, so the first three cases are refused by the plan
+            // A stored window, so the first four cases are refused by the plan
             // and not by the Off default.
             defaults.set(30, forKey: PlayerSettings.Timeshift.windowMinutesKey)
             var live = Self.fullScreen
@@ -316,6 +316,12 @@ struct AetherEngineSettingsTests {
             #expect(secondary.sharedOutputRole == .secondary)
             #expect(secondary.dvrWindowSeconds == nil)
             #expect(secondary.liveDVRByteBudget == nil)
+
+            var headless = live
+            headless.isHeadless = true
+            let car = AetherLoadPlan.make(options: .load(from: defaults), context: headless)
+            #expect(car.dvrWindowSeconds == nil)
+            #expect(car.liveDVRByteBudget == nil)
 
             let vod = AetherLoadPlan.make(options: .load(from: defaults), context: Self.fullScreen)
             #expect(vod.dvrWindowSeconds == nil)

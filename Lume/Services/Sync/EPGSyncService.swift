@@ -98,7 +98,7 @@ final class EPGSyncService {
     @ObservationIgnored private let playerPoll: Duration
 
     init(
-        isPlayerOpen: @escaping @MainActor () -> Bool = { ScreenOccupancy.shared.playerCoversBrowseRoot },
+        isPlayerOpen: @escaping @MainActor () -> Bool = { ScreenOccupancy.shared.playerHoldsProviderConnection },
         playerPoll: Duration = .seconds(5)
     ) {
         self.isPlayerOpen = isPlayerOpen
@@ -222,9 +222,10 @@ final class EPGSyncService {
     /// Whether the refresh has to wait for the player to close. A background
     /// one does: its download takes one of the provider's connections from the
     /// stream, and writing the guide keeps a core busy and re-runs every
-    /// `@Query` on screen. That holds while the player covers the app. A Mac
-    /// player in its own window leaves the guide in view beside it, and the
-    /// tvOS guide's preview pauses for the refresh (`GuidePreviewPolicy`).
+    /// `@Query` on screen. That holds while the player covers the app, and
+    /// while the CarPlay player plays (for the connection). A Mac player in
+    /// its own window leaves the guide in view beside it, and the tvOS
+    /// guide's preview pauses for the refresh (`GuidePreviewPolicy`).
     ///
     /// Two don't wait: the first refresh ever, because there is no guide until
     /// it is done, and one the last session held back and never finished, so

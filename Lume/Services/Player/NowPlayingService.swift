@@ -56,6 +56,8 @@ final class NowPlayingService {
     private var transportOwner: ObjectIdentifier?
 
     private var clock: PlaybackClock?
+    /// The player that published the current session.
+    private var sessionOwner = PlaybackOwnership.Owner.none
     private var artwork: MPMediaItemArtwork?
     private var channelName: String?
     private var channelEPG: ChannelEPG?
@@ -89,9 +91,15 @@ final class NowPlayingService {
     /// host cancels and restarts it on every stream swap (channel surf, next
     /// episode). Registers remote commands, publishes metadata + artwork,
     /// and keeps live-TV EPG now/next fresh across programme boundaries.
-    func runSession(media: PlayableMedia, clock: PlaybackClock, container: ModelContainer) async {
+    func runSession(
+        media: PlayableMedia,
+        clock: PlaybackClock,
+        container: ModelContainer,
+        owner: PlaybackOwnership.Owner = .phone
+    ) async {
         currentMedia = media
         self.clock = clock
+        sessionOwner = owner
         channelName = nil
         channelEPG = nil
         artwork = nil
@@ -108,10 +116,30 @@ final class NowPlayingService {
         }
     }
 
+    /// `endSession` for the player whose session runs on `clock`. The phone
+    /// player and the CarPlay player hand the stream to each other, and the
+    /// one leaving must not clear the one taking over.
+    func endSession(for clock: PlaybackClock) {
+        endSession(if: .session(ObjectIdentifier(clock)))
+    }
+
+    /// `endSession` for whatever session `owner` published, for a teardown
+    /// that doesn't know its clock.
+    func endSession(ownedBy owner: PlaybackOwnership.Owner) {
+        endSession(if: .anySession(publishedBy: owner))
+    }
+
+    private func endSession(if end: PlaybackOwnership.NowPlayingEnd) {
+        guard PlaybackOwnership.endsNowPlaying(
+            end, publishedBy: sessionOwner, clock: clock.map(ObjectIdentifier.init)
+        ) else { return }
+        endSession()
+    }
+
     /// Tear the whole session down: player dismissed. Also snapshots the final
     /// position so `lume://resume` can reopen where playback left off even
     /// after the session is gone.
-    func endSession() {
+    private func endSession() {
         if let media = currentMedia {
             let position = clock?.current ?? 0
             PlaybackResumeStore.save(
@@ -120,6 +148,7 @@ final class NowPlayingService {
         }
         currentMedia = nil
         clock = nil
+        sessionOwner = .none
         artwork = nil
         channelEPG = nil
         channelName = nil

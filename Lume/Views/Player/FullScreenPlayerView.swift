@@ -275,6 +275,7 @@ struct FullScreenPlayerView: View {
         .macPlayerWindow(activeMedia: activeMedia, launchMedia: media) { switchMedia(to: $0) }
         .playerRecording(for: activeMedia)
         .modifier(PlayerCastHandoff(host: self))
+        .modifier(PlayerCarPlayHandoff(host: self))
         .playerHueSync(isCasting: castSession.isCasting)
         .modifier(PlayerSourceSwitcherHost(session: sourceSession, media: activeMedia, onPick: switchSource))
         .modifier(PlayerQualityVariantsHost(media: activeMedia, onSelect: switchQuality))
@@ -355,7 +356,7 @@ struct FullScreenPlayerView: View {
             // is flushed to SwiftData at safe boundaries (see `persistProgressDetached`).
             progressWriter = WatchProgressWriter(container: modelContext.container)
             while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(Self.progressSampleInterval))
+                try? await Task.sleep(for: .seconds(PlaybackProgressPolicy.sampleInterval))
                 guard !Task.isCancelled else { break }
                 bufferProgress()
             }
@@ -396,7 +397,7 @@ struct FullScreenPlayerView: View {
         .onDisappear {
             // Capture the clock synchronously, then flush off the main thread.
             persistProgressDetached(force: true)
-            NowPlayingService.shared.endSession()
+            NowPlayingService.shared.endSession(for: clock)
             releaseAudioSession()
             ContentIndexingService.shared.resume(for: indexingHoldOwner)
             adoption?.handle.release()
@@ -534,22 +535,15 @@ struct FullScreenPlayerView: View {
         PlayerWillDismissAction { isDismissing = true }
     }
 
-    /// Seconds between progress samples. These only write `UserDefaults` now, so
-    /// the cadence trades crash-recovery granularity against nothing meaningful.
-    private static let progressSampleInterval: TimeInterval = 30
-
     /// Stash the current progress in `WatchProgressBuffer`. The only main-actor
     /// work is reading two `Double`s off the clock; the JSON + `UserDefaults`
     /// write is dispatched onto the buffer's background queue, so it can't stall
     /// KSPlayer's main-run-loop frame presentation. No SwiftData, no store merge,
     /// no `@Query` invalidation. Live streams carry no progress.
     private func bufferProgress() {
-        guard !activeMedia.isLive else { return }
-        WatchProgressBuffer.record(
-            ref: activeMedia.contentRef,
-            progress: clock.current,
-            duration: clock.duration
-        )
+        guard let write = PlaybackProgressPolicy.sample(activeMedia, position: clock.current, duration: clock.duration)
+        else { return }
+        WatchProgressBuffer.record(ref: write.ref, progress: write.progress, duration: write.duration)
     }
 
     /// Commit the current progress to SwiftData off the main thread. Called only
@@ -565,18 +559,19 @@ struct FullScreenPlayerView: View {
     /// assertion, so a suspension right after a flush doesn't strand it.
     func persistProgressDetached(force: Bool, holdingLive: Bool = false, leavingForeground: Bool = false) {
         if persistRecordingProgress() { return }
-        if activeMedia.isLive, !force { return }
-        let ref = activeMedia.historyRef
-        // An explicit "next episode" already settled this stream at its full
-        // duration. Recording the position it was skipped from would walk that
-        // back to unwatched, so the completion stands and this flush stands down.
-        if ref == completedRef { return }
-        let now = clock.current
-        let total = clock.duration
+        guard let write = PlaybackProgressPolicy.flush(
+            activeMedia, position: clock.current, duration: clock.duration,
+            force: force, holdingLive: holdingLive, completedRef: completedRef
+        ) else { return }
         if leavingForeground {
-            WatchProgressBuffer.record(ref: ref, progress: now, duration: total, waitUntilWritten: true)
+            WatchProgressBuffer.record(
+                ref: write.ref, progress: write.progress, duration: write.duration, waitUntilWritten: true
+            )
         }
-        enqueueProgressWrite(ref: ref, progress: now, duration: total, force: force, holdLive: holdingLive)
+        enqueueProgressWrite(
+            ref: write.ref, progress: write.progress, duration: write.duration,
+            force: write.force, holdLive: write.holdLive
+        )
     }
 }
 

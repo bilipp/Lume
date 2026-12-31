@@ -30,7 +30,7 @@ extension FullScreenPlayerView {
     ) async -> PlayerItemNavigation.Neighbours {
         await PlayerItemNavigation.resolveNeighbours(
             for: media,
-            sort: ContentSortOption(rawValue: sortRaw) ?? .playlist,
+            sort: PlayerItemNavigation.liveSort(raw: sortRaw),
             restriction: restriction,
             container: container
         )
@@ -128,17 +128,11 @@ extension FullScreenPlayerView {
         let ref = activeMedia.contentRef
         let total = clock.duration
         completedRef = ref
-        let previous = pendingProgressWrite
-        pendingProgressWrite = Task { @MainActor in
-            // Ordered, not raced: whatever was already in flight for this
-            // stream settles first, so the completion is the last word.
-            await previous?.value
-            let completion = await writer.markWatched(ref: ref, duration: total)
-            WatchProgressBuffer.remove(ref: ref)
-            if let completion {
-                syncWatchedServices(ref: completion.ref)
-                AppStoreReviewPrompt.shared.noteCompletedTitle()
-            }
+        pendingProgressWrite = WatchProgressWriter.enqueueMarkWatched(
+            ref: ref, duration: total, on: writer, after: pendingProgressWrite
+        ) { completed in
+            syncWatchedServices(ref: completed)
+            AppStoreReviewPrompt.shared.noteCompletedTitle()
         }
     }
 
