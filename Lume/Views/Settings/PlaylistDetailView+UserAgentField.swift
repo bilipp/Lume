@@ -35,3 +35,51 @@ import SwiftUI
         }
     }
 #endif
+
+extension PlaylistDetailView {
+    var userAgentFooter: LocalizedStringKey {
+        #if os(iOS)
+            """
+            The name your provider sees when Lume connects. Leave empty to use the default. \
+            Chromecast and external players use their own User-Agent.
+            """
+        #else
+            """
+            The name your provider sees when Lume connects. Leave empty to use the default. \
+            External players use their own User-Agent.
+            """
+        #endif
+    }
+
+    #if !os(tvOS)
+        var userAgentSection: some View {
+            Section {
+                if isEditing {
+                    UserAgentField(text: $editUserAgent)
+                    if !editUserAgent.isEmpty {
+                        Button("Reset") { editUserAgent = "" }
+                    }
+                } else {
+                    LabeledContent("User-Agent") {
+                        if let userAgent = playlist.userAgent {
+                            Text(verbatim: userAgent)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                                .foregroundStyle(.secondary)
+                        } else {
+                            Text("Default")
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                }
+            } header: {
+                // Read mode's row already carries the label.
+                if isEditing {
+                    Text("User-Agent")
+                }
+            } footer: {
+                Text(userAgentFooter)
+            }
+        }
+    #endif
+}

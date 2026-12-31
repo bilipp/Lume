@@ -46,6 +46,11 @@ struct PlaylistDetailView: View {
     @State var editPassword = ""
     @State var editEPGURL = ""
     @State var editMacAddress = ""
+    @State var editStalkerIdentity = StalkerIdentity()
+    @State var originalStalkerIdentity = StalkerIdentity()
+    @State var showIdentityConfirmation = false
+    @State var identityError: String?
+    @State var identityLoaded = true
     @State var editUserAgent = ""
     @State var showDeleteConfirmation = false
     @State var showSync = false
@@ -128,8 +133,26 @@ struct PlaylistDetailView: View {
             Form {
                 if isEditing {
                     editingSection
+                    if isStalker {
+                        StalkerIdentitySection(identity: $editStalkerIdentity)
+                        Section {
+                            StalkerProfileImportButton { profile in
+                                editName = profile.displayName
+                                editServerURL = profile.portalURL
+                                editMacAddress = profile.mac
+                                editUsername = ""
+                                editPassword = ""
+                                editStalkerIdentity = profile.identity
+                            }
+                        }
+                    }
                 } else {
                     readOnlySection
+                    if isStalker, playlist.stalkerIdentityRequired {
+                        Section("Advanced Stalker identity") {
+                            Text("Advanced values are device-local. Enter or import the Stalker identity separately on each device before connecting.")
+                        }
+                    }
                 }
 
                 if let status = playlist.userStatus {
@@ -192,6 +215,19 @@ struct PlaylistDetailView: View {
                     Button("Delete", role: .destructive) { deletePlaylist() }
                 } message: {
                     Text("All synced content for this playlist will also be removed.")
+                }
+                .alert("Change registered identity?", isPresented: $showIdentityConfirmation) {
+                    Button("Cancel", role: .cancel) {}
+                    Button("Save changes", role: .destructive) { persistChanges() }
+                } message: {
+                    Text("Changing a registered identity or account may prevent access. Only save values already authorized by your provider. The previous session will be discarded.")
+                }
+                .alert("Identity could not be saved", isPresented: Binding(
+                    get: { identityError != nil }, set: { if !$0 { identityError = nil } }
+                )) {
+                    Button("OK", role: .cancel) {}
+                } message: {
+                    Text(identityError ?? "")
                 }
                 .sheet(isPresented: $showSync) {
                     SyncActivityView(playlist: playlist)
@@ -323,38 +359,6 @@ struct PlaylistDetailView: View {
             }
         }
 
-        // MARK: - User-Agent Section
-
-        private var userAgentSection: some View {
-            Section {
-                if isEditing {
-                    UserAgentField(text: $editUserAgent)
-                    if !editUserAgent.isEmpty {
-                        Button("Reset") { editUserAgent = "" }
-                    }
-                } else {
-                    LabeledContent("User-Agent") {
-                        if let userAgent = playlist.userAgent {
-                            Text(verbatim: userAgent)
-                                .lineLimit(1)
-                                .truncationMode(.middle)
-                                .foregroundStyle(.secondary)
-                        } else {
-                            Text("Default")
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                }
-            } header: {
-                // Read mode's row already carries the label.
-                if isEditing {
-                    Text("User-Agent")
-                }
-            } footer: {
-                Text(userAgentFooter)
-            }
-        }
-
         // MARK: - Sync Section
 
         private var syncSection: some View {
@@ -421,20 +425,6 @@ struct PlaylistDetailView: View {
             """
     }
 
-    var userAgentFooter: LocalizedStringKey {
-        #if os(iOS)
-            """
-            The name your provider sees when Lume connects. Leave empty to use the default. \
-            Chromecast and external players use their own User-Agent.
-            """
-        #else
-            """
-            The name your provider sees when Lume connects. Leave empty to use the default. \
-            External players use their own User-Agent.
-            """
-        #endif
-    }
-
     /// Field label for the primary URL, shared across the iOS/macOS and tvOS
     /// layouts — its wording depends on the playlist's source type.
     var serverURLFieldTitle: LocalizedStringKey {
@@ -451,30 +441,29 @@ struct PlaylistDetailView: View {
 // MARK: - Actions
 
 extension PlaylistDetailView {
-    func startEditing() {
-        editName = playlist.name
-        editServerURL = playlist.serverURL
-        editUsername = playlist.username
-        editPassword = playlist.password
-        editEPGURL = playlist.epgURL ?? ""
-        editMacAddress = playlist.macAddress ?? ""
-        editUserAgent = playlist.userAgent ?? ""
-        withAnimation { isEditing = true }
-    }
-
     func cancelEditing() {
         withAnimation { isEditing = false }
     }
 
-    func saveChanges() {
+    func persistChanges() {
+        let oldKey = isStalker ? StalkerClient.Configuration(playlist: playlist).sessionKey : nil
+        let oldReference = playlist.stalkerIdentityReference
+        let oldRequired = playlist.stalkerIdentityRequired
+        let newReference: String?
+        do {
+            newReference = isStalker ? try prepareStalkerIdentity() : nil
+        } catch {
+            identityError = error.localizedDescription
+            return
+        }
         playlist.name = editName.trimmingCharacters(in: .whitespacesAndNewlines)
         playlist.serverURL = UserEnteredURL.withDefaultScheme(editServerURL)
         if isM3U {
             let epgURL = UserEnteredURL.withDefaultScheme(editEPGURL)
             playlist.epgURL = epgURL.isEmpty ? nil : epgURL
         } else if isStalker {
-            playlist.macAddress = editMacAddress.trimmingCharacters(in: .whitespacesAndNewlines).uppercased()
-            playlist.username = editUsername.trimmingCharacters(in: .whitespacesAndNewlines)
+            playlist.macAddress = StalkerMAC.normalize(editMacAddress)
+            playlist.username = editUsername
             playlist.password = editPassword
         } else if isWebDAV {
             playlist.username = editUsername.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -504,11 +493,15 @@ extension PlaylistDetailView {
         playlist.lastUpdated = Date()
         // Keep the playlist's EPG source in step with its (possibly changed)
         // guide URL / credentials.
-        EPGSourceReconciler.reconcile(playlist, in: modelContext)
-        // Sync reads the playlist from its own context on the store, so an
-        // edit left to autosave would reach a "Sync Now" pressed right after
-        // Done with the old values (seen with the User-Agent).
-        try? modelContext.save()
+        EPGSourceReconciler.apply(playlist, in: modelContext)
+        do {
+            try modelContext.save()
+        } catch {
+            rollbackStalkerIdentitySave(newReference: newReference, oldReference: oldReference, oldRequired: oldRequired)
+            identityError = String(localized: "The playlist could not be saved. Try again before leaving Edit.")
+            return
+        }
+        finishStalkerIdentitySave(oldReference: oldReference, oldKey: oldKey)
         withAnimation { isEditing = false }
     }
 
