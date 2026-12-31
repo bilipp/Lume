@@ -37,6 +37,7 @@ nonisolated extension Logger {
     static let storage = LumeLogger(category: "Storage")
     static let metadata = LumeLogger(category: "Metadata")
     static let recording = LumeLogger(category: "Recording")
+    static let carPlay = LumeLogger(category: "CarPlay")
     /// App lifecycle and user-reported problems — the spine of a report.
     static let app = LumeLogger(category: "App")
     /// Shares its category with `Perf`'s signposts, so one filter shows both the

@@ -32,8 +32,21 @@ nonisolated enum StalkerStreamResolver {
         else {
             throw StalkerError.invalidURL
         }
-        Logger.player.log("Stalker create_link resolved a stream URL for \(media.title, privacy: .public)")
+        Logger.player.log("Stalker create_link resolved a stream URL")
         return media.replacingURL(url)
+    }
+
+    /// A fresh `create_link` URL for a Stalker stream reconnecting after the
+    /// portal refused the old one. `nil` when the portal can't resolve one, so
+    /// the reconnect retries the old URL.
+    static func freshURL(for media: PlayableMedia, container: ModelContainer) async -> URL? {
+        do {
+            return try await resolve(media, container: container).url
+        } catch {
+            let detail = (error as? StalkerError)?.logDescription ?? LogRedaction.describe(error)
+            Logger.player.error("Stalker re-resolution for a reconnect failed: \(detail, privacy: .public)")
+            return nil
+        }
     }
 
     /// A fresh stream URL for a deferred Stalker placeholder on `playlist`'s

@@ -69,6 +69,11 @@ struct LumeApp: App {
         ))
         let profiles = ProfileManager(catalogContainer: catalog, cloudContainer: coordinator.mirrorContainer, coordinator: coordinator)
         _profileManager = State(initialValue: profiles)
+        #if os(iOS)
+            if #available(iOS 27.0, *), !Self.isTestOrPreviewHost {
+                CarPlayEnvironment.shared.configure(container: catalog, profileManager: profiles)
+            }
+        #endif
         _parentalControls = State(initialValue: ParentalControls(profileManager: profiles))
     }
 

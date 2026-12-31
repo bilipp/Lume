@@ -218,7 +218,9 @@ struct MultiViewScreen: View {
                 // so an armed rating sheet would otherwise animate in over four
                 // running streams.
                 ScreenOccupancy.shared.notePlayerAppeared()
-                configureAudioSession()
+                // Ahead of the audio session: the CarPlay player releases its own as it stops.
+                PlaybackOwnershipCoordinator.shared.phonePlayerOpened(id: holdOwner) { close() }
+                PlayerAudioSession.activateForPlayback(key: holdOwner, appliesChannelPreference: false)
                 adoptQueuedChannels()
                 landInitialFocus()
                 scheduleChromeHide()
@@ -272,9 +274,10 @@ struct MultiViewScreen: View {
                 #if !os(tvOS)
                     chromeHideTask?.cancel()
                 #endif
-                releaseAudioSession()
+                PlayerAudioSession.release(key: holdOwner)
                 PlaybackSurfaceHold.set(false, owner: holdOwner)
                 ScreenOccupancy.shared.notePlayerDisappeared()
+                PlaybackOwnershipCoordinator.shared.phonePlayerClosed(id: holdOwner)
             }
         #if os(tvOS)
             // Only reached when the picker isn't presented — its own cover handles
@@ -501,24 +504,6 @@ struct MultiViewScreen: View {
             dismissWindow(id: "multiview")
         #else
             dismiss()
-        #endif
-    }
-
-    /// Plain `.playback` / `.moviePlayback`, without the full-screen player's
-    /// channel preference (`PlayerAudioChannelPreference`): only one tile is
-    /// audible, and an HDMI surround layout for a muted 2×2 grid would
-    /// negotiate a wider route than anything here can fill.
-    private func configureAudioSession() {
-        #if os(iOS) || os(tvOS)
-            let session = AVAudioSession.sharedInstance()
-            try? session.setCategory(.playback, mode: .moviePlayback, options: [])
-            try? session.setActive(true, options: [])
-        #endif
-    }
-
-    private func releaseAudioSession() {
-        #if os(iOS) || os(tvOS)
-            try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
         #endif
     }
 }

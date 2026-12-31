@@ -61,6 +61,8 @@
         /// secondary output role, no display criteria, no Picture in Picture.
         /// The host sets `isMuted` and `startupTimeout` itself.
         var isEmbedded = false
+        /// No view hosts it (CarPlay): no Picture in Picture, no rewind window.
+        var isHeadless = false
         /// The full-screen picture's aspect mode; embedded loads always fit.
         var aspectMode = PlayerAspectMode.fit {
             didSet { if aspectMode != oldValue { applyVideoGravity() } }
@@ -98,8 +100,8 @@
         }
 
         /// Published so the hosting surface re-renders and installs the
-        /// engine's view once the first `configure` builds the session; the
-        /// native route never reaches readiness without a layer in a window.
+        /// engine's view once the first `configure` builds the session. Playback
+        /// itself needs no host: the layer reaches its first frame outside any window.
         @Published private(set) var session: LumeAetherSession?
         var pictureInPicture: AetherPictureInPictureController?
         private(set) var currentMedia: PlayableMedia?
@@ -260,7 +262,7 @@
             if playbackRate != 1 {
                 session.setRate(playbackRate)
             }
-            guard !isEmbedded else { return }
+            guard !isEmbedded, !isHeadless else { return }
             if let pictureInPicture {
                 pictureInPicture.refresh()
             } else {

@@ -21,7 +21,8 @@
                 preferredSubtitleLanguages: trackCarry.subtitle == nil
                     ? SubtitleAutoSelect.preferredLanguages(for: languageOptions, isEmbedded: isEmbedded, isLive: media.isLive)
                     : [],
-                isEmbedded: isEmbedded
+                isEmbedded: isEmbedded,
+                isHeadless: isHeadless
             )
         }
     }

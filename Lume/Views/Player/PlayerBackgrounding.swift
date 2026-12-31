@@ -34,8 +34,9 @@ enum PlayerBackgrounding {
         static func pictureInPictureDidStop(closePlayer: () -> Void) {
             guard UIApplication.shared.applicationState == .background else { return }
             // The app can be suspended before the dismissal reaches the host's
-            // `onDisappear`, so take the lock-screen player down right away.
-            NowPlayingService.shared.endSession()
+            // `onDisappear`, so take the lock-screen player down right away,
+            // unless the car took the stream over and closed this PiP.
+            NowPlayingService.shared.endSession(ownedBy: .phone)
             closePlayer()
         }
     #endif

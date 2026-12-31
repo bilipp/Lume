@@ -233,4 +233,26 @@ extension WatchProgressWriter {
             }
         }
     }
+
+    /// Marks the item watched after `previous` has landed, so the completion
+    /// is the caller's last word on it, then drops its buffered copy.
+    @MainActor
+    static func enqueueMarkWatched(
+        ref: PlayableMedia.ContentRef,
+        duration: TimeInterval,
+        on writer: WatchProgressWriter,
+        after previous: Task<Void, Never>?,
+        onCompleted: @escaping @MainActor (PlayableMedia.ContentRef) -> Void
+    ) -> Task<Void, Never> {
+        Task { @MainActor in
+            await previous?.value
+            let completion = await BackgroundActivity.perform("Watch progress") {
+                await writer.markWatched(ref: ref, duration: duration)
+            }
+            WatchProgressBuffer.remove(ref: ref)
+            if let completion {
+                onCompleted(completion.ref)
+            }
+        }
+    }
 }

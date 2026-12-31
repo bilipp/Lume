@@ -30,12 +30,12 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
     /// Watched, or a category). `nil` where playback started outside a channel
     /// list — Home, Search, recall — in which case the player surfs the
     /// channel's own category. See `LiveChannelNavigator.adjacentMedia`.
-    let channelScope: LiveChannelScope?
+    private(set) var channelScope: LiveChannelScope?
     /// The Combined playlists `channelScope`'s Favorites and Recently Watched
     /// span. `nil` in isolated mode, and in every snapshot written before
     /// Combined existed: synthesized `Codable` decodes a missing optional as
     /// `nil`, which surfs the channel's own playlist as it always did.
-    let surfScope: LiveSurfScope?
+    private(set) var surfScope: LiveSurfScope?
     /// Per-request HTTP headers the engine must send to open `url` — today only
     /// WebDAV's `Authorization: Basic`. `nil` for every other source type: a
     /// blanket value would change the open path for every IPTV stream.
@@ -124,6 +124,14 @@ nonisolated struct PlayableMedia: Identifiable, Hashable, Codable {
         copy.url = newURL
         copy.httpHeaders = newHeaders
         copy.startTime = newStart
+        return copy
+    }
+
+    /// This channel as launched from `channelScope`, surfing `surfScope`.
+    nonisolated func replacingChannelScope(_ channelScope: LiveChannelScope?, surfScope: LiveSurfScope?) -> PlayableMedia {
+        var copy = self
+        copy.channelScope = channelScope
+        copy.surfScope = surfScope
         return copy
     }
 

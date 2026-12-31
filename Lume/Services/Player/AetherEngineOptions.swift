@@ -368,6 +368,8 @@ nonisolated struct AetherLoadContext {
     /// A Multiview tile or guide preview: secondary output, no display
     /// criteria.
     var isEmbedded: Bool
+    /// No view hosts the load (CarPlay): no rewind window.
+    var isHeadless = false
     /// Whether the user's Match Content toggle applies on this platform.
     var honorsMatchContentToggle: Bool = {
         #if os(tvOS)
@@ -473,7 +475,7 @@ nonisolated struct AetherLoadPlan: Equatable {
         let writesCriteria = !context.isEmbedded
             && (!context.honorsMatchContentToggle || options.matchContent)
         let nativeRemoteHLS = options.nativeRemoteHLS && context.isLive && context.isHLSSource
-        let dvrWindowSeconds = context.isLive && !context.isEmbedded && !nativeRemoteHLS
+        let dvrWindowSeconds = context.isLive && !context.isEmbedded && !context.isHeadless && !nativeRemoteHLS
             ? options.timeshiftWindowSeconds : nil
         return AetherLoadPlan(
             httpHeaders: PlayableMedia.headers(context.httpHeaders, addingUserAgent: context.userAgent) ?? [:],

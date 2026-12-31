@@ -82,6 +82,12 @@ final class ScreenOccupancy {
         #endif
     }
 
+    /// Whether a player holds a provider connection: one covering the app,
+    /// or the CarPlay player, which covers nothing.
+    var playerHoldsProviderConnection: Bool {
+        playerCoversBrowseRoot || headlessPlayerIsActive
+    }
+
     /// `isScreenBusy` without the browse root's own presentations, for one the
     /// root raises itself and so already counts in `browseRootIsCovered`, and
     /// without the players that don't cover it.
@@ -107,6 +113,14 @@ final class ScreenOccupancy {
     /// A full-screen player or Multi-View grid closed.
     func notePlayerDisappeared() {
         openPlayerCount = max(0, openPlayerCount - 1)
+    }
+
+    /// Whether a player with no screen in this app (CarPlay's) is playing.
+    /// It holds a provider connection like any player, but covers nothing.
+    private(set) var headlessPlayerIsActive = false
+
+    func noteHeadlessPlayer(isActive: Bool) {
+        headlessPlayerIsActive = isActive
     }
 
     // MARK: - Paywall

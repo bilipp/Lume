@@ -100,6 +100,11 @@ enum PlayerItemNavigation {
         return resolved
     }
 
+    /// The live list order stored under `SortStorageKey.liveContent`.
+    nonisolated static func liveSort(raw: String?) -> ContentSortOption {
+        raw.flatMap(ContentSortOption.init(rawValue:)) ?? .playlist
+    }
+
     /// `neighbours(for:…)` on a context of its own, off the main actor.
     ///
     /// It runs as a stream starts, on every zap and episode swap: a `fetchCount`
