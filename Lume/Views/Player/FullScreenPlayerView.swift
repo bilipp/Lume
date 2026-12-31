@@ -141,6 +141,9 @@ struct FullScreenPlayerView: View {
     @Environment(\.contentRestriction) private var contentRestriction
     /// The tvOS Guide preview's running session this player took over.
     @State var adoption: PreviewAdoption?
+    /// This player session's aspect mode: seeded from Settings when the player
+    /// opens, never written back.
+    @State var aspectMode = PlayerSettings.VideoAspect.read()
 
     init(media: PlayableMedia, adopting handle: PreviewPlayerHandle? = nil) {
         self.media = media
@@ -424,6 +427,7 @@ struct FullScreenPlayerView: View {
             castingSurface
         } else if let media = displayMedia {
             engineView(for: media)
+                .playerAspectModeHost($aspectMode)
         } else if JellyfinSourceResolver.itemId(for: activeMedia) != nil {
             sourcePhaseView
         } else if resolveError != nil {

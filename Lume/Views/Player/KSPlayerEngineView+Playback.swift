@@ -446,9 +446,11 @@ extension KSPlayerEngineView {
         /// clears it.
         func followSystemPip(_ playerLayer: KSPlayerLayer) async {
             guard let pip = playerLayer.player.pipController else { return }
+            isSystemPipActive = pip.isPictureInPictureActive
             let changes = pip.publisher(for: \.isPictureInPictureActive, options: [.new]).values
             for await active in changes {
                 guard !Task.isCancelled else { return }
+                isSystemPipActive = active
                 if active {
                     resumeIfPipStartPaused()
                 } else {

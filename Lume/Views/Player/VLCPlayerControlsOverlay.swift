@@ -15,8 +15,10 @@ import VLCKit
         let media: PlayableMedia
         @Binding var isSeeking: Bool
         @Binding var seekPosition: TimeInterval
-        @Binding var currentTime: TimeInterval
-        @Binding var duration: TimeInterval
+        /// The playback clock itself, not `$clock.current` bindings: a
+        /// tick-driven value read in this body re-renders the overlay and
+        /// cancels taps on its menus. Only `PlaybackTimeline` reads it.
+        let clock: PlaybackClock
         @Binding var hideTask: Task<Void, Never>?
         var onClose: () -> Void
         var onTogglePlay: () -> Void
@@ -215,8 +217,13 @@ import VLCKit
                     liveIndicator
                 } else {
                     VStack(spacing: metrics.bottomSpacing) {
-                        scrubber
-                        timeLabels
+                        PlaybackTimeline(
+                            clock: clock,
+                            timeline: media.recordingTimeline,
+                            isSeeking: $isSeeking,
+                            seekPosition: $seekPosition,
+                            onEditingChanged: onSliderEditingChanged
+                        )
                     }
                     .timelineLayoutDirection()
                 }
@@ -272,6 +279,7 @@ import VLCKit
                 if hasRate {
                     playbackRateMenu
                 }
+                PlayerAspectMenu(onResetHideTimer: onResetHideTimer)
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton
                 }
@@ -381,46 +389,13 @@ import VLCKit
 
         // MARK: - Scrubber
 
-        /// `duration`, or a growing recording's timeline while the engine
-        /// reports none (see `RecordingTimeline`).
-        private var displayDuration: TimeInterval {
-            RecordingTimeline.displayDuration(
-                engineDuration: duration, position: currentTime, timeline: media.recordingTimeline
-            )
-        }
-
-        private var scrubber: some View {
-            Slider(
-                value: Binding<TimeInterval>(
-                    get: { isSeeking ? seekPosition : (currentTime.isFinite ? currentTime : 0) },
-                    set: { seekPosition = $0 }
-                ),
-                in: 0 ... max(displayDuration.isFinite ? displayDuration : 1, 1),
-                onEditingChanged: onSliderEditingChanged
-            )
-            .tint(.white)
-        }
-
-        private var timeLabels: some View {
-            HStack {
-                Text(timeString(from: isSeeking ? seekPosition : currentTime))
-                    .contentTransition(.numericText())
-                    .foregroundStyle(.white)
-                Spacer()
-                Text(timeString(from: max(displayDuration, 0)))
-                    .foregroundStyle(.white.opacity(0.7))
-            }
-            .font(.caption.monospacedDigit())
-            .shadow(color: .black.opacity(0.35), radius: 3, y: 1)
-        }
-
         private func onSliderEditingChanged(editing: Bool) {
             isSeeking = editing
             if editing {
                 hideTask?.cancel()
             } else {
                 coordinator.seek(to: seekPosition)
-                currentTime = seekPosition
+                clock.current = seekPosition
                 onScheduleHide()
             }
         }
@@ -455,19 +430,6 @@ import VLCKit
                 .foregroundStyle(dimmed ? .white.opacity(0.55) : .white)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
-        }
-
-        private func timeString(from time: TimeInterval) -> String {
-            guard time.isFinite, time >= 0 else { return "0:00" }
-            let totalSeconds = Int(time)
-            let hours = totalSeconds / 3600
-            let minutes = (totalSeconds % 3600) / 60
-            let seconds = totalSeconds % 60
-            if hours > 0 {
-                return String(format: "%d:%02d:%02d", hours, minutes, seconds)
-            } else {
-                return String(format: "%d:%02d", minutes, seconds)
-            }
         }
     }
 

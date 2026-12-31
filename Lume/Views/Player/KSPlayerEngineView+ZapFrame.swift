@@ -64,15 +64,23 @@ extension KSPlayerEngineView {
     @ViewBuilder
     var zapFrameOverlay: some View {
         if let zapFrame {
-            Image(decorative: zapFrame, scale: 1)
-                .resizable()
-                .aspectRatio(contentMode: .fit)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(Color.black)
-                .playerSurfaceIgnoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-                .transition(.opacity)
+            let mode = effectiveAspectMode
+            GeometryReader { proxy in
+                let rect = mode.videoRect(
+                    videoSize: CGSize(width: zapFrame.width, height: zapFrame.height),
+                    in: proxy.size
+                )
+                Image(decorative: zapFrame, scale: 1)
+                    .resizable()
+                    .frame(width: rect.width, height: rect.height)
+                    .position(x: rect.midX, y: rect.midY)
+            }
+            .clipped()
+            .background(Color.black)
+            .playerSurfaceIgnoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+            .transition(.opacity)
         }
     }
 }

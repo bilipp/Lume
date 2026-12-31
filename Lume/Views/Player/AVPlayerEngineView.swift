@@ -22,7 +22,7 @@ struct AVPlayerEngineView: View {
     /// High-frequency playback clock, held as the `@Observable` object rather
     /// than as `@Binding` scalars — see `VLCPlayerEngineView` for why this keeps
     /// the engine view off the per-tick re-render path.
-    @Bindable var clock: PlaybackClock
+    var clock: PlaybackClock
     let mediaSwapper: PlayerMediaSwapper
     /// The episode queued after `media`, resolved by the host. Drives the
     /// end-of-episode Next Up affordances; `nil` when there is nothing to play
@@ -103,6 +103,7 @@ struct AVPlayerEngineView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.playerAspectMode) private var aspectMode
 
     private let autoHideInterval: TimeInterval = 4
     /// How long to wait for playback before declaring a stream dead when this is
@@ -118,6 +119,7 @@ struct AVPlayerEngineView: View {
                 .playerSurfaceIgnoresSafeArea()
 
             AVPlayerVideoContainer(coordinator: coordinator)
+                .playerAspectLetterbox(effectiveAspectMode)
                 .playerSurfaceIgnoresSafeArea()
 
             // Always-present transparent layer that reliably catches taps over
@@ -166,6 +168,7 @@ struct AVPlayerEngineView: View {
         }
         .preferredColorScheme(.dark)
         .hueFrameSource(coordinator)
+        .followsPlayerAspectMode(effectiveAspectMode) { coordinator.aspectMode = $0 }
         .onAppear {
             coordinator.onTime = { current in
                 if !isSeeking, current.isFinite { clock.current = current }
@@ -189,6 +192,7 @@ struct AVPlayerEngineView: View {
         .onDisappear {
             hideTask?.cancel()
             NowPlayingService.shared.detachTransport(owner: coordinator)
+            coordinator.aspectMode = .fit
             coordinator.tearDown()
         }
         .onChange(of: coordinator.isPlaying) { _, _ in
@@ -230,6 +234,10 @@ struct AVPlayerEngineView: View {
             ))
     }
 
+    private var effectiveAspectMode: PlayerAspectMode {
+        aspectMode.wrappedValue.forcingFit(coordinator.isPipActive)
+    }
+
     // MARK: - Tap Catcher
 
     @ViewBuilder
@@ -257,6 +265,7 @@ struct AVPlayerEngineView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { toggleControls() }
+                .playerPinchToFill()
         #endif
     }
 
@@ -283,8 +292,7 @@ struct AVPlayerEngineView: View {
                 media: media,
                 isSeeking: $isSeeking,
                 seekPosition: $seekPosition,
-                currentTime: $clock.current,
-                duration: $clock.duration,
+                clock: clock,
                 hideTask: $hideTask,
                 onClose: { closePlayer() },
                 onTogglePlay: { togglePlay() },

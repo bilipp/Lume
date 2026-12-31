@@ -80,14 +80,7 @@ import SwiftUI
                 Color.black
                     .playerSurfaceIgnoresSafeArea()
 
-                AetherEngineVideoSurface(videoView: coordinator.videoView)
-                    .playerSurfaceIgnoresSafeArea()
-
-                EngineSubtitleCueOverlay(
-                    cues: coordinator.subtitleCues,
-                    controlsVisible: isControlsVisible,
-                    videoSize: coordinator.videoInfo.map { CGSize(width: $0.width, height: $0.height) }
-                )
+                AetherEnginePicture(coordinator: coordinator, controlsVisible: isControlsVisible)
 
                 // Catches taps over the engine's view, which would otherwise
                 // swallow them before SwiftUI's gesture sees them.
@@ -276,6 +269,7 @@ import SwiftUI
                 Color.clear
                     .contentShape(Rectangle())
                     .onTapGesture { toggleControls() }
+                    .playerPinchToFill()
             #endif
         }
 

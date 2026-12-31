@@ -92,6 +92,32 @@ final class SettingsTests: XCTestCase {
         XCTAssertEqual(companionSwitch.value as? String, before)
     }
 
+    /// Player › Aspect Ratio keeps its new value after leaving Settings ›
+    /// Player and coming back. Put back at the end, as UI-test launches keep
+    /// the simulator's defaults.
+    func testAspectRatioPickerSticks() {
+        openSettings()
+        let playerRow = app.buttons["Player"].firstMatch
+        XCTAssertTrue(app.scrollUntilExists(playerRow), "Player row never appeared")
+        playerRow.tap()
+
+        // A menu picker reads as one button labelled "<title>, <selection>".
+        let title = "Aspect Ratio"
+        let picker = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "\(title), ")).firstMatch
+        XCTAssertTrue(app.scrollUntilExists(picker), "Aspect Ratio never appeared")
+        let before = String(picker.label.dropFirst(title.count + 2))
+        let choice = before == "Stretch" ? "Fill" : "Stretch"
+        pick(choice, in: picker, titled: title)
+
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.scrollUntilExists(playerRow), "Player row never reappeared")
+        playerRow.tap()
+        XCTAssertTrue(app.scrollUntilExists(picker), "Aspect Ratio never reappeared")
+        XCTAssertEqual(picker.label, "\(title), \(choice)", "The new value was lost after leaving Settings › Player")
+
+        pick(before, in: picker, titled: title)
+    }
+
     /// Settings › Sync lists every backend. `-ui-testing` keeps Lume Cloud inert,
     /// so nothing here reaches the network; the test only looks, never switches.
     func testSyncSettingsOffersEveryBackend() {
@@ -204,6 +230,19 @@ final class SettingsTests: XCTestCase {
         } else {
             element.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         }
+    }
+
+    /// Opens a menu-style picker and selects `option` from its menu.
+    private func pick(_ option: String, in picker: XCUIElement, titled title: String) {
+        picker.tap()
+        let item = app.buttons[option].firstMatch
+        XCTAssertTrue(item.waitForExistence(timeout: 10), "\(option) is not in the menu")
+        item.tap()
+        let updated = XCTNSPredicateExpectation(
+            predicate: NSPredicate(format: "label == %@", "\(title), \(option)"),
+            object: picker
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [updated], timeout: 5), .completed, "The picker never showed \(option)")
     }
 
     /// iOS Settings is a sheet with no Done button; drag it closed.

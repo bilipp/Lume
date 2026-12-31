@@ -291,7 +291,7 @@ import SwiftUI
                 if !media.isLive {
                     playbackRateMenu
                 }
-                contentModeButton
+                PlayerAspectMenu(onResetHideTimer: onResetHideTimer)
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton
                 }
@@ -406,17 +406,6 @@ import SwiftUI
                     .contentShape(Rectangle())
             }
             .menuIndicator(.hidden)
-        }
-
-        private var contentModeButton: some View {
-            Button {
-                coordinator.isScaleAspectFill.toggle()
-                onResetHideTimer()
-            } label: {
-                pillGlyph(coordinator.isScaleAspectFill ? "rectangle.fill" : "rectangle.arrowtriangle.2.inward")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(coordinator.isScaleAspectFill ? "Fit video" : "Fill screen")
         }
 
         // MARK: - Scrubber

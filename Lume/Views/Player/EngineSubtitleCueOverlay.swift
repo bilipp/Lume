@@ -14,6 +14,8 @@ struct EngineSubtitleCueOverlay: View {
     /// The picture's pixel size, which places bitmap cues on the video rect;
     /// nil spreads them over the whole surface.
     var videoSize: CGSize?
+    /// The picture's aspect mode, which bitmap cues follow.
+    var mode: PlayerAspectMode = .fit
     @AppStorage(SubtitleStyle.storageKey) private var style = SubtitleStyle.default
     /// Always false off iOS. The compact frame's controls bar is much shorter,
     /// so the cues lift less to clear it.
@@ -37,7 +39,8 @@ struct EngineSubtitleCueOverlay: View {
                     position: cue.position,
                     canvasSize: cue.canvasSize,
                     videoSize: videoSize,
-                    in: proxy.size
+                    in: proxy.size,
+                    mode: mode
                 )
                 Image(decorative: cue.image, scale: 1)
                     .resizable()

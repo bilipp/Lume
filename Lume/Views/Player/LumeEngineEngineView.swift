@@ -117,15 +117,21 @@ struct LumeEngineEngineView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.playerWillDismiss) private var playerWillDismiss
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.playerAspectMode) private var aspectMode
 
     private let autoHideInterval: TimeInterval = 4
+
+    private var effectiveAspectMode: PlayerAspectMode {
+        aspectMode.wrappedValue.forcingFit(coordinator.isPipActive || coordinator.isEmbedded)
+    }
 
     var body: some View {
         ZStack {
             Color.black
                 .playerSurfaceIgnoresSafeArea()
 
-            LumeEngineVideoSurface(coordinator: coordinator)
+            LumeEngineVideoSurface(coordinator: coordinator, videoGravity: effectiveAspectMode.videoGravity)
+                .playerAspectLetterbox(effectiveAspectMode)
                 .playerSurfaceIgnoresSafeArea()
 
             // The engine decodes the selected subtitle into `subtitleCues`; the
@@ -133,7 +139,11 @@ struct LumeEngineEngineView: View {
             // cues. It observes the standalone cue model (not the coordinator),
             // so per-cue updates invalidate this leaf alone — never this body
             // (which would rebuild the controls overlay / open track menus).
-            EngineSubtitleCueOverlay(cues: coordinator.subtitleCues, controlsVisible: isControlsVisible)
+            EngineSubtitleCueOverlay(
+                cues: coordinator.subtitleCues,
+                controlsVisible: isControlsVisible,
+                mode: effectiveAspectMode
+            )
 
             // Always-present transparent layer that reliably catches taps over
             // the engine's render layer, which can otherwise swallow touches
@@ -311,6 +321,7 @@ struct LumeEngineEngineView: View {
             Color.clear
                 .contentShape(Rectangle())
                 .onTapGesture { toggleControls() }
+                .playerPinchToFill()
         #endif
     }
 

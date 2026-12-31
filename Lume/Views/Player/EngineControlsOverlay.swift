@@ -351,6 +351,7 @@ import SwiftUI
                 if hasRate {
                     playbackRateMenu
                 }
+                PlayerAspectMenu(onResetHideTimer: onResetHideTimer)
                 if PlayerFavorites.supportsFavorites(media.contentRef) {
                     favoriteButton
                 }

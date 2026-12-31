@@ -58,6 +58,40 @@ struct SubtitleBitmapLayoutTests {
         #expect(frame == CGRect(x: 500, y: 250, width: 500, height: 250))
     }
 
+    @Test func `fill keeps a cue pushed off the cropped picture on screen`() {
+        // A 4:3 picture filling 16:9 overflows by 180 pt top and bottom.
+        let frame = SubtitleBitmap.frame(
+            position: CGRect(x: 0.25, y: 0.9, width: 0.5, height: 0.1),
+            canvasSize: CGSize(width: 1440, height: 1080),
+            videoSize: CGSize(width: 1440, height: 1080),
+            in: screen,
+            mode: .fill
+        )
+        #expect(frame == CGRect(x: 480, y: 936, width: 960, height: 144))
+    }
+
+    @Test func `stretch spreads the canvas over the whole container`() {
+        let frame = SubtitleBitmap.frame(
+            position: CGRect(x: 0.25, y: 0.75, width: 0.5, height: 0.125),
+            canvasSize: CGSize(width: 1440, height: 1080),
+            videoSize: CGSize(width: 1440, height: 1080),
+            in: screen,
+            mode: .stretch
+        )
+        #expect(frame == CGRect(x: 480, y: 810, width: 960, height: 135))
+    }
+
+    @Test func `a forced 16 by 9 squeezes the canvas with the picture`() {
+        let frame = SubtitleBitmap.frame(
+            position: CGRect(x: 0.25, y: 0.75, width: 0.5, height: 0.125),
+            canvasSize: CGSize(width: 1440, height: 1080),
+            videoSize: CGSize(width: 1440, height: 1080),
+            in: CGSize(width: 1440, height: 1080),
+            mode: .ratio16x9
+        )
+        #expect(frame == CGRect(x: 360, y: 742.5, width: 720, height: 101.25))
+    }
+
     @Test @MainActor func `the cue model only republishes a changed set`() throws {
         let model = SubtitleCueModel()
         let image = try #require(CGContext(

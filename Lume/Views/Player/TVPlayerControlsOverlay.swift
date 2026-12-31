@@ -159,7 +159,7 @@
                 // Moving between controls counts as activity — keep them up.
                 onResetHideTimer()
                 // A menu takes focus along; hold the chrome until it comes back.
-                if new == nil, let old, [TVPlayerFocus.audio, .subtitles, .quality, .hue].contains(old) { PlayerControlsAutoHide.menuOpened() }
+                if new == nil, let old, [TVPlayerFocus.audio, .subtitles, .aspectRatio, .quality, .hue].contains(old) { PlayerControlsAutoHide.menuOpened() }
             }
         }
 
@@ -390,12 +390,13 @@
             .disabled(!enabled)
         }
 
-        // MARK: - Trailing controls (audio / subtitles / sources / quality / hue / favorite / record)
+        // MARK: - Trailing controls (audio / subtitles / aspect ratio / sources / quality / hue / favorite / record)
 
         private var trailingControls: some View {
             HStack(spacing: 16) {
                 audioTrackMenu
                 subtitleMenu
+                aspectRatioMenu
                 sourcesButton
                 qualityButton
                 hueButton

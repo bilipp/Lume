@@ -25,7 +25,27 @@ nonisolated enum WhatsNewCatalog {
     private static let releases3: [WhatsNewRelease] = [
         WhatsNewRelease(
             version: AppVersion(3, 8),
-            highlights: [],
+            highlights: [
+                WhatsNewItem(
+                    id: "3.8.aspect-ratio",
+                    symbol: "aspectratio",
+                    title: text("whatsNew.3_8.aspectRatio.title", "Choose How the Picture Fits"),
+                    summary: text(
+                        "whatsNew.3_8.aspectRatio.summary",
+                        "Fill the screen, stretch the picture, or pick 16:9 or 4:3 while you watch. Set a default in Settings › Player."
+                    )
+                ),
+                WhatsNewItem(
+                    id: "3.8.pinch-to-fill",
+                    symbol: "arrow.up.left.and.arrow.down.right",
+                    title: text("whatsNew.3_8.pinchToFill.title", "Pinch to Fill the Screen"),
+                    summary: text(
+                        "whatsNew.3_8.pinchToFill.summary",
+                        "Pinch out in the player to fill the screen edge to edge, and pinch in to see the whole picture again."
+                    ),
+                    platforms: [.iOS, .macOS]
+                )
+            ],
             notes: [
                 text(
                     "whatsNew.3_8.selectByLanguage.note",

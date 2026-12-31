@@ -51,10 +51,9 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
     /// available so the hand-off is prompt.
     var startupTimeout: TimeInterval = 40
 
-    /// Drives the content-mode (fit / fill) toggle in the overlay; applied to
-    /// the player layer's `videoGravity`.
-    @Published var isScaleAspectFill = false {
-        didSet { applyVideoGravity() }
+    /// Applied to the player layer's `videoGravity`; an embedded player always fits.
+    var aspectMode = PlayerAspectMode.fit {
+        didSet { if aspectMode != oldValue { applyVideoGravity() } }
     }
 
     /// Live technical characteristics of the current video track, surfaced in
@@ -472,7 +471,7 @@ final class AVPlayerCoordinator: NSObject, ObservableObject {
     // MARK: - Content mode
 
     private func applyVideoGravity() {
-        playerLayer?.videoGravity = isScaleAspectFill ? .resizeAspectFill : .resizeAspect
+        playerLayer?.videoGravity = isEmbedded ? .resizeAspect : aspectMode.videoGravity
     }
 
     // MARK: - Observers

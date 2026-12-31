@@ -186,6 +186,7 @@ adapted per size class
 - **OpenSubtitles** search from the player's subtitle menu — find and load an external subtitle track for any movie or episode whose stream ships without one
 - **Bazarr** subtitles — connect your own Bazarr server in Settings › Player and the subtitles it has already downloaded for a movie or episode show up in the same menu, above the OpenSubtitles results
 - **Subtitle styles** — size, font, colour, background box, edge and position, with a live preview in Settings › Player › Subtitle Style (KSPlayer, Lume Engine and AVPlayer; VLCKit follows the size)
+- **Aspect ratio** — Original, Fill, Stretch, 16:9 or 4:3 from the full-screen player's controls on every engine, with a default for new sessions in Settings › Player (Off by default); on iPhone, iPad and Mac trackpads, pinch out to fill the screen and pinch in to see the whole picture again
 - Optional **Trakt** scrobbling — plus one-tap import of your existing Trakt watched history — and **TMDB** metadata enrichment
 - Optional **Simkl** scrobbling via the OAuth 2.0 device flow, with watched-history import on connect and the manual re-import for later
 - Optional **MDBList** sync via the OAuth 2.0 device flow — watched movies and episodes sync to your MDBList history, your history imports on connect (or on demand), and your MDBList watchlist gets its own Home row
