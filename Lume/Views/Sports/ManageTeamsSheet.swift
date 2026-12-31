@@ -252,18 +252,18 @@ struct ManageTeamsSheet: View {
     }
 
     private var matchingLeagues: [SportsLeague] {
-        let query = searchText
+        let words = SearchText.queryWords(searchText)
         return SportsCatalog.leagues.filter { league in
-            Self.matches(query, league.name, league.abbreviation)
+            Self.matches(words, league.name, league.abbreviation)
         }
     }
 
     private var matchingTeams: [SportsTeam] {
-        let query = searchText
+        let words = SearchText.queryWords(searchText)
         var seen: Set<String> = []
         var result: [SportsTeam] = []
         for team in store.snapshots.values.flatMap(\.teams)
-            where Self.matches(query, team.name, team.shortName, team.abbreviation) && seen.insert(team.id).inserted
+            where Self.matches(words, team.name, team.shortName, team.abbreviation) && seen.insert(team.id).inserted
         {
             result.append(team)
         }
@@ -275,13 +275,8 @@ struct ManageTeamsSheet: View {
         SportsCatalog.league(id: team.leagueId)?.isAthleteSport == true
     }
 
-    private static func matches(_ query: String, _ candidates: String...) -> Bool {
-        let needle = query.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current)
-            .trimmingCharacters(in: .whitespaces)
-        guard !needle.isEmpty else { return true }
-        return candidates.contains {
-            $0.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: .current).contains(needle)
-        }
+    private static func matches(_ words: [String], _ candidates: String...) -> Bool {
+        candidates.contains { SearchText.matches($0, words: words) }
     }
 }
 

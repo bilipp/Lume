@@ -476,9 +476,7 @@ struct SubtitleLanguagePicker: View {
     }
 
     var filtered: [OpenSubtitlesLanguage] {
-        let trimmed = searchText.trimmingCharacters(in: .whitespaces)
-        guard !trimmed.isEmpty else { return languages }
-        return languages.filter { $0.name.localizedCaseInsensitiveContains(trimmed) }
+        SearchText.filter(languages, query: searchText) { $0.name }
     }
 
     /// Keeps at least one language selected — an empty list would ask the API

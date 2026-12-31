@@ -106,6 +106,28 @@ struct CloudSyncParentalEngineTests {
         try ctx.fetch(FetchDescriptor<Lume.Category>(predicate: #Predicate { $0.id == id })).first?.isRestricted ?? false
     }
 
+    @Test func `a pulled lock covers the series listed in a Stalker category`() async throws {
+        let container = try makeProfileTestContainer()
+        let ctx = container.mainContext
+        let playlist = Playlist(name: "Portal", serverURL: "http://x", username: "", password: "")
+        playlist.sourceType = .stalker
+        ctx.insert(playlist)
+        let source = Lume.Category(apiId: "9", name: "Mixed", parentId: 0, type: .vod, playlist: playlist)
+        let standIn = Lume.Category(
+            apiId: StalkerVODSeries.standInApiId(for: "9"), name: "Mixed", parentId: 0, type: .series, playlist: playlist
+        )
+        ctx.insert(source)
+        ctx.insert(standIn)
+        // Written by an app version that knows no stand-ins.
+        ctx.insert(SyncedCategoryRestriction(categoryID: source.id))
+        try ctx.save()
+
+        _ = await CloudSyncEngine(container: container, shadow: freshShadow()).reconcile()
+
+        #expect(try isRestricted(source.id, in: ctx))
+        #expect(try isRestricted(standIn.id, in: ctx))
+    }
+
     @Test func `a locally locked category exports a restriction record`() async throws {
         let container = try makeProfileTestContainer()
         let ctx = container.mainContext

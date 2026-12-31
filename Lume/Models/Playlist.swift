@@ -325,6 +325,18 @@ extension Playlist {
             FetchDescriptor<Playlist>(predicate: #Predicate { $0.syncStatusRaw == syncing })
         ) > 0
     }
+
+    /// Returns once no playlist is syncing and `isBusy` is false, checking
+    /// again every `pause`; throws when the task is cancelled.
+    nonisolated static func waitUntilIdle(
+        in container: ModelContainer, isBusy: @Sendable () async -> Bool, pause: Duration
+    ) async throws {
+        while true {
+            try Task.checkCancellation()
+            if try !isAnySyncing(in: container), await !isBusy() { return }
+            try await Task.sleep(for: pause)
+        }
+    }
 }
 
 extension Playlist {

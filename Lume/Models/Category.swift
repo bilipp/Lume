@@ -68,6 +68,12 @@ final class Category {
     /// background instead. Unused by Xtream/m3u, whose categories are fully
     /// synced up front.
     var contentImportedAt: Date?
+    /// Set on a Stalker `vod` category whose titles are all series: Movies
+    /// leaves it out, and a `series` category stands in for it (see
+    /// `StalkerVODSeries`). `nil` until its content is known, and while the
+    /// playlist hides its Series tab. On a stand-in, `false` records that its
+    /// `vod` category turned out to hold no series; the next sync removes it.
+    var holdsOnlySeries: Bool?
 
     init(apiId: String, name: String, parentId: Int, typeRaw: String, playlist: Playlist? = nil) {
         id = "\(playlist?.id.uuidString ?? "unknown")-\(typeRaw)-\(apiId)"
@@ -87,6 +93,45 @@ extension Category {
 
     convenience init(apiId: String, name: String, parentId: Int, type: CategoryType, playlist: Playlist? = nil) {
         self.init(apiId: apiId, name: name, parentId: parentId, typeRaw: type.rawValue, playlist: playlist)
+    }
+
+    /// The categories the Movies tab lists. `!= true` would drop the rows where
+    /// `holdsOnlySeries` is `nil`: SQLite compares NULL as neither.
+    static var shownInMovies: Predicate<Category> {
+        #Predicate {
+            $0.typeRaw == "vod" && $0.isHidden == false && ($0.holdsOnlySeries == nil || $0.holdsOnlySeries == false)
+        }
+    }
+
+    /// The category that holds the series a Stalker portal lists in this `vod`
+    /// one (see `StalkerVODSeries`); nil for every other category.
+    var stalkerSeriesCategoryId: String? {
+        guard type == .vod, let playlist, playlist.sourceType == .stalker else { return nil }
+        return StalkerVODSeries.idPrefix(playlistId: playlist.id) + apiId
+    }
+
+    /// The other row of a Stalker `vod` category and its series stand-in.
+    private var stalkerCounterpartId: String? {
+        if let stalkerSeriesCategoryId { return stalkerSeriesCategoryId }
+        guard type == .series, let playlist, playlist.sourceType == .stalker,
+              let source = StalkerVODSeries.sourceCategory(of: apiId) else { return nil }
+        return "\(playlist.id.uuidString)-\(CategoryType.vod.rawValue)-\(source)"
+    }
+
+    /// Locks or unlocks the category for child profiles. A `vod` category and
+    /// its stand-in are one category on the portal, so they share the lock.
+    func toggleRestricted(in context: ModelContext) {
+        isRestricted.toggle()
+        guard let id = stalkerCounterpartId else { return }
+        var descriptor = FetchDescriptor<Category>(predicate: #Predicate { $0.id == id })
+        descriptor.fetchLimit = 1
+        (try? context.fetch(descriptor))?.first?.isRestricted = isRestricted
+    }
+
+    /// Whether the titles are still to be fetched from a Stalker portal, which
+    /// happens when the category is opened.
+    var awaitsStalkerImport: Bool {
+        contentImportedAt == nil && playlist?.sourceType == .stalker
     }
 
     /// How long an on-demand Stalker category import stays fresh. Past this,

@@ -131,11 +131,7 @@ actor TitleGroupKeyBackfiller {
     }
 
     private func waitWhileBusy(_ isBusy: @Sendable () async -> Bool) async throws {
-        while true {
-            try Task.checkCancellation()
-            if try !Playlist.isAnySyncing(in: modelContainer), await !isBusy() { return }
-            try await Task.sleep(for: busyPause)
-        }
+        try await Playlist.waitUntilIdle(in: modelContainer, isBusy: isBusy, pause: busyPause)
     }
 
     private nonisolated static func context(_ container: ModelContainer) -> ModelContext {

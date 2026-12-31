@@ -113,8 +113,14 @@ extension ContentSyncManager {
     /// the sweep deletes row by row instead of `delete(model:where:)`, whose
     /// bulk delete would leave those children (and the watch progress on them)
     /// orphaned.
-    func pruneStaleSeries(playlistId: UUID, seenIds: Set<String>, keepingCategories frozen: Set<String> = []) {
-        sweepSeries(playlistId: playlistId, isSeen: { seenIds.contains($0) }, keep: Self.keepRows(in: frozen))
+    /// Rows whose id `isExempt` accepts are kept.
+    func pruneStaleSeries(
+        playlistId: UUID,
+        seenIds: Set<String>,
+        keepingCategories frozen: Set<String> = [],
+        isExempt: (String) -> Bool = { _ in false }
+    ) {
+        sweepSeries(playlistId: playlistId, isSeen: { seenIds.contains($0) || isExempt($0) }, keep: Self.keepRows(in: frozen))
     }
 
     /// Deletes live streams for `playlistId` whose id is absent from `seenIds`.

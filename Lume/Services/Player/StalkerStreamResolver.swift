@@ -15,11 +15,11 @@ import SwiftData
 nonisolated enum StalkerStreamResolver {
     /// Turns a `create_link` command into a fresh stream URL.
     typealias LinkResolver = @Sendable (
-        StalkerClient.Configuration, StalkerLink.LinkType, String
+        StalkerClient.Configuration, StalkerLink.LinkType, String, Int?
     ) async throws -> URL
 
-    static let portalLinkResolver: LinkResolver = { configuration, type, cmd in
-        try await StalkerClient(configuration: configuration).resolveStreamURL(type: type, cmd: cmd)
+    static let portalLinkResolver: LinkResolver = { configuration, type, cmd, series in
+        try await StalkerClient(configuration: configuration).resolveStreamURL(type: type, cmd: cmd, series: series)
     }
 
     /// Resolves `media` if it is a deferred Stalker placeholder; otherwise returns
@@ -43,9 +43,9 @@ nonisolated enum StalkerStreamResolver {
         playlist: Playlist,
         using resolveLink: LinkResolver = portalLinkResolver
     ) async throws -> URL? {
-        guard let (type, cmd) = StalkerLink.decode(url) else { return nil }
+        guard let (type, cmd, series) = StalkerLink.decode(url) else { return nil }
         return try await resolveOffMain(
-            resolveLink, configuration: StalkerClient.Configuration(playlist: playlist), type: type, cmd: cmd
+            resolveLink, configuration: StalkerClient.Configuration(playlist: playlist), type: type, cmd: cmd, series: series
         )
     }
 
@@ -54,8 +54,9 @@ nonisolated enum StalkerStreamResolver {
         _ resolveLink: LinkResolver,
         configuration: StalkerClient.Configuration,
         type: StalkerLink.LinkType,
-        cmd: String
+        cmd: String,
+        series: Int?
     ) async throws -> URL {
-        try await resolveLink(configuration, type, cmd)
+        try await resolveLink(configuration, type, cmd, series)
     }
 }

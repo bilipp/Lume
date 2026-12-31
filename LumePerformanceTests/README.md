@@ -82,6 +82,58 @@ without an ORDER BY, SQLite stops the scan at the 50th hit, so the common term i
 several times *faster* than the rare one. If they ever converge, a `sortBy:` has
 come back.
 
+### Forgiving search
+
+`BrowseQueryBenchmarks+Search.swift` measures the search that folds, splits and
+corrects (`SearchPlan`, `SearchVocabulary`). Each pass of a plan is another
+unindexable `localizedStandardContains` scan, so a query that finds nothing pays
+for every pass it holds; the number to compare against is `testSearchRareTerm`,
+one full scan. The fetch benchmarks run on the same store plus 300 seeded rows at
+the end of the table (`Søren Vale …`, `Lantern Harbour …`), with a word list of
+the store's words and 250k invented ones (`PerfFixtures.searchWords`, seeded,
+never committed), the list's cap.
+
+- `testSearchTwoWordsAnyOrder` — "feature the": two dense needles, one pass.
+- `testSearchFourWordsNoMatch` — "feature zzqxv the show": the first needle
+  matches every row, nothing matches all four, no word has a correction.
+- `testSearchSpecialLetter` — "soren": the folded pass scans the table empty,
+  the list's spelling `Søren` finds the seeded rows.
+- `testSearchTypo` — "harbuor": an empty exact pass, then a typo pass whose only
+  hits sit at the end of the table. Movies only, so it measures one type's typo
+  scan; a search over every type scans each wanted type up to the typo cap, since
+  the cap is shared between them (`SearchTypoBudget.shares`).
+- `testSearchWordListBuild` — `SearchVocabularyBuilder.run` over the store (68k
+  titles, paged reads, fold, file write), pauses between pages set to zero.
+- `testSearchWordListBuildAtCap` — the pure builder over ~83k three-word names
+  holding 250k distinct words.
+- `testSearchCorrectionsFullList` — `corrections(for:)` on a 250k-word list for
+  25 words (20 with two letters swapped, 5 near nothing). Every call scans the
+  whole list, since the wrong letter may be the first.
+
+iPhone 17 Pro simulator (iOS 27.0) on an M1 Pro, Benchmark configuration,
+2026-12-30, one run of the whole suite:
+
+| Benchmark | Clock | vs `testSearchRareTerm` |
+|---|---|---|
+| `testSearchCommonTerm` | 0.23 ms | |
+| `testSearchRareTerm` | 14.8 ms | 1.0x |
+| `testSearchScopedToPlaylist` | 0.32 ms | |
+| `testSearchTwoWordsAnyOrder` | 0.76 ms | |
+| `testSearchFourWordsNoMatch` | 26.5 ms | 1.8x |
+| `testSearchSpecialLetter` | 31.4 ms | 2.1x |
+| `testSearchTypo` | 31.8 ms | 2.1x |
+| `testSearchWordListBuild` (68k titles) | 2.10 s | |
+| `testSearchWordListBuildAtCap` (250k words) | 0.57 s | |
+| `testSearchCorrectionsFullList` (25 words) | 253 ms | ~10 ms per word |
+
+Every query stayed under 3x the single scan, so the pass caps
+(`SearchPlan.maxExactPasses`, `.maxTypoPasses`, 4 each) were left as they are.
+The two extra scans the special-letter and typo queries pay are their own: one
+folded pass that finds nothing, one that finds the rows. Most of the word list's
+build is the paged reads, not the fold (the pure builder over more words takes a
+third of it). It runs at `.utility` between syncs; a million titles would take
+~30 s at this rate, and an Apple TV a minute or more.
+
 ### The player's neighbour lookups
 
 `BrowseQueryBenchmarks+Navigation.swift` (an extension on the same class, in a

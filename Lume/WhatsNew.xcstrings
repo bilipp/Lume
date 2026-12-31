@@ -18430,6 +18430,96 @@
         }
       }
     },
+    "whatsNew.3_8.betterSearch.note" : {
+      "comment" : "What’s New 3.8 note.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "أصبح البحث أكثر تسامحًا: فهو يتجاهل علامات التشكيل وعلامات الترقيم، لذا يعثر «Dr House» على «Dr. House»، وحتى مع الأخطاء الإملائية البسيطة تجد ما تقصده."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Suche ist toleranter: Sie ignoriert Akzente und Satzzeichen, sodass „Dr House“ auch „Dr. House“ findet, und kleine Tippfehler führen trotzdem zum Ziel."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search is more forgiving: it ignores accents and punctuation, so “Dr House” finds “Dr. House”, and small typos still find what you meant."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda es más flexible: ignora los acentos y los signos de puntuación, así que «Dr House» encuentra «Dr. House», y aunque cometas pequeñas erratas encontrarás lo que buscas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche est plus tolérante : elle ignore les accents et la ponctuation, donc « Dr House » trouve « Dr. House », et les petites fautes de frappe mènent quand même au bon résultat."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ricerca è più tollerante: ignora accenti e punteggiatura, quindi “Dr House” trova “Dr. House”, e anche con piccoli errori di battitura trovi quello che cerchi."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "検索がより柔軟になりました。アクセント記号や句読点を無視するので「Dr House」で「Dr. House」が見つかり、ちょっとした入力ミスがあっても目的のものが見つかります。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "검색이 더 너그러워졌습니다. 악센트와 문장 부호를 무시하므로 ‘Dr House’로 ‘Dr. House’를 찾을 수 있고, 작은 오타가 있어도 원하는 항목을 찾아 줍니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zoeken is vergevingsgezinder: accenten en leestekens worden genegeerd, dus ‘Dr House’ vindt ‘Dr. House’, en met een kleine typefout vind je nog steeds wat je bedoelt."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wyszukiwanie jest bardziej wyrozumiałe: pomija znaki diakrytyczne i interpunkcję, więc „Dr House” znajdzie „Dr. House”, a drobne literówki nadal prowadzą do tego, czego szukasz."
+          }
+        },
+        "pt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca ficou mais tolerante: ela ignora acentos e pontuação, então “Dr House” encontra “Dr. House”, e pequenos erros de digitação ainda levam ao que você procura."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск стал снисходительнее: он не учитывает диакритические знаки и пунктуацию, поэтому «Dr House» находит «Dr. House», а небольшие опечатки не мешают найти нужное."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arama artık daha hoşgörülü: aksanları ve noktalama işaretlerini yok sayar, böylece “Dr House” araması “Dr. House”u bulur ve küçük yazım hataları olsa da aradığınızı bulursunuz."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "搜索更宽容了：它会忽略重音符号和标点，因此搜索“Dr House”也能找到“Dr. House”，即使有小的拼写错误，也能找到你想要的内容。"
+          }
+        }
+      }
+    },
     "whatsNew.3_8.pinchToFill.summary" : {
       "comment" : "What’s New 3.8 highlight summary.",
       "extractionState" : "manual",

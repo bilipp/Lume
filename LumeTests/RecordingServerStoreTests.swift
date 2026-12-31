@@ -58,7 +58,7 @@ struct RecordingServerStoreTests {
                 return backend
             },
             isFeatureUnlocked: { _ in unlocked },
-            resolveStalkerLink: { _, _, _ in
+            resolveStalkerLink: { _, _, _, _ in
                 guard let stalkerURL else { throw StalkerError.noStreamURL }
                 return stalkerURL
             },
